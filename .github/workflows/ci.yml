@@ -105,6 +105,7 @@ jobs:
           update: false
           install: >-
             mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-lld
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-pkgconf
@@ -143,7 +144,7 @@ jobs:
         shell: msys2 {0}
         run: |
           export CCACHE_DIR="$(cygpath -m "$RUNNER_TEMP/ccache")"
-          bash scripts/ci/build-trial.sh build -DZALOS_USE_MIMALLOC=OFF \
+          bash scripts/ci/build-trial.sh build -DZALOS_USE_MIMALLOC=OFF "-DCMAKE_EXE_LINKER_FLAGS=-s -fuse-ld=lld" \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build the installer and zip
         shell: msys2 {0}

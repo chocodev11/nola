@@ -17,24 +17,27 @@ ROOT = Path(__file__).resolve().parent.parent
 RUNTIME_LOADED = ["libcurl-4.dll"]
 
 UNUSED = [
-    "D3Dcompiler_47.dll", "opengl32sw.dll", "generic", "styles", "Qt6Widgets.dll", "Qt6PrintSupport.dll", "qmltooling", "sqldrivers", "translations",
+    "D3Dcompiler_47.dll", "opengl32sw.dll", "generic", "styles", "Qt6Widgets.dll", "Qt6PrintSupport.dll",
+    "dxcompiler.dll", "dxil.dll", "networkinformation/qglib.dll",
+    # TIFF would bring in jbigkit, which is GPL.
+    "imageformats/qtiff.dll", "qmltooling", "sqldrivers", "translations",
     "Qt6QuickControls2*.dll", "Qt6QuickDialogs2*.dll", "Qt6QuickTest.dll", "qml/QtQuick/Controls",
     "qml/QtQuick/Dialogs", "qml/QtQuick/NativeStyle", "qml/QtTest",
 ]
 
 LICENSE_OF = {
-    r"Qt6(Core|Gui|Network|DBus|Widgets|Concurrent|Test)$|q(windows|modernwindows)|qschannel|qcertonly|qopenssl|qnetworklist": "qt6-base",
+    r"Qt6(Core|Gui|Network|OpenGL)$|q(windows|modernwindows)|qschannel|qcertonly|qopenssl|qnetworklist": "qt6-base",
     r"Qt6(Qml|Quick|LabsQml)|.*plugin$": "qt6-declarative",
     r"Qt6Svg|qsvg": "qt6-svg",
     r"Qt6Multimedia|windowsmediaplugin|ffmpegmediaplugin": "qt6-multimedia",
     r"Qt6ShaderTools": "qt6-shadertools",
-    r"q(gif|icns|ico|jpeg|tga|tiff|wbmp|webp|jp2)$": "qt6-imageformats",
+    r"q(gif|icns|ico|jpeg|tga|wbmp|webp)$": "qt6-imageformats",
     r"libstdc\+\+|libgcc": "libstdc++",
     r"libwinpthread": "libwinpthread",
     r"libcrypto|libssl": "openssl",
     r"libcurl": "curl",
     r"libsodium": "libsodium",
-    r"zlib": "zlib",
+    r"zlib|libz": "zlib",
     r"liblzma": "xz",
     r"libzstd": "zstd",
     r"libbrotli": "brotli",
@@ -52,13 +55,10 @@ LICENSE_OF = {
     r"libb2": "libb2",
     r"libicu": "icu",
     r"libjpeg": "libjpeg-turbo",
-    r"libtiff": "libtiff",
     r"libwebp|libsharpyuv": "libwebp",
     r"libdeflate": "libdeflate",
-    r"libjbig": "jbigkit",
-    r"libLerc": "lerc",
-    r"libjasper": "jasper",
-    r"libidn2": "libidn2",
+    # The MSYS2 package ships no licence file; its LGPL text is in licenses/.
+    r"libidn2": "",
     r"libunistring": "libunistring",
     r"libpsl": "libpsl",
     r"libnghttp2": "nghttp2",
@@ -127,14 +127,19 @@ def licenses_for(stage, toolchain):
     owners, unknown = set(), []
     for binary in stage.rglob("*.dll"):
         owner = next((package for pattern, package in LICENSE_OF.items() if re.match(pattern, binary.stem)), None)
-        if owner:
+        if owner is not None:
             owners.add(owner)
         else:
             unknown.append(binary.name)
     if unknown:
         sys.exit("No licence entry for: " + ", ".join(sorted(unknown)))
-    for owner in sorted(owners):
+    for owner in sorted(owners - {""}):
         source = toolchain / "share/licenses" / owner
+        if owner == "icu":
+            source = next((toolchain / "share/icu").glob("*/LICENSE")).parent
+            (stage / "licenses/icu").mkdir(parents=True)
+            shutil.copy2(source / "LICENSE", stage / "licenses/icu/LICENSE")
+            continue
         if not source.is_dir():
             sys.exit(f"Licence folder missing: {source}")
         shutil.copytree(source, stage / "licenses" / owner, dirs_exist_ok=True)
@@ -148,7 +153,7 @@ def stage_files(build, stage, toolchain):
     shutil.copy2(build / program.name, program)
     subprocess.run([str(toolchain_bin / "strip.exe"), str(program)], check=True)
     env = dict(os.environ, PATH=str(toolchain_bin) + os.pathsep + os.environ["PATH"])
-    subprocess.run([str(toolchain / "share/qt6/bin/windeployqt6.exe"), "--release", "--no-translations",
+    subprocess.run([str(toolchain_bin / "windeployqt6.exe"), "--release", "--no-translations",
                     "--no-system-d3d-compiler", "--no-opengl-sw", "--no-compiler-runtime",
                     "--qmldir", str(ROOT / "src/qml"), "--dir", str(stage), str(program)],
                    env=env, check=True, stdout=subprocess.DEVNULL)
@@ -157,6 +162,11 @@ def stage_files(build, stage, toolchain):
             shutil.rmtree(path) if path.is_dir() else path.unlink()
     for path in list(stage.rglob("*.qmltypes")):
         path.unlink()
+    # windeployqt also copies libraries that only the plugins removed above need; the import walk adds back the rest.
+    for path in list(stage.glob("lib*.dll")):
+        path.unlink()
+    # Without this a relocated MSYS2 Qt looks for QML modules next to the folder it was installed to.
+    (stage / "qt.conf").write_text("[Paths]\nPrefix=.\nPlugins=.\nQmlImports=qml\n", encoding="utf-8")
     add_dependencies(stage, toolchain_bin)
     licenses_for(stage, toolchain)
     shutil.copytree(ROOT / "licenses", stage / "licenses", dirs_exist_ok=True)

@@ -28,7 +28,6 @@ VIAddVersionKey "LegalCopyright" "MIT"
 
 Var Update
 Var NoShortcuts
-Var DeleteData
 
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
