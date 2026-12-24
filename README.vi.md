@@ -13,9 +13,10 @@
 - Nhắn tin riêng và nhóm, nhãn dán, thả cảm xúc, bình chọn, gửi tệp và ảnh, lịch sử lưu trên máy bạn.
 - Gọi thoại và gọi video trên Linux.
 - Xuất và nhập bản sao lưu (`.zbak`, `.zl.zip`).
+- Tự động sao lưu có mã hóa tin nhắn và media đã lưu lên kho loại S3 của riêng bạn ([chi tiết, tiếng Anh](docs/BACKUP.md)).
 - Cài chung máy với Zalos được. Hai ứng dụng không dùng chung cài đặt hay tin nhắn.
 
-Chưa có: tự động cập nhật, sao lưu lên mây, bản cho Windows và macOS, gói cài sẵn.
+Chưa có: tự động cập nhật, bản cho Windows và macOS, gói cài sẵn.
 
 ## Tự build
 

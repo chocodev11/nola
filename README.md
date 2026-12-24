@@ -13,9 +13,10 @@ An unofficial Zalo client for Linux, built with C++20 and Qt 6 QML. It is a fork
 - One-to-one and group chats, stickers, reactions, polls, files and photos, with history kept on your computer.
 - Voice and video calls on Linux.
 - Export and import of backups (`.zbak`, `.zl.zip`).
+- Encrypted automatic backup of messages and saved media to your own S3-compatible storage ([details](docs/BACKUP.md)).
 - It installs next to Zalos. The two apps share no settings or messages.
 
-Not available yet: automatic updates, cloud backup, Windows and macOS builds, and ready-made packages.
+Not available yet: automatic updates, Windows and macOS builds, and ready-made packages.
 
 ## Build
 
