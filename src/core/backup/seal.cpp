@@ -363,6 +363,7 @@ SealResult sealFile(const SecretKey& master, ObjectKind kind, const QString& nam
     if (!master || name.isEmpty()) return SealResult::InvalidInput;
     QFile in(sourcePath);
     if (!in.open(QIODevice::ReadOnly)) return SealResult::ReadFailed;
+    if (in.size() > kMaxPlainSize) return SealResult::TooLarge;
     QSaveFile out(destPath);
     if (!out.open(QIODevice::WriteOnly)) return SealResult::WriteFailed;
     out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
@@ -423,7 +424,9 @@ SealResult createKeyObject(const SecretKey& master, const QString& passphrase, c
     if (result != SealResult::Ok) return result;
     const SecretKey wrapping = deriveKey(recovery, "TNrecv01");
     if (!wrapping) return SealResult::Failed;
-    *object = assembleKeyObject(master, passphrasePart, wrapKey(master, wrapping, keyHeader()));
+    const QByteArray assembled = assembleKeyObject(master, passphrasePart, wrapKey(master, wrapping, keyHeader()));
+    if (assembled.size() != kKeyObjectSize) return SealResult::Failed;
+    *object = assembled;
     return SealResult::Ok;
 }
 
@@ -459,8 +462,10 @@ SealResult changePassphrase(const QByteArray& object, const SecretKey& master, c
     SealResult result = SealResult::Ok;
     const QByteArray passphrasePart = passphraseSlot(master, passphrase, cost, &result);
     if (result != SealResult::Ok) return result;
-    *changed = assembleKeyObject(master, passphrasePart,
-                                 object.mid(kKeyHeaderSize + kPassphraseSlotSize, kRecoverySlotSize));
+    const QByteArray assembled = assembleKeyObject(
+        master, passphrasePart, object.mid(kKeyHeaderSize + kPassphraseSlotSize, kRecoverySlotSize));
+    if (assembled.size() != kKeyObjectSize) return SealResult::Failed;
+    *changed = assembled;
     return SealResult::Ok;
 }
 

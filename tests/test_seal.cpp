@@ -339,6 +339,11 @@ private slots:
         QCOMPARE(open(bomb, ObjectKind::Segment, kName, 4 * 1024 * 1024), SealResult::Ok);
         const QByteArray media = seal(noise(100), ObjectKind::Media);
         QCOMPARE(open(media, ObjectKind::Media, kName, 99), SealResult::TooLarge);
+        QFile huge(path("huge"));
+        QVERIFY(huge.open(QIODevice::WriteOnly) && huge.resize(kMaxPlainSize + 1));
+        huge.close();
+        QCOMPARE(sealFile(m_master, ObjectKind::Media, kName, huge.fileName(), path("sealed")), SealResult::TooLarge);
+        QVERIFY(huge.remove());
     }
 
     void matchesIndependentLibsodium() {
