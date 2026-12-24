@@ -450,6 +450,8 @@ set(ZALOS_APP_SOURCES
     src/core/offline/data_transfer.h
     src/core/offline/data_transfer.cpp
     src/core/offline/pc_backup_store.cpp
+    src/core/backup/segment.h
+    src/core/backup/segment.cpp
     src/core/network/zalo_api_client.h
     src/core/network/zalo_api_client.cpp
     src/core/network/zalo_session.h
@@ -925,6 +927,13 @@ if(BUILD_TESTING)
         target_link_libraries(${zalos_test} PRIVATE zalos_test_pch)
         target_precompile_headers(${zalos_test} REUSE_FROM zalos_test_pch)
     endforeach()
+    add_executable(test_backup_segment tests/test_backup_segment.cpp)
+    target_link_libraries(test_backup_segment PRIVATE zalos_test_pch)
+    target_precompile_headers(test_backup_segment REUSE_FROM zalos_test_pch)
+    if(ZALOS_SQLITE_INCLUDE_DIR)
+        target_include_directories(test_backup_segment PRIVATE ${ZALOS_SQLITE_INCLUDE_DIR})
+    endif()
+    add_test(NAME test_backup_segment COMMAND test_backup_segment)
     add_test(NAME test_pc_transfer COMMAND test_pc_transfer)
     add_test(NAME test_e2e COMMAND test_e2e)
     add_test(NAME test_qr_login COMMAND test_qr_login)
