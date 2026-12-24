@@ -48,7 +48,10 @@ jobs:
           cache-from: type=gha,scope=packaging-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=packaging-${{ matrix.arch }}
       - name: Build packages
-        run: docker run --rm -e HOME=/tmp -v "$PWD:/workspace" packaging bash packaging/common/build-ubuntu-all.sh
+        env:
+          ZALOS_UPDATE_PUBLIC_KEY: ${{ vars.ZALOS_UPDATE_PUBLIC_KEY }}
+          ZALOS_UPDATE_MANIFEST_URL: ${{ vars.ZALOS_UPDATE_MANIFEST_URL }}
+        run: docker run --rm -e HOME=/tmp -e ZALOS_UPDATE_PUBLIC_KEY -e ZALOS_UPDATE_MANIFEST_URL -v "$PWD:/workspace" packaging bash packaging/common/build-ubuntu-all.sh
       - name: Check package sizes
         run: bash scripts/ci/check-size.sh "$PACKAGE_SIZE_LIMIT_MIB" dist/*.AppImage dist/*.deb dist/*.rpm dist/*.pkg.tar.zst
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

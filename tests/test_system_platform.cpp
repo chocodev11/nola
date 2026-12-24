@@ -1502,29 +1502,6 @@ private slots:
         QCOMPARE(detectPackageKind(QString(), QStringLiteral("/usr/bin/zalos"), false, true), PackageKind::Rpm);
         QCOMPARE(detectPackageKind(QString(), QStringLiteral("/usr/local/bin/zalos"), false, false), PackageKind::Unknown);
 
-        const QJsonArray assets{
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Zalos-1.2.5-x86_64.AppImage.zsync")},
-                        {QStringLiteral("browser_download_url"), QStringLiteral("https://example.invalid/zsync")}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Zalos-1.2.5-x86_64.AppImage")},
-                        {QStringLiteral("browser_download_url"), QStringLiteral("https://example.invalid/appimage")}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("zalos_1.2.5_amd64.deb")},
-                        {QStringLiteral("browser_download_url"), QStringLiteral("https://example.invalid/deb")}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("zalos-1.2.5-1.fc43.aarch64.rpm")},
-                        {QStringLiteral("browser_download_url"), QStringLiteral("https://example.invalid/rpm")}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("SHA256SUMS")},
-                        {QStringLiteral("browser_download_url"), QStringLiteral("https://example.invalid/sums")}},
-        };
-
-        const auto appSel = selectAssetsForKind(PackageKind::AppImage, QStringLiteral("x86_64"), assets);
-        QCOMPARE(appSel.package.name, QStringLiteral("Zalos-1.2.5-x86_64.AppImage"));
-        QCOMPARE(appSel.sha256Sums.name, QStringLiteral("SHA256SUMS"));
-
-        const auto debSel = selectAssetsForKind(PackageKind::Deb, QStringLiteral("x86_64"), assets);
-        QCOMPARE(debSel.package.name, QStringLiteral("zalos_1.2.5_amd64.deb"));
-
-        const auto rpmSel = selectAssetsForKind(PackageKind::Rpm, QStringLiteral("arm64"), assets);
-        QCOMPARE(rpmSel.package.name, QStringLiteral("zalos-1.2.5-1.fc43.aarch64.rpm"));
-
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         const QString targetPath = dir.filePath(QStringLiteral("Zalos.AppImage"));
@@ -1542,8 +1519,6 @@ private slots:
         }
         const QString expectedHex = QString::fromLatin1(
             QCryptographicHash::hash(newBytes, QCryptographicHash::Sha256).toHex());
-        const QByteArray sums = expectedHex.toUtf8() + "  dist/Zalos-1.2.5-x86_64.AppImage\n";
-        QCOMPARE(parseSha256ForFile(sums, QStringLiteral("Zalos-1.2.5-x86_64.AppImage")), expectedHex);
         QVERIFY(verifyFileSha256(newPath, expectedHex));
         QVERIFY(!verifyFileSha256(newPath, QString(64, QLatin1Char('0'))));
         QCOMPARE(replaceAppImageFile(targetPath, newPath, expectedHex), AppImageReplaceResult::Replaced);
@@ -1592,24 +1567,6 @@ private slots:
             QVERIFY(f.open(QIODevice::ReadOnly));
             QCOMPARE(f.readAll(), newBytes);
         }
-    }
-
-    void testUpdaterUrlAllowlist() {
-        using namespace Zalos::Core::Platform;
-        QVERIFY(isAllowedUpdateUrl(QUrl(QStringLiteral("https://github.com/owner/repo/releases/download/v1/Zalos.AppImage"))));
-        QVERIFY(isAllowedUpdateUrl(QUrl(QStringLiteral("https://api.github.com/repos/owner/repo/releases/latest"))));
-        QVERIFY(isAllowedUpdateUrl(QUrl(QStringLiteral("https://objects.githubusercontent.com/asset/1"))));
-        QVERIFY(isAllowedUpdateUrl(QUrl(QStringLiteral("https://release-assets.githubusercontent.com/asset/1"))));
-        QVERIFY(isAllowedUpdateUrl(QUrl(QStringLiteral("https://GitHub.com:443/owner/repo"))));
-
-        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("http://github.com/owner/repo"))));
-        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("https://example.invalid/asset"))));
-        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("https://github.com.example.invalid/asset"))));
-        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("https://objects.githubusercontent.com.example.invalid/asset"))));
-        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("https://github.com:8443/owner/repo"))));
-        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("https://user@github.com/owner/repo"))));
-        QVERIFY(!isAllowedUpdateUrl(QUrl(QStringLiteral("file:///tmp/Zalos.AppImage"))));
-        QVERIFY(!isAllowedUpdateUrl(QUrl()));
     }
 
     void testDesktopEntryExecQuote() {

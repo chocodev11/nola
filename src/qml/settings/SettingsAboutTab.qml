@@ -135,7 +135,7 @@ ColumnLayout {
 
     SettingsRow {
         objectName: "updateCheckRow"
-        visible: ZaloClient.updates.inAppUpdateSupported
+        visible: ZaloClient.updates.updatesEnabled
         title: I18n.t("Tự động kiểm tra cập nhật", "Check for updates automatically")
         subtitle: ZaloClient.updates.lastUpdateCheckText
         ZComboBox {

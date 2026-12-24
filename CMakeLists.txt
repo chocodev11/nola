@@ -523,6 +523,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client_settings.cpp
     src/core/network/update_controller.h
     src/core/network/update_controller.cpp
+    src/core/network/update_manifest.h
+    src/core/network/update_manifest.cpp
     src/core/network/zalo_client_social.cpp
     src/core/network/zalo_client_polls.cpp
     src/core/platform/theme_manager.h
@@ -832,6 +834,21 @@ target_include_directories(zalos_app PUBLIC
 )
 target_compile_definitions(zalos_app PUBLIC ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
     ZALOS_APP_VERSION="${PROJECT_VERSION}")
+set(ZALOS_UPDATE_PUBLIC_KEY "$ENV{ZALOS_UPDATE_PUBLIC_KEY}" CACHE STRING
+    "Base64 Ed25519 public key that update manifests are signed with (empty: no update checks)")
+set(ZALOS_UPDATE_MANIFEST_URL "$ENV{ZALOS_UPDATE_MANIFEST_URL}" CACHE STRING
+    "https address of the signed update manifest (empty: no update checks)")
+if(NOT "${ZALOS_UPDATE_PUBLIC_KEY}${ZALOS_UPDATE_MANIFEST_URL}" STREQUAL "")
+    if("${ZALOS_UPDATE_PUBLIC_KEY}" STREQUAL "" OR "${ZALOS_UPDATE_MANIFEST_URL}" STREQUAL "")
+        message(FATAL_ERROR "Set both ZALOS_UPDATE_PUBLIC_KEY and ZALOS_UPDATE_MANIFEST_URL, or neither")
+    endif()
+    string(LENGTH "${ZALOS_UPDATE_PUBLIC_KEY}" zalos_update_key_length)
+    if(NOT zalos_update_key_length EQUAL 44 OR NOT "${ZALOS_UPDATE_PUBLIC_KEY}" MATCHES "^[A-Za-z0-9+/]+=$")
+        message(FATAL_ERROR "ZALOS_UPDATE_PUBLIC_KEY must be 32 bytes in base64, as scripts/update_manifest.py prints it")
+    endif()
+endif()
+target_compile_definitions(zalos_app PRIVATE ZALOS_UPDATE_PUBLIC_KEY="${ZALOS_UPDATE_PUBLIC_KEY}"
+    ZALOS_UPDATE_MANIFEST_URL="${ZALOS_UPDATE_MANIFEST_URL}")
 if(BUILD_TESTING AND ZALOS_WITH_CALLS)
     target_compile_definitions(zalos_app PUBLIC ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
 endif()
@@ -974,6 +991,9 @@ if(BUILD_TESTING)
 
     zalos_add_unit_test(test_protocol APP_DEFINES LIBS OpenSSL::Crypto ZLIB::ZLIB)
     zalos_add_unit_test(test_errors APP_DEFINES)
+    if(ZALOS_LINUX)
+        zalos_add_unit_test(test_update APP_DEFINES INCLUDE_DIRS tests LIBS zalos_app)
+    endif()
     zalos_add_unit_test(test_wire APP_DEFINES INCLUDE_DIRS tests LIBS zalos_app)
     zalos_add_unit_test(test_message_translator NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network Qt6::Qml)
     zalos_add_unit_test(test_sync_v2 APP_DEFINES LIBS OpenSSL::Crypto PkgConfig::ZSTD)

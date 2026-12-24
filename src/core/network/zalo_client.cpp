@@ -423,6 +423,7 @@ void ZaloClient::wireServices() {
     connect(m_appLock, &Platform::AppLock::lockedChanged, this, &ZaloClient::flushPendingDeepLink);
     connect(this, &ZaloClient::loginStateChanged, this, &ZaloClient::flushPendingDeepLink, Qt::QueuedConnection);
     m_updates = new UpdateController([this](const QString& vi, const QString& en) { return L(vi, en); }, this);
+    m_updates->bindEndpointSwitch(&m_apiClient->session()->endpointSwitch());
     m_pendingDeleteTimer = new QTimer(this);
     m_pendingDeleteTimer->setSingleShot(true);
     m_pendingDeleteTimer->setInterval(5000);
