@@ -365,6 +365,24 @@ private slots:
         QVERIFY(!stored(urlOf("a")));
     }
 
+    void aCopyKnownOnlyToTheBackupKeepsTheObject() {
+        Device device;
+        device.photo("1", urlOf("a"));
+        device.photo("2", urlOf("a"), "7");
+        RUN_OK(device);
+        device.db().clearCache();
+        device.machine.login();
+        save(device.db(), message("9", at(2026, 3, 9), "gần đây"));
+        RUN_OK(device);
+
+        QVERIFY(device.recall("1"));
+        RUN_OK(device);
+        QVERIFY(stored(urlOf("a")));
+        QVERIFY(device.recall("2", "7"));
+        RUN_OK(device);
+        QVERIFY(!stored(urlOf("a")));
+    }
+
     void twoMachinesShareOnePhoto() {
         Device first;
         Device second;
