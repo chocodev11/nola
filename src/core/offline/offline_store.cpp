@@ -1330,7 +1330,13 @@ bool ZaloOfflineStore::bindOwner(const QString& uid) {
     if (!m_db.isOpen() || uid.isEmpty()) return false;
     const QString current = ownerUid();
     if (current == uid) return false;
-    clearCache();
+    if (!clearCache()) {
+        qWarning() << "offline store: closed for this session, it still holds another account";
+        retireBackfill();
+        closeDatabase();
+        m_dbPath.clear();
+        return true;
+    }
     Db::Query q(m_db);
     q.prepare(QStringLiteral("INSERT OR REPLACE INTO meta (key, value) VALUES ('owner_uid', :uid);"));
     q.bindValue(QStringLiteral(":uid"), uid);
@@ -1429,34 +1435,35 @@ bool ZaloOfflineStore::backupTrackingEnabled() const {
     return !owner.isEmpty() && owner == ownerUid();
 }
 
-void ZaloOfflineStore::clearCache() {
-    if (!m_db.isOpen()) return;
+bool ZaloOfflineStore::clearCache() {
+    if (!m_db.isOpen()) return false;
     emit cacheClearing();
     resetCachedQueries();
     if (m_batchDepth > 0) {
-        m_db.commit();
+        if (!m_db.commit()) m_db.rollback();
         m_batchDepth = 0;
     }
-    const bool atomic = beginWriteTransaction();
-    if (!dropBackupTracking(m_db)) {
-        qWarning() << "offline store: cache not cleared, backup tracking could not be removed";
-        if (atomic) m_db.rollback();
-        return;
+    if (!beginWriteTransaction()) {
+        qWarning() << "offline store: cache not cleared:" << m_db.lastErrorText();
+        return false;
     }
-    m_ownerUid.clear();
-    m_ownerUidLoaded = true;
+    bool ok = dropBackupTracking(m_db);
     Db::Query q(m_db);
     for (const char* table : {"messages", "reactions", "reaction_events", "unread_reactions", "conversations", "profiles",
                               "read_points", "sync_checkpoints", "message_tombstones"}) {
-        q.exec(QStringLiteral("DELETE FROM %1;").arg(QLatin1String(table)));
+        ok = ok && q.exec(QStringLiteral("DELETE FROM %1;").arg(QLatin1String(table)));
     }
-    q.exec(QStringLiteral("DELETE FROM meta WHERE key NOT IN "
+    ok = ok && q.exec(QStringLiteral("DELETE FROM meta WHERE key NOT IN "
            "('fts_version', 'ttl_version', 'media_label_cleanup', 'dedup_cli_version', 'raw_codec', "
            "'recall_scrub_version', 'ts_index_version');"));
-    if (atomic && !m_db.commit()) {
+    if (!ok || !m_db.commit()) {
+        qWarning() << "offline store: cache not cleared:" << m_db.lastErrorText();
         m_db.rollback();
-        m_ownerUidLoaded = false;
+        return false;
     }
+    m_ownerUid.clear();
+    m_ownerUidLoaded = true;
+    return true;
 }
 
 QHash<QString, QString> ZaloOfflineStore::loadReadPoints() {

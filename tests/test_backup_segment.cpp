@@ -253,6 +253,32 @@ private slots:
         QCOMPARE(marked(*store), QStringList{"aux"});
     }
 
+    void lockedStoreNeverServesAnotherAccount() {
+        Store store = tracked("a.db");
+        QVERIFY(save(*store, message("1", at(2026, 1, 5), "của A")));
+        Db::Query(store->databaseForTesting()).exec(QStringLiteral("PRAGMA busy_timeout = 50;"));
+        Db::Database other = Db::Database::open(path("a.db"), Db::OpenMode::ReadWrite);
+        QVERIFY(other.transaction());
+        QVERIFY(Db::Query(other).exec(QStringLiteral("INSERT INTO meta (key, value) VALUES ('held', '1');")));
+
+        QVERIFY(!store->clearCache());
+        QCOMPARE(store->ownerUid(), kOwner);
+        QVERIFY(store->hasAnyMessages());
+        QVERIFY(store->backupTrackingEnabled());
+
+        QVERIFY(store->bindOwner("901"));
+        QVERIFY(!store->isDatabaseOpen());
+        QVERIFY(store->databasePath().isEmpty());
+        QVERIFY(!store->hasAnyMessages());
+        QVERIFY(other.rollback());
+        other.close();
+
+        store = std::make_unique<ZaloOfflineStore>(path("a.db"));
+        QCOMPARE(store->ownerUid(), kOwner);
+        QVERIFY(store->bindOwner("901"));
+        QVERIFY(!store->hasAnyMessages());
+    }
+
     void interruptedClearCacheChild() {
         const QString target = qEnvironmentVariable("ZALOS_BACKUP_CRASH_DB");
         if (target.isEmpty()) QSKIP("runs only as a child process");
