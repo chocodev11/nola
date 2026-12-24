@@ -374,6 +374,7 @@ signals:
     void micStateChanged();
     void devicesChanged();
     void incomingCall(const QString& peerName);
+    void incomingUnsupported();
     void groupCallStarted(const QString& groupId, bool isVideo);
     void groupCallIncoming(const QString& conversationId, const QString& callId, const QString& callerId);
     void callFinished(const QString& peerId, bool outgoing, int durationSec, bool isVideo, bool isGroup);

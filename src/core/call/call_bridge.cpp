@@ -1864,6 +1864,10 @@ void CallBridge::handleVoipControl(const QJsonObject& rawContent) {
 
     const bool incoming = act == "request" || act == "group_request";
     if (incoming && ts > 0 && QDateTime::currentMSecsSinceEpoch() - ts > 60000) return;
+#ifndef ZALOS_WITH_CALLS
+    if (incoming) emit incomingUnsupported();
+    return;
+#endif
     if (incoming) {
         content["inCallStatus"] = m_activePeer.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue("zalo");
     }

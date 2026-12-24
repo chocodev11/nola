@@ -3,15 +3,9 @@
 
 #include "fs/file_utils.h"
 #include "platform/app_settings.h"
-#include "platform/portal_request.h"
 #include "platform/storage_manager.h"
 
 #include <QClipboard>
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusObjectPath>
-#include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -32,6 +26,15 @@
 #include <cmath>
 #include <memory>
 #include <numeric>
+
+#ifdef Q_OS_LINUX
+#include "platform/portal_request.h"
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusObjectPath>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#endif
 
 namespace Zalos::Core::Platform {
 
@@ -342,6 +345,7 @@ void ScreenshotService::executeRegionCapture() {
 }
 
 void ScreenshotService::captureViaPortal() {
+#ifdef Q_OS_LINUX
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
         if (!tryScreenGrabFallback(L(QStringLiteral("Đã chụp toàn màn hình"), QStringLiteral("Captured full screen")))) {
@@ -387,6 +391,9 @@ void ScreenshotService::captureViaPortal() {
                                   QStringLiteral("Couldn't open screenshot tool (needs spectacle, gnome-screenshot, or xdg-desktop-portal)")));
         }
     });
+#else
+    if (!tryScreenGrabFallback(QString())) finishCaptureFailed();
+#endif
 }
 
 void ScreenshotService::onPortalResponse(uint response, const QVariantMap& results) {
@@ -461,9 +468,11 @@ void ScreenshotService::finishCaptureFailed(const QString& noticeText) {
 }
 
 void ScreenshotService::disconnectPortal() {
+#ifdef Q_OS_LINUX
     if (m_portalRequestPath.isEmpty()) return;
     PortalRequest::unlisten(m_portalRequestPath, this, SLOT(onPortalResponse(uint,QVariantMap)));
     m_portalRequestPath.clear();
+#endif
 }
 
 QRectF ScreenshotService::mapFromRenderedToContent(qreal nx, qreal ny, qreal nw, qreal nh) const {

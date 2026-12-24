@@ -20,7 +20,9 @@
 #include <algorithm>
 #include <cstdio>
 #include "app_identity.h"
-#ifdef Q_OS_UNIX
+#ifdef Q_OS_WIN
+#include <windows.h>
+#else
 #include <unistd.h>
 #endif
 
@@ -579,10 +581,19 @@ bool pack(const QString& directory, const QString& destination, KeyPtr key,
     out.close();
     if (cancel.load()) return fail(error, QStringLiteral("Cancelled."));
     if (progress) progress(1.0);
+#ifdef Q_OS_WIN
+    if (!out.rename(out.fileName() + QStringLiteral(".part"))) return fail(error, QStringLiteral("Cannot commit Zalo PC backup."));
+    if (MoveFileExW(reinterpret_cast<LPCWSTR>(out.fileName().utf16()), reinterpret_cast<LPCWSTR>(destination.utf16()),
+                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        return true;
+    out.remove();
+    return fail(error, QStringLiteral("Cannot commit Zalo PC backup."));
+#else
     const auto temporaryName = QFile::encodeName(out.fileName());
     const auto selectedName = QFile::encodeName(destination);
     return std::rename(temporaryName.constData(), selectedName.constData()) == 0
         || fail(error, QStringLiteral("Cannot commit Zalo PC backup."));
+#endif
 }
 
 QString databasePath(const QString& directory, const QString& uid, const QString& table) {

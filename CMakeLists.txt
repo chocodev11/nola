@@ -269,13 +269,11 @@ set(ZALOS_COMMON_SOURCES
     src/core/views/chat_controller_views.h
     src/core/views/chat_controller_views.cpp
     src/core/platform/browser_session_reader.h
-    src/core/platform/browser_session_reader.cpp
     src/core/platform/system_tray.h
     src/core/platform/sound_engine.h
     src/core/platform/sound_engine.cpp
     src/core/platform/render_profile.cpp
     src/core/platform/vulkan_probe.h
-    src/core/platform/vulkan_probe.cpp
     src/core/platform/multimedia_support.cpp
     src/core/platform/app_updater.cpp
     src/core/platform/desktop_entry.cpp
@@ -305,6 +303,8 @@ if(ZALOS_LINUX)
         src/core/platform/media_controls.cpp
         src/core/platform/system_tray_dbus_p.h
         src/core/platform/system_tray.cpp
+        src/core/platform/browser_session_reader.cpp
+        src/core/platform/vulkan_probe.cpp
         src/core/network/secret_store.h
         src/core/network/secret_store.cpp
     )
@@ -312,7 +312,19 @@ if(ZALOS_LINUX)
         src/core/platform/theme_system.cpp
     )
 elseif(WIN32)
-    set(ZALOS_PLATFORM_APP_SOURCES)
+    list(APPEND ZALOS_COMMON_SOURCES
+        src/core/platform/win/background_portal.cpp
+        src/core/platform/win/print_portal.cpp
+        src/core/platform/win/media_controls.cpp
+        src/core/platform/win/system_tray.cpp
+        src/core/platform/win/browser_session_reader.cpp
+        src/core/platform/win/vulkan_probe.cpp
+        src/core/network/secret_store.h
+        src/core/platform/win/secret_store.cpp
+    )
+    set(ZALOS_PLATFORM_APP_SOURCES
+        src/core/platform/win/theme_system.cpp
+    )
 elseif(APPLE)
     set(ZALOS_PLATFORM_APP_SOURCES)
 endif()
@@ -324,6 +336,11 @@ if(ZALOS_WITH_CALLS)
 endif()
 
 option(ZALOS_SYSTEM_YYJSON "Link against the system yyjson (0.8.0 or newer) instead of the bundled 0.13.0" OFF)
+if(WIN32)
+    set_property(GLOBAL APPEND PROPERTY JOB_POOLS zalos_link=2)
+    set(CMAKE_JOB_POOL_LINK zalos_link)
+endif()
+
 if(ZALOS_SYSTEM_YYJSON)
     pkg_check_modules(ZALOS_YYJSON QUIET IMPORTED_TARGET yyjson>=0.8.0)
     if(ZALOS_YYJSON_FOUND)
@@ -415,6 +432,20 @@ target_link_libraries(zalos_core_common PUBLIC
 )
 if(ZALOS_LINUX)
     target_link_libraries(zalos_core_common PUBLIC Qt6::DBus)
+elseif(WIN32)
+    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32)
+    target_include_directories(zalos_core_common BEFORE PRIVATE src/core/platform/win/include)
+    set_source_files_properties(src/core/platform/app_updater.cpp PROPERTIES
+        COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/core/platform/win/include/posix_compat.h"
+        SKIP_PRECOMPILE_HEADERS ON)
+    get_filename_component(ZALOS_TOOLCHAIN_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    add_custom_command(OUTPUT libcurl-4.dll
+        COMMAND ${CMAKE_COMMAND} "-DTOOLCHAIN_BIN=${ZALOS_TOOLCHAIN_BIN}" "-DTARGET_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+            "-DCMAKE_OBJDUMP=${CMAKE_OBJDUMP}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/win_curl.cmake"
+        DEPENDS cmake/win_curl.cmake "${ZALOS_TOOLCHAIN_BIN}/libcurl-4.dll"
+        VERBATIM)
+    add_custom_target(zalos_curl_runtime ALL DEPENDS libcurl-4.dll)
+    add_dependencies(zalos_core_common zalos_curl_runtime)
 endif()
 if(ZALOS_WITH_CALLS)
     target_compile_definitions(zalos_core_common PUBLIC ZALOS_WITH_CALLS)
@@ -816,9 +847,12 @@ endif()
 target_link_libraries(zalos_app PUBLIC
     zalos_core_common
 )
+if(WIN32)
+    target_link_libraries(zalos_core_common INTERFACE $<LINK_ONLY:zalos_app>)
+endif()
 
 qt_add_executable(zalos src/main.cpp)
-set_target_properties(zalos PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF OUTPUT_NAME ${APP_SLUG})
+set_target_properties(zalos PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF OUTPUT_NAME ${APP_SLUG} WIN32_EXECUTABLE ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
@@ -972,6 +1006,16 @@ if(BUILD_TESTING)
     target_link_libraries(test_backup_media PRIVATE zalos_test_pch)
     target_precompile_headers(test_backup_media REUSE_FROM zalos_test_pch)
     add_test(NAME test_backup_media COMMAND test_backup_media)
+    add_executable(test_backup_exchange tests/test_backup_exchange.cpp)
+    target_link_libraries(test_backup_exchange PRIVATE zalos_test_pch)
+    target_precompile_headers(test_backup_exchange REUSE_FROM zalos_test_pch)
+    add_test(NAME test_backup_exchange COMMAND test_backup_exchange)
+    if(WIN32)
+        add_executable(test_windows_paths tests/test_windows_paths.cpp)
+        target_link_libraries(test_windows_paths PRIVATE zalos_test_pch)
+        target_precompile_headers(test_windows_paths REUSE_FROM zalos_test_pch)
+        add_test(NAME test_windows_paths COMMAND test_windows_paths)
+    endif()
     add_test(NAME test_pc_transfer COMMAND test_pc_transfer)
     add_test(NAME test_e2e COMMAND test_e2e)
     add_test(NAME test_qr_login COMMAND test_qr_login)
@@ -1073,5 +1117,18 @@ if(BUILD_TESTING)
 
     add_test(NAME cli_accepts_force_sync_v2 COMMAND zalos --force-sync-v2 --version)
     set_tests_properties(cli_accepts_force_sync_v2 PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    if(WIN32)
+        set_property(TEST cli_accepts_force_sync_v2 APPEND PROPERTY ENVIRONMENT
+            QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES=1 "USERPROFILE=${CMAKE_CURRENT_BINARY_DIR}/testhome")
+        add_library(zalos_test_isolation OBJECT tests/test_isolation_win.cpp)
+        target_link_libraries(zalos_test_isolation PUBLIC Qt6::Core)
+        get_property(zalos_all_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+        foreach(zalos_target IN LISTS zalos_all_targets)
+            get_target_property(zalos_target_type ${zalos_target} TYPE)
+            if(zalos_target MATCHES "^test_" AND zalos_target_type STREQUAL "EXECUTABLE")
+                target_link_libraries(${zalos_target} PRIVATE zalos_test_isolation)
+            endif()
+        endforeach()
+    endif()
 endif()
 

@@ -91,7 +91,11 @@ OpenH264::OpenH264() {
     QStringList names;
     const QByteArray overridePath = qgetenv("ZALOS_OPENH264");
     if (!overridePath.isEmpty()) names << QString::fromLocal8Bit(overridePath);
+#ifdef Q_OS_WIN
+    names << "libopenh264-8.dll" << "libopenh264-7.dll";
+#else
     names << "libopenh264.so.8" << "libopenh264.so.7" << "libopenh264.so.6" << "libopenh264.so";
+#endif
     for (const QString& name : std::as_const(names)) {
         m_handle = dlopen(name.toLocal8Bit().constData(), RTLD_NOW | RTLD_LOCAL);
         if (m_handle) break;

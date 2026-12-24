@@ -186,7 +186,7 @@ Rectangle {
 
             ZIconButton {
                 id: btnVoiceCall
-                visible: ZaloClient.currentConversationCanCall && !ZaloClient.currentConversationIsGroup
+                visible: TextUtils.callsSupported && ZaloClient.currentConversationCanCall && !ZaloClient.currentConversationIsGroup
                 iconName: "phone"
                 tooltip: I18n.t("Cuộc gọi thoại", "Voice call")
                 onClicked: ZaloClient.startVoiceCall()
@@ -194,7 +194,7 @@ Rectangle {
 
             ZIconButton {
                 id: btnVideoCall
-                visible: ZaloClient.currentConversationCanCall
+                visible: TextUtils.callsSupported && ZaloClient.currentConversationCanCall
                 iconName: "video"
                 tooltip: ZaloClient.currentConversationIsGroup
                     ? I18n.t("Cuộc gọi video nhóm", "Group video call")

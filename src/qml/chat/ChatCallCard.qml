@@ -45,6 +45,7 @@ RowLayout {
         }
     }
     Rectangle {
+        visible: TextUtils.callsSupported
         Layout.leftMargin: Theme.dp(6)
         Layout.preferredHeight: Theme.dp(28)
         Layout.preferredWidth: callBackText.implicitWidth + Theme.dp(20)
@@ -70,7 +71,7 @@ RowLayout {
         }
     }
     Rectangle {
-        visible: card.extra.callJoinable
+        visible: TextUtils.callsSupported && card.extra.callJoinable
         Layout.leftMargin: Theme.dp(6)
         Layout.preferredHeight: Theme.dp(28)
         Layout.preferredWidth: joinText.implicitWidth + Theme.dp(20)

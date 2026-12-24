@@ -13,8 +13,16 @@ namespace Zalos::Core::Platform {
 
 class TextUtils : public QObject {
     Q_OBJECT
+    Q_PROPERTY(bool callsSupported READ callsSupported CONSTANT FINAL)
 
 public:
+    bool callsSupported() const {
+#ifdef ZALOS_WITH_CALLS
+        return true;
+#else
+        return false;
+#endif
+    }
     explicit TextUtils(QObject* parent = nullptr);
     ~TextUtils() override;
     static inline TextUtils* s_instance = nullptr;
