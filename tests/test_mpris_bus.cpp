@@ -3,12 +3,14 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
+#include <QDBusMessage>
 #include <QDBusObjectPath>
 #include <QDBusReply>
 #include <QDBusVariant>
 #include <QSignalSpy>
 
 #include "core/platform/media_controls.h"
+#include "core/platform/theme_manager.h"
 
 using Zalos::Core::Platform::MediaControls;
 
@@ -136,6 +138,27 @@ private slots:
         QVERIFY(player.call(QStringLiteral("SetPosition"), QVariant::fromValue(QDBusObjectPath(QStringLiteral("/org/mpris/MediaPlayer2/Track/other"))),
                             qlonglong(5000000)).type() == QDBusMessage::ReplyMessage);
         QCOMPARE(setPos.count(), 1);
+    }
+
+    void portalSettingSignalReachesTheThemeManager() {
+        Zalos::Core::Platform::ThemeManager theme;
+        QDBusConnection portal = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("fixture-portal"));
+        QVERIFY(portal.registerService(QStringLiteral("org.freedesktop.portal.Desktop")));
+        const auto sendLayout = [&portal](const QString& spec) {
+            QDBusMessage changed = QDBusMessage::createSignal(QStringLiteral("/org/freedesktop/portal/desktop"),
+                                                              QStringLiteral("org.freedesktop.portal.Settings"),
+                                                              QStringLiteral("SettingChanged"));
+            changed << QStringLiteral("org.gnome.desktop.wm.preferences") << QStringLiteral("button-layout")
+                    << QVariant::fromValue(QDBusVariant(spec));
+            return portal.send(changed);
+        };
+
+        QTRY_VERIFY(sendLayout(QStringLiteral("close:")) && theme.titleBarLeftButtons() == QStringList{QStringLiteral("close")});
+        QVERIFY(theme.titleBarRightButtons().isEmpty());
+        QTRY_VERIFY(sendLayout(QStringLiteral(":close")) && theme.titleBarRightButtons() == QStringList{QStringLiteral("close")});
+        QVERIFY(theme.titleBarLeftButtons().isEmpty());
+
+        QDBusConnection::disconnectFromBus(QStringLiteral("fixture-portal"));
     }
 };
 
