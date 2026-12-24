@@ -45,6 +45,9 @@ include_directories(${CMAKE_CURRENT_BINARY_DIR}/generated)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-ffunction-sections -fdata-sections -fstack-protector-strong)
+    if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-declone-ctor-dtor>)
+    endif()
     if(CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo)$")
         add_compile_options(-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2)
     endif()
@@ -70,6 +73,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 if(NOT "$ENV{ZALOS_EMULATED}" STREQUAL "1"
+   AND NOT WIN32
    AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$"
    AND CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo)$")
     include(CheckIPOSupported)
