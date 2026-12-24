@@ -279,7 +279,7 @@ private slots:
         QCOMPARE(result.error, QString("InvalidAccessKeyId"));
 
         result = S3Store(config("no-such-bucket")).testConnection();
-        QCOMPARE(result.category, StoreError::NotFound);
+        QCOMPARE(result.category, StoreError::Other);
         QCOMPARE(result.error, QString("NoSuchBucket"));
     }
 };

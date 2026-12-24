@@ -250,7 +250,7 @@ private slots:
         row(403, "QuotaExceeded", StoreError::Quota, false);
         row(400, "EntityTooLarge", StoreError::Quota, false);
         row(507, "", StoreError::Quota, false);
-        row(404, "NoSuchBucket", StoreError::NotFound, false);
+        row(404, "NoSuchBucket", StoreError::Other, false);
         row(404, "NoSuchKey", StoreError::NotFound, false);
         row(400, "InvalidArgument", StoreError::Other, false);
         row(501, "NotImplemented", StoreError::Other, false);

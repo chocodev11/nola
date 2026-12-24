@@ -59,7 +59,7 @@ StoreResult serverFailure(int status, const QByteArray& body) {
         || is({"ExpiredToken", "InvalidToken", "TokenRefreshRequired", "InvalidAccessKeyId", "SignatureDoesNotMatch",
                "AuthorizationHeaderMalformed"}))
         return failure(StoreError::Auth, code);
-    if (status == 404) return failure(StoreError::NotFound, code);
+    if (status == 404) return failure(is({"NoSuchBucket"}) ? StoreError::Other : StoreError::NotFound, code);
     if (status == 412) return failure(StoreError::PreconditionFailed, code);
     const bool retryable = status == 408 || status == 429 || (status >= 500 && status != 501)
                            || is({"RequestTimeout", "SlowDown", "OperationAborted", "ConditionalRequestConflict"});
