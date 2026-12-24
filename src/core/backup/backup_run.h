@@ -20,6 +20,13 @@ struct RunInput {
     QSet<QString> hidden;
     QHash<QString, int> confirmed;
     std::function<void(double)> progress;
+    QString mediaIndex;
+    QString mediaDirectory;
+    qint64 maxMediaBytes{kMaxPlainSize};
+    qint64 mediaBudgetMs{60000};
+    qint64 blockedRetryMs{60 * 60 * 1000};
+    qint64 fullCheckMs{24 * 60 * 60 * 1000};
+    std::function<void()> between;
 };
 
 struct RunResult {
@@ -28,6 +35,8 @@ struct RunResult {
     QVector<DirtyMark> marks;
     int damaged{0};
     int waitingChats{0};
+    Status media;
+    int skippedMedia{0};
 };
 
 struct PollResult {

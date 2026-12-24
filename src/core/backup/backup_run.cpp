@@ -1,10 +1,13 @@
 #include "backup_run.h"
 
 #include "backup_index.h"
+#include "backup_media.h"
 #include "../offline/offline_store.h"
 
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 
 #include <algorithm>
@@ -93,6 +96,7 @@ public:
 
     RunResult execute() {
         m_result.status = steps();
+        if (m_result.status.ok() && m_result.losses.isEmpty()) m_result.media = media();
         m_result.damaged = static_cast<int>(m_state.damaged.size());
         return m_result;
     }
@@ -121,7 +125,7 @@ private:
         m_result.marks = dirtyMarks(m_input.dbPath);
         if (!readLocal(m_input.dbPath, m_input.ownerUid, &local)) return {Cause::Database, {}};
         m_epoch = local.epoch;
-        m_changed = demoteOtherEpochs(m_manifest, m_epoch);
+        m_changed = demoteOtherEpochs(m_manifest, m_epoch) || m_changed;
 
         m_auxPath = temp("export-aux");
         const ExportResult aux = exportAux(m_input.dbPath, m_input.ownerUid, m_input.hidden, m_auxPath);
@@ -143,6 +147,8 @@ private:
         status = rewriteStale();
         if (!status.ok()) return status;
         status = dropCoveredBases();
+        if (!status.ok()) return status;
+        status = listMedia();
         if (!status.ok()) return status;
         status = publish();
         if (!status.ok()) return status;
@@ -178,8 +184,10 @@ private:
             takeNewMachine(m_state);
             remote.reset();
         }
+        if (!remote) m_state.mediaChecked = 0;
         if (remote) {
             m_manifest = *remote;
+            m_changed = remote->version < kManifestVersion;
             m_state.writer = {remote->seq, remote->nonce, 0, {}};
         }
         m_manifest.machine = m_state.machine;
@@ -402,6 +410,111 @@ private:
         return {};
     }
 
+    Status listMedia() {
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        if (!m_index.releaseMedia(m_auxPath, m_input.hidden + m_state.purge, now)) return {Cause::Local, {}};
+        const QSet<QString> hashes = m_index.mediaHashes();
+        if (hashes.isEmpty()) {
+            m_changed = m_manifest.media.has_value() || m_changed;
+            m_manifest.media.reset();
+            return {};
+        }
+        const QByteArray content = encodeMediaList(hashes);
+        const QString digest = QString::fromLatin1(QCryptographicHash::hash(content, QCryptographicHash::Sha256).toHex());
+        if (m_manifest.media && m_manifest.media->digest == digest) return {};
+        QFile file(temp("media-rows"));
+        if (!file.open(QIODevice::WriteOnly) || file.write(content) != content.size()) return {Cause::Local, {}};
+        file.close();
+        const QString object = randomObjectName();
+        const Status status =
+            uploadSealed(m_vault, ObjectKind::Segment, machinePrefix(m_state.machine) + object, file.fileName());
+        if (!status.ok()) return status;
+        m_journal.insert(object);
+        m_manifest.media = MediaList{object, digest};
+        m_changed = true;
+        return {};
+    }
+
+    Status media() {
+        const bool waiting = m_state.mediaPending;
+        m_state.mediaPending = false;
+        Status status = removeMedia();
+        bool finished = true;
+        if (status.ok()) status = uploadMedia(&finished);
+        m_state.mediaPending = !status.ok() || !finished;
+        if (m_state.mediaPending != waiting || m_listed) {
+            const Status saved = save();
+            if (status.ok()) status = saved;
+        }
+        return status;
+    }
+
+    Status removeMedia() {
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        QSet<QString> released = m_index.releasedMedia(now - m_input.blockedRetryMs);
+        if (released.isEmpty()) return {};
+        QSet<QString> usedHere = released;
+        usedHere.intersect(localMediaHashes(m_input.dbPath, m_input.hidden));
+        released.subtract(usedHere);
+        if (!m_index.postponeReleased(usedHere, now)) return {Cause::Local, {}};
+        if (released.isEmpty()) return {};
+        std::optional<Manifest> remote;
+        Status status = readManifest(m_vault, m_state.machine, &remote);
+        if (!status.ok()) return status;
+        if (!remote || remote->nonce != m_state.writer.lastNonce) return {Cause::Conflict, {}};
+        QSet<QString> settled;
+        status = sweepMedia(m_vault, m_state.machine, released, &settled);
+        if (!m_index.forgetReleased(settled)) return {Cause::Local, {}};
+        if (status.ok() && !m_index.postponeReleased(released - settled, now)) return {Cause::Local, {}};
+        return status;
+    }
+
+    Status uploadMedia(bool* finished) {
+        const QVector<MediaFile> files = archivedMedia(m_input.mediaIndex, m_input.mediaDirectory);
+        if (files.isEmpty()) return {};
+        const QSet<QString> wanted = m_index.mediaHashes();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const bool fullCheck = now - m_state.mediaChecked >= m_input.fullCheckMs;
+        MediaPlan plan = planUploads(files, wanted, fullCheck ? QSet<QString>() : m_index.presentMedia(),
+                                     m_input.maxMediaBytes);
+        m_result.skippedMedia = plan.skipped;
+        if (plan.uploads.isEmpty()) return {};
+        QStringList listing;
+        const StoreResult listed = m_vault.store.list(QStringLiteral("b/"), &listing);
+        if (!listed.ok) return storeStatus(listed);
+        const QSet<QString> objects(listing.begin(), listing.end());
+        m_state.mediaChecked = now;
+        m_listed = true;
+        QVector<MediaFile> missing;
+        for (const MediaFile& file : std::as_const(plan.uploads)) {
+            const bool there = objects.contains(mediaObjectName(m_vault.master, file.hash));
+            if (!m_index.setPresent(file.hash, there)) return {Cause::Local, {}};
+            if (!there) missing.append(file);
+        }
+        QElapsedTimer clock;
+        clock.start();
+        for (qsizetype i = 0; i < missing.size(); ++i) {
+            if (m_input.between) m_input.between();
+            if (i > 0 && (clock.elapsed() >= m_input.mediaBudgetMs || recallWaiting())) {
+                *finished = false;
+                return {};
+            }
+            if (m_input.progress) m_input.progress(double(i) / double(missing.size()));
+            const MediaFile& file = missing[i];
+            const Status status = uploadSealed(m_vault, ObjectKind::Media,
+                                               mediaObjectName(m_vault.master, file.hash), file.path);
+            if (status.cause == Cause::Local && !QFile::exists(file.path)) continue;
+            if (!status.ok()) return status;
+            if (!m_index.setPresent(file.hash, true)) return {Cause::Local, {}};
+        }
+        return {};
+    }
+
+    bool recallWaiting() const {
+        const QVector<DirtyMark> marks = dirtyMarks(m_input.dbPath);
+        return std::any_of(marks.begin(), marks.end(), [](const DirtyMark& mark) { return mark.urgent; });
+    }
+
     Status publish() {
         if (!m_changed) return {};
         m_manifest.seq = m_state.writer.lastSeq + 1;
@@ -463,6 +576,7 @@ private:
     QSet<QString> m_journal;
     bool m_changed{false};
     bool m_auxUploaded{false};
+    bool m_listed{false};
 };
 
 }
@@ -489,6 +603,14 @@ Status deleteMachine(const Vault& vault, AccountState& state, const QString& dir
     Status status = readManifest(vault, state.machine, &remote);
     if (!status.ok() && status.cause != Cause::ManifestUnreadable && status.cause != Cause::NewerFormat) return status;
     if (remote && !writtenByThisMachine(remote, state.writer)) return {Cause::Conflict, {}};
+    BackupIndex index(indexPath(directory));
+    QSet<QString> released = index.releasedMedia(LLONG_MAX) + index.mediaHashes();
+    if (remote && remote->media) {
+        std::optional<QSet<QString>> theirs;
+        status = readMediaList(vault, state.machine, *remote->media, &theirs);
+        if (!status.ok()) return status;
+        if (theirs) released += *theirs;
+    }
     QStringList listing;
     const StoreResult listed = vault.store.list(machinePrefix(state.machine), &listing);
     if (!listed.ok) return storeStatus(listed);
@@ -500,8 +622,13 @@ Status deleteMachine(const Vault& vault, AccountState& state, const QString& dir
         const StoreResult removed = vault.store.remove(name);
         if (!removed.ok) return storeStatus(removed);
     }
+    QSet<QString> settled;
+    status = sweepMedia(vault, state.machine, released, &settled);
+    if (!status.ok()) return status;
     takeNewMachine(state);
-    BackupIndex(indexPath(directory)).keepOnly({});
+    state.mediaPending = false;
+    index.keepOnly({});
+    index.clearMedia();
     return saveState(directory, state) ? Status{} : Status{Cause::Local, {}};
 }
 
