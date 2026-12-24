@@ -91,6 +91,58 @@ ColumnLayout {
             spacing: 12
 
             SettingsPreviewOption {
+                label: I18n.t("Ban mai", "Daybreak")
+                selected: ThemeManager.themeMode === 3
+                objectName: "daybreakThemeOption"
+                readonly property color daybreakFrameColor: ThemeManager.daybreakPreviewSurfaceColor
+                previewColor: daybreakFrameColor
+                onChosen: ThemeManager.setThemeMode(3)
+
+                Item {
+                    id: daybreakPreview
+                    anchors.fill: parent
+
+                    Rectangle {
+                        id: daybreakRail
+                        x: 4; y: 4
+                        width: 22
+                        height: daybreakPreview.height - 8
+                        radius: Theme.radiusSmall
+                        readonly property color daybreakRailColor: ThemeManager.daybreakPreviewRailColor
+                        color: daybreakRailColor
+
+                        Rectangle {
+                            width: 10; height: 10; radius: width / 2
+                            color: ThemeManager.daybreakPreviewSurfaceColor
+                            anchors.top: daybreakRail.top
+                            anchors.topMargin: 4
+                            anchors.horizontalCenter: daybreakRail.horizontalCenter
+                        }
+                    }
+
+                    Rectangle {
+                        id: daybreakChat
+                        x: 30; y: 4
+                        width: daybreakPreview.width - 34
+                        height: daybreakPreview.height - 8
+                        radius: Theme.radiusSmall
+                        readonly property color daybreakChatColor: ThemeManager.daybreakPreviewChatColor
+                        color: daybreakChatColor
+
+                        Rectangle {
+                            width: Math.min(44, daybreakChat.width - 16); height: 18; radius: Theme.radiusSmall
+                            readonly property color daybreakBubbleColor: ThemeManager.daybreakPreviewBubbleMineColor
+                            color: daybreakBubbleColor
+                            anchors.bottom: daybreakChat.bottom
+                            anchors.bottomMargin: 8
+                            anchors.right: daybreakChat.right
+                            anchors.rightMargin: 8
+                        }
+                    }
+                }
+            }
+
+            SettingsPreviewOption {
                 label: I18n.t("Sáng cổ điển", "Classic light")
                 selected: ThemeManager.themeMode === 0
                 objectName: "lightThemeOption"
@@ -261,6 +313,59 @@ ColumnLayout {
         }
 
         Rectangle {
+            id: toneSection
+            objectName: "daybreakToneSection"
+            visible: ThemeManager.themeMode === 3
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.dp(4)
+            implicitHeight: toneColumn.implicitHeight + Theme.dp(24)
+            radius: Theme.radiusMedium
+            color: ThemeManager.cardBackgroundColor
+
+            ColumnLayout {
+                id: toneColumn
+                anchors.left: toneSection.left
+                anchors.right: toneSection.right
+                anchors.verticalCenter: toneSection.verticalCenter
+                anchors.leftMargin: Theme.dp(16)
+                anchors.rightMargin: Theme.dp(12)
+                spacing: Theme.dp(8)
+
+                ZText {
+                    Layout.fillWidth: true
+                    text: I18n.t("Độ sáng", "Brightness")
+                    font.weight: Font.DemiBold
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.dp(6)
+
+                    SettingsSegmentedOption {
+                        objectName: "daybreakToneAuto"
+                        label: I18n.t("Theo máy", "Match device")
+                        selected: ThemeManager.daybreakTone === 0
+                        onChosen: ThemeManager.setDaybreakTone(0)
+                    }
+
+                    SettingsSegmentedOption {
+                        objectName: "daybreakToneLight"
+                        label: I18n.t("Sáng", "Light")
+                        selected: ThemeManager.daybreakTone === 1
+                        onChosen: ThemeManager.setDaybreakTone(1)
+                    }
+
+                    SettingsSegmentedOption {
+                        objectName: "daybreakToneDark"
+                        label: I18n.t("Tối", "Dark")
+                        selected: ThemeManager.daybreakTone === 2
+                        onChosen: ThemeManager.setDaybreakTone(2)
+                    }
+                }
+            }
+        }
+
+        Rectangle {
             id: variantSection
             objectName: "themeVariantSection"
             readonly property bool dark: ThemeManager.themeMode === 1
@@ -369,7 +474,7 @@ ColumnLayout {
         Rectangle {
             id: accentSection
             objectName: "accentPresetSection"
-            visible: ThemeManager.themeMode === 0 || ThemeManager.themeMode === 1
+            visible: ThemeManager.themeMode !== 2
             Layout.fillWidth: true
             Layout.topMargin: Theme.dp(4)
             implicitHeight: accentColumn.implicitHeight + Theme.dp(24)

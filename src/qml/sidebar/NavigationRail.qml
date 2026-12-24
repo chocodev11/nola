@@ -34,7 +34,7 @@ Rectangle {
         Layout.alignment: Qt.AlignHCenter
         Layout.preferredWidth: root.compact ? Theme.dp(40) : Theme.dp(44)
         Layout.preferredHeight: root.compact ? Theme.dp(40) : Theme.dp(44)
-        radius: width / 2
+        radius: Theme.dp(14)
         color: "transparent"
         Accessible.role: Accessible.PageTab
         Accessible.name: btn.tip

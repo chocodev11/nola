@@ -470,7 +470,8 @@ private slots:
         const QVariant savedMode = settings.value("appearance/themeMode");
         const QVariant savedLight = settings.value("appearance/lightVariant");
         const QVariant savedDark = settings.value("appearance/darkVariant");
-        auto restore = qScopeGuard([&settings, savedMode, savedLight, savedDark]() {
+        const QVariant savedTone = settings.value("appearance/daybreakTone");
+        auto restore = qScopeGuard([&settings, savedMode, savedLight, savedDark, savedTone]() {
             const auto put = [&settings](const char* key, const QVariant& v) {
                 if (v.isValid()) settings.setValue(key, v);
                 else settings.remove(key);
@@ -478,9 +479,11 @@ private slots:
             put("appearance/themeMode", savedMode);
             put("appearance/lightVariant", savedLight);
             put("appearance/darkVariant", savedDark);
+            put("appearance/daybreakTone", savedTone);
         });
         settings.remove("appearance/lightVariant");
         settings.remove("appearance/darkVariant");
+        settings.remove("appearance/daybreakTone");
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
@@ -557,6 +560,26 @@ private slots:
 
         themeMgr.setThemeMode(ThemeManager::SystemTheme);
         QTRY_VERIFY(!section->isVisible());
+        QTest::qWait(250);
+        click("daybreakThemeOption");
+        QTRY_COMPARE(themeMgr.themeMode(), int(ThemeManager::DaybreakTheme));
+        QVERIFY(!section->isVisible());
+        auto* accents = window->findChild<QQuickItem*>(QStringLiteral("accentPresetSection"));
+        QVERIFY(accents != nullptr);
+        QTRY_VERIFY(accents->isVisible());
+        click("daybreakToneDark");
+        QTRY_VERIFY(themeMgr.isDarkMode());
+        QCOMPARE(settings.value("appearance/daybreakTone").toInt(), int(ThemeManager::DaybreakDark));
+        QTRY_COMPARE(frameColor("daybreakThemeOption"), themeMgr.surfaceColor());
+        QTest::qWait(150);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_daybreak_settings_dark.png"));
+        click("daybreakToneLight");
+        QTRY_VERIFY(!themeMgr.isDarkMode());
+        QTRY_COMPARE(frameColor("daybreakThemeOption"), themeMgr.surfaceColor());
+        QTest::qWait(150);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_daybreak_settings_light.png"));
+        click("daybreakToneAuto");
+        QTRY_COMPARE(themeMgr.daybreakTone(), int(ThemeManager::DaybreakAuto));
         client.ui()->setShowSettingsModal(false);
     }
 
@@ -636,6 +659,16 @@ private slots:
             window->grabWindow().save(QString(ZALOS_BUILD_DIR "/ui_%1.png").arg(name));
         };
         client.setNotifySound(true);
+        themeMgr.setThemeMode(ThemeManager::DaybreakTheme);
+        for (const int tone : {ThemeManager::DaybreakLight, ThemeManager::DaybreakDark}) {
+            themeMgr.setDaybreakTone(tone);
+            const QString suffix = tone == ThemeManager::DaybreakDark ? "dark" : "light";
+            for (const char* tab : {"contacts", "messages"}) {
+                client.setCurrentNavigationTab(tab);
+                shot(QStringLiteral("daybreak_%1_%2").arg(QLatin1String(tab), suffix));
+            }
+        }
+        themeMgr.setDaybreakTone(ThemeManager::DaybreakAuto);
         for (int mode : {0, 1}) {
             themeMgr.setThemeMode(mode);
             const QString suffix = mode ? "dark" : "light";
@@ -2250,7 +2283,8 @@ private slots:
         const auto pinnedAndTitleBarReadable = [&tm, &chromeLayersApart, &titleBarApart]() {
             const QColor pinned = tm.pinnedColor();
             const QColor surface = tm.surfaceColor();
-            const bool tinted = tm.themeMode() == ThemeManager::ZaloLight && tm.lightVariant() == ThemeManager::LightAtmosphere;
+            const bool tinted = tm.themeMode() == ThemeManager::DaybreakTheme
+                || (tm.themeMode() == ThemeManager::ZaloLight && tm.lightVariant() == ThemeManager::LightAtmosphere);
             const bool pinnedApart = pinned != surface
                 && (tinted || std::abs((pinned.blue() - pinned.red()) - (surface.blue() - surface.red())) <= 8);
             const auto lightGap = [](const QColor& a, const QColor& b) {
@@ -2273,11 +2307,12 @@ private slots:
                 && titleBarApart()
                 && chromeLayersApart();
         };
-        for (const int combo : {0, 1, 2, 3, 4, 5, 6, 7}) {
-            const int mode = combo >= 4 ? 1 : 0;
-            const int variant = mode == 0 ? combo : combo - 4;
+        for (const int combo : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}) {
+            const int mode = combo >= 8 ? int(ThemeManager::DaybreakTheme) : (combo >= 4 ? 1 : 0);
+            const int variant = combo % 4;
             tm.setThemeMode(mode);
-            if (mode == 0) tm.setLightVariant(variant);
+            if (mode == ThemeManager::DaybreakTheme) tm.setDaybreakTone(variant == 0 ? ThemeManager::DaybreakLight : ThemeManager::DaybreakDark);
+            else if (mode == 0) tm.setLightVariant(variant);
             else tm.setDarkVariant(variant);
             QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 3.0);
             QVERIFY(ThemeManager::contrastRatio(tm.placeholderColor(), tm.surfaceColor()) >= 4.5);
@@ -2340,8 +2375,33 @@ private slots:
         }
         tm.setLightVariant(ThemeManager::LightStandard);
         tm.setDarkVariant(ThemeManager::DarkStandard);
+        tm.setThemeMode(ThemeManager::DaybreakTheme);
+        for (const int tone : {ThemeManager::DaybreakLight, ThemeManager::DaybreakDark}) {
+            tm.setDaybreakTone(tone);
+            for (const QString& preset : {QStringLiteral("blue"), QStringLiteral("sky"), QStringLiteral("indigo"), QStringLiteral("teal"),
+                                          QStringLiteral("emerald"), QStringLiteral("amber"), QStringLiteral("orange"), QStringLiteral("rose"),
+                                          QStringLiteral("pink"), QStringLiteral("violet"), QStringLiteral("brown"), QStringLiteral("gray")}) {
+                tm.setAccentPreset(preset);
+                const QByteArray where = preset.toUtf8() + (tone == ThemeManager::DaybreakLight ? " light" : " dark");
+                for (const QColor& backdrop : {tm.chatBackdropTopColor(), tm.chatBackgroundColor(), tm.chatBackdropBottomColor()}) {
+                    QVERIFY2(ThemeManager::contrastRatio(tm.secondaryTextColor(), backdrop) >= 4.5, where.constData());
+                    for (const QColor& bubble : {tm.chatBubbleMine(), tm.chatBubbleTheir()})
+                        QVERIFY2(std::abs(ThemeManager::oklabLightness(bubble) - ThemeManager::oklabLightness(backdrop)) >= 0.02, where.constData());
+                }
+                QVERIFY2(ThemeManager::contrastRatio(tm.textColor(), tm.chatBubbleMine()) >= 7.0, where.constData());
+                QVERIFY2(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.chatBubbleMine()) >= 4.5, where.constData());
+                QVERIFY2(ThemeManager::contrastRatio(tm.linkColor(), tm.chatBubbleMine()) >= 4.5, where.constData());
+                QVERIFY2(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.selectedColor()) >= 4.5, where.constData());
+                QVERIFY2(ThemeManager::contrastRatio(tm.placeholderColor(), tm.inputFillColor()) >= 4.5, where.constData());
+                QVERIFY2(ThemeManager::contrastRatio(tm.railForegroundColor(), tm.railBackgroundColor()) >= 3.0, where.constData());
+            }
+        }
+        tm.setAccentPreset(QStringLiteral("blue"));
+        tm.setDaybreakTone(ThemeManager::DaybreakAuto);
         tm.setThemeMode(0);
         QCOMPARE(tm.pinnedColor().alpha(), 255);
+        QCOMPARE(tm.chatBackdropTopColor(), tm.chatBackgroundColor());
+        QCOMPARE(tm.chatBackdropBottomColor(), tm.chatBackgroundColor());
 
         tm.setThemeMode(1);
         QCOMPARE(tm.railBackgroundColor(), QColor(QStringLiteral("#111317")));

@@ -66,20 +66,15 @@ Rectangle {
         readonly property bool selected: conversationRow.selectionMode ? conversationRow.picked
                                                                        : ZaloClient.currentConversationId === conversationRow.id
         anchors.fill: parent
+        anchors.leftMargin: Theme.dp(8)
+        anchors.rightMargin: Theme.dp(8)
+        anchors.topMargin: 1
+        anchors.bottomMargin: 1
 
         Rectangle {
             anchors.fill: parent
-            color: ThemeManager.pinnedColor
-            opacity: conversationRow.isPinned && !rowBackground.selected ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity {
-                enabled: !conversationRow.reusing
-                NumberAnimation { duration: 130 }
-            }
-        }
-        Rectangle {
-            anchors.fill: parent
-            color: conversationRow.isPinned ? ThemeManager.pinnedHoverColor : ThemeManager.hoverColor
+            radius: Theme.dp(14)
+            color: ThemeManager.hoverColor
             opacity: mouseArea.containsMouse && !rowBackground.selected ? 1 : 0
             visible: opacity > 0
             Behavior on opacity {
@@ -89,6 +84,7 @@ Rectangle {
         }
         Rectangle {
             anchors.fill: parent
+            radius: Theme.dp(14)
             color: ThemeManager.selectedColor
             opacity: rowBackground.selected ? 1 : 0
             visible: opacity > 0
@@ -281,9 +277,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
-        spacing: 12
+        anchors.leftMargin: Theme.dp(18)
+        anchors.rightMargin: Theme.dp(18)
+        spacing: Theme.dp(12)
         transform: Translate { x: conversationRow.swipeX }
 
         Rectangle {
@@ -343,7 +339,8 @@ Rectangle {
                                                  conversationRow.needsRelativeTick ? conversationRow.now : conversationRow.initialNow,
                                                  I18n.currentLanguage === "en")
                     font.pixelSize: Theme.fontCaption
-                    color: conversationRow.unreadCount > 0 ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                    font.weight: conversationRow.unreadCount > 0 ? Font.DemiBold : Font.Normal
+                    color: conversationRow.unreadCount > 0 ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 }
             }
@@ -374,7 +371,7 @@ Rectangle {
                         return I18n.t("Chưa có tin nhắn", "No messages yet");
                     }
                     font.italic: conversationRow.isTyping
-                    color: conversationRow.isTyping ? Theme.zaloBlue
+                    color: conversationRow.isTyping ? Theme.zaloBlueTonalText
                          : (conversationRow.draft !== "" && conversationRow.id !== ZaloClient.currentConversationId) ? Theme.badgeRed
                          : (conversationRow.lastMessage === "" && conversationRow.isOnline) ? Theme.onlineGreen
                          : (conversationRow.unreadCount > 0 ? ThemeManager.textColor : ThemeManager.secondaryTextColor)

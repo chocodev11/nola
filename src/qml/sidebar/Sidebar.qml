@@ -236,7 +236,7 @@ Rectangle {
                     focusOnBoxPress: true
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(36)
-                    cornerRadius: Theme.dp(8)
+                    cornerRadius: Theme.dp(18)
                     fillColor: ThemeManager.pinnedColor
                     focusFillColor: ThemeManager.surfaceColor
                     idleBorderColor: "transparent"

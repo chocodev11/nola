@@ -73,6 +73,42 @@ private slots:
         QVERIFY(theme.railBackgroundColor().isValid());
     }
 
+    void testDaybreakIsTheDefaultAndKeepsItsTone() {
+        QSettings settings;
+        const QVariant savedMode = settings.value("appearance/themeMode");
+        const QVariant savedTone = settings.value("appearance/daybreakTone");
+        settings.remove("appearance/themeMode");
+        settings.setValue("appearance/daybreakTone", 9);
+        {
+            ThemeManager theme;
+            QCOMPARE(theme.themeMode(), int(ThemeManager::DaybreakTheme));
+            QCOMPARE(theme.daybreakTone(), int(ThemeManager::DaybreakAuto));
+
+            theme.setDaybreakTone(ThemeManager::DaybreakLight);
+            QCOMPARE(theme.isDarkMode(), false);
+            QCOMPARE(theme.railBackgroundColor(), QColor("#005AE0"));
+            QCOMPARE(theme.accentColor(), QColor("#0068FF"));
+            QVERIFY(theme.chatBackdropTopColor() != theme.chatBackgroundColor());
+            theme.toggleTheme();
+            QCOMPARE(theme.themeMode(), int(ThemeManager::DaybreakTheme));
+            QCOMPARE(theme.daybreakTone(), int(ThemeManager::DaybreakDark));
+            QCOMPARE(theme.isDarkMode(), true);
+            theme.setDaybreakTone(-1);
+            QCOMPARE(theme.daybreakTone(), int(ThemeManager::DaybreakDark));
+        }
+        {
+            ThemeManager theme;
+            QCOMPARE(theme.daybreakTone(), int(ThemeManager::DaybreakDark));
+            QCOMPARE(theme.isDarkMode(), true);
+        }
+        const auto put = [&settings](const char* key, const QVariant& v) {
+            if (v.isValid()) settings.setValue(key, v);
+            else settings.remove(key);
+        };
+        put("appearance/themeMode", savedMode);
+        put("appearance/daybreakTone", savedTone);
+    }
+
     void testThemeVariantsPersistAndStayOutOfSystemTheme() {
         QSettings settings;
         const QVariant savedMode = settings.value("appearance/themeMode");

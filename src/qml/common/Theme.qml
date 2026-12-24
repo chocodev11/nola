@@ -68,13 +68,28 @@ QtObject {
     readonly property int spacingMedium: dp(14)
     readonly property int spacingLarge: dp(20)
 
-    readonly property int radiusSmall: dp(6)
-    readonly property int radiusMedium: dp(10)
-    readonly property int radiusLarge: dp(16)
+    readonly property int radiusSmall: dp(8)
+    readonly property int radiusMedium: dp(12)
+    readonly property int radiusLarge: dp(18)
+    readonly property int bubbleRadius: dp(14)
+    readonly property int bubbleJoinRadius: dp(5)
     readonly property int radiusRound: 999
 
     readonly property int glassBlur: dp(2)
     readonly property color glassTint: ThemeManager.glassTintColor
+
+    function nameColor(name: string): color {
+        const dark = ThemeManager.isDarkMode;
+        switch (TextUtils.paletteIndex(name)) {
+        case 0: return dark ? "#7DD3FC" : "#075985";
+        case 1: return dark ? "#6EE7B7" : "#065F46";
+        case 2: return dark ? "#FDBA74" : "#9A3412";
+        case 3: return dark ? "#FCA5A5" : "#991B1B";
+        case 4: return dark ? "#C4B5FD" : "#5B21B6";
+        case 5: return dark ? "#93C5FD" : "#1E40AF";
+        default: return dark ? "#5EEAD4" : "#115E59";
+        }
+    }
 
     function fileTypeColor(ext: string): color {
         switch (TextUtils.fileTypeIndex(ext)) {

@@ -8,6 +8,11 @@ Rectangle {
     id: root
     objectName: "welcomeArea"
     color: ThemeManager.chatBackgroundColor
+    gradient: Gradient {
+        GradientStop { position: 0; color: ThemeManager.chatBackdropTopColor }
+        GradientStop { position: 0.45; color: ThemeManager.chatBackgroundColor }
+        GradientStop { position: 1; color: ThemeManager.chatBackdropBottomColor }
+    }
 
     property int currentSlide: 0
     readonly property int totalSlides: 14

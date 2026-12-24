@@ -28,6 +28,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(int themeMode READ themeMode WRITE setThemeMode NOTIFY themeModeChanged FINAL)
     Q_PROPERTY(int lightVariant READ lightVariant WRITE setLightVariant NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(int darkVariant READ darkVariant WRITE setDarkVariant NOTIFY themeVariantChanged FINAL)
+    Q_PROPERTY(int daybreakTone READ daybreakTone WRITE setDaybreakTone NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(QString accentPreset READ accentPreset WRITE setAccentPreset NOTIFY accentPresetChanged FINAL)
     Q_PROPERTY(QString customAccentHex READ customAccentHex NOTIFY accentPresetChanged FINAL)
     Q_PROPERTY(bool customAccentAdjusted READ customAccentAdjusted NOTIFY accentPresetChanged FINAL)
@@ -46,6 +47,8 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor railSurfaceTint READ railSurfaceTint NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railSurfaceActiveTint READ railSurfaceActiveTint NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor chatBackgroundColor READ chatBackgroundColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor chatBackdropTopColor READ chatBackdropTopColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor chatBackdropBottomColor READ chatBackdropBottomColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor backgroundColor READ backgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor surfaceColor READ surfaceColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor chatChromeColor READ chatChromeColor NOTIFY themeColorsChanged FINAL)
@@ -137,6 +140,10 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor systemPreviewRailColor READ systemPreviewRailColor NOTIFY systemPreviewChanged FINAL)
     Q_PROPERTY(QColor systemPreviewChatColor READ systemPreviewChatColor NOTIFY systemPreviewChanged FINAL)
     Q_PROPERTY(QColor systemPreviewBubbleMineColor READ systemPreviewBubbleMineColor NOTIFY systemPreviewChanged FINAL)
+    Q_PROPERTY(QColor daybreakPreviewSurfaceColor READ daybreakPreviewSurfaceColor NOTIFY previewColorsChanged FINAL)
+    Q_PROPERTY(QColor daybreakPreviewRailColor READ daybreakPreviewRailColor NOTIFY previewColorsChanged FINAL)
+    Q_PROPERTY(QColor daybreakPreviewChatColor READ daybreakPreviewChatColor NOTIFY previewColorsChanged FINAL)
+    Q_PROPERTY(QColor daybreakPreviewBubbleMineColor READ daybreakPreviewBubbleMineColor NOTIFY previewColorsChanged FINAL)
     Q_PROPERTY(QColor lightPreviewSurfaceColor READ lightPreviewSurfaceColor NOTIFY previewColorsChanged FINAL)
     Q_PROPERTY(QColor lightPreviewRailColor READ lightPreviewRailColor NOTIFY previewColorsChanged FINAL)
     Q_PROPERTY(QColor lightPreviewChatColor READ lightPreviewChatColor NOTIFY previewColorsChanged FINAL)
@@ -160,9 +167,16 @@ public:
     enum ThemeMode {
         ZaloLight = 0,
         ZaloDark = 1,
-        SystemTheme = 2
+        SystemTheme = 2,
+        DaybreakTheme = 3
     };
     Q_ENUM(ThemeMode)
+    enum DaybreakTone {
+        DaybreakAuto = 0,
+        DaybreakLight = 1,
+        DaybreakDark = 2
+    };
+    Q_ENUM(DaybreakTone)
     enum LightVariant {
         LightStandard = 0,
         LightSoft = 1,
@@ -190,6 +204,8 @@ public:
     int darkVariant() const { return m_darkVariant; }
     Q_INVOKABLE void setLightVariant(int variant);
     Q_INVOKABLE void setDarkVariant(int variant);
+    int daybreakTone() const { return m_daybreakTone; }
+    Q_INVOKABLE void setDaybreakTone(int tone);
     QString accentPreset() const { return m_accentPreset; }
     Q_INVOKABLE void setAccentPreset(const QString& preset);
     QString customAccentHex() const { return m_customAccent.name(QColor::HexRgb); }
@@ -204,6 +220,7 @@ public:
     static int normalizeVariant(int variant);
     static int normalizeLightVariant(int variant);
     static int normalizeDarkVariant(int variant);
+    static int normalizeDaybreakTone(int tone);
     Q_INVOKABLE QColor previewColor(int mode, int variant, const QString& role) const;
     QVariantMap systemPreview() const;
     Q_INVOKABLE QColor systemPreviewColor(const QString& role) const;
@@ -262,6 +279,8 @@ public:
     QColor railSurfaceTint() const;
     QColor railSurfaceActiveTint() const;
     QColor chatBackgroundColor() const;
+    QColor chatBackdropTopColor() const;
+    QColor chatBackdropBottomColor() const;
     QColor backgroundColor() const;
     QColor surfaceColor() const;
     QColor chatChromeColor() const;
@@ -351,6 +370,10 @@ public:
     QColor systemPreviewRailColor() const;
     QColor systemPreviewChatColor() const;
     QColor systemPreviewBubbleMineColor() const;
+    QColor daybreakPreviewSurfaceColor() const { return m_daybreakPreviewSurfaceColor; }
+    QColor daybreakPreviewRailColor() const { return m_daybreakPreviewRailColor; }
+    QColor daybreakPreviewChatColor() const { return m_daybreakPreviewChatColor; }
+    QColor daybreakPreviewBubbleMineColor() const { return m_daybreakPreviewBubbleMineColor; }
     QColor lightPreviewSurfaceColor() const { return m_lightPreviewSurfaceColor; }
     QColor lightPreviewRailColor() const { return m_lightPreviewRailColor; }
     QColor lightPreviewChatColor() const { return m_lightPreviewChatColor; }
@@ -379,7 +402,7 @@ public:
         m_systemPalette = pal;
         m_hasExplicitSystemPalette = true;
         m_systemIsDark = paletteIsDark(pal);
-        if (m_themeMode == 2) {
+        if (followsSystemTone()) {
             m_isDarkMode = m_systemIsDark;
             syncApplicationPalette();
             notifyThemeColorsChanged();
@@ -447,8 +470,12 @@ private:
     QColor systemPaletteColor(QPalette::ColorRole role) const;
     const ZaloPalette* zaloPalette() const;
     bool hasCustomAccent() const;
+    bool followsSystemTone() const;
+    bool darkForMode() const;
+    QColor daybreakTint(QRgb base, double ratio) const;
 
-    int m_themeMode{2};
+    int m_themeMode{DaybreakTheme};
+    int m_daybreakTone{DaybreakAuto};
     int m_lightVariant{LightStandard};
     int m_darkVariant{DarkStandard};
     QString m_accentPreset{QStringLiteral("blue")};
@@ -466,6 +493,10 @@ private:
     QColor m_railButtonHoverColor;
     QColor m_railButtonPressedColor;
     QColor m_warningTintColor{0xF5, 0x9E, 0x0B, 51};
+    QColor m_daybreakPreviewSurfaceColor;
+    QColor m_daybreakPreviewRailColor;
+    QColor m_daybreakPreviewChatColor;
+    QColor m_daybreakPreviewBubbleMineColor;
     QColor m_lightPreviewSurfaceColor;
     QColor m_lightPreviewRailColor;
     QColor m_lightPreviewChatColor;

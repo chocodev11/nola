@@ -409,7 +409,7 @@ void ThemeManager::detectKdeTheme() {
     if (known) {
         m_systemIsDark = dark;
         AppSettings::setValue("appearance/cachedSystemDark", m_systemIsDark);
-        if (m_themeMode == 2) setDarkMode(m_systemIsDark);
+        if (followsSystemTone()) setDarkMode(m_systemIsDark);
     }
     if (m_themeMode == 2) {
         syncApplicationPalette();
@@ -421,7 +421,7 @@ void ThemeManager::detectKdeTheme() {
 void ThemeManager::applyPortalDarkMode(bool dark) {
     m_systemIsDark = dark;
     AppSettings::setValue("appearance/cachedSystemDark", m_systemIsDark);
-    if (m_themeMode == 2) setDarkMode(m_systemIsDark);
+    if (followsSystemTone()) setDarkMode(m_systemIsDark);
     refreshSystemPreview();
 }
 

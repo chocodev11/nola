@@ -71,7 +71,7 @@ void ThemeManager::detectGnomeOrPortalTheme() {
 void ThemeManager::applyPortalDarkMode(bool dark) {
     m_systemIsDark = dark;
     AppSettings::setValue("appearance/cachedSystemDark", m_systemIsDark);
-    if (m_themeMode == 2) setDarkMode(m_systemIsDark);
+    if (followsSystemTone()) setDarkMode(m_systemIsDark);
     refreshSystemPreview();
 }
 

@@ -126,7 +126,9 @@ ColumnLayout {
                           ? I18n.t("Tối", "Dark")
                           : (ThemeManager.themeMode === 2
                              ? I18n.t("Theo hệ thống", "System")
-                             : I18n.t("Sáng", "Light"))
+                             : (ThemeManager.themeMode === 3
+                                ? I18n.t("Ban mai", "Daybreak")
+                                : I18n.t("Sáng", "Light")))
                     font.weight: Font.DemiBold
                 }
             }

@@ -99,6 +99,16 @@ Item {
         visible: !root.composite && (root.imagePending ? root.loadSlow : (!root.hasImage || avatarImage.opacity < 1.0))
         color: root.showFallback ? (root.isMyDocs ? "#0068FF" : ((root.unnamed || root.iconName !== "") ? ThemeManager.accentColor : root.paletteColor(root.name))) : root.placeholderColor
 
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            visible: root.showFallback
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#29FFFFFF" }
+                GradientStop { position: 1; color: "#14000000" }
+            }
+        }
+
         ZText {
             anchors.centerIn: parent
             visible: root.showFallback && !root.isGroup && !root.isMyDocs && !root.unnamed && root.iconName === "" && text !== ""

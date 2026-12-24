@@ -23,7 +23,8 @@ ThemeManager::ThemeManager(QObject* parent)
         if (static_cast<QObject*>(s_instance) == gone) s_instance = nullptr;
     });
     AppSettings::Scope settings;
-    m_themeMode = settings.value("appearance/themeMode", 2).toInt();
+    m_themeMode = settings.value("appearance/themeMode", DaybreakTheme).toInt();
+    m_daybreakTone = normalizeDaybreakTone(settings.value("appearance/daybreakTone", DaybreakAuto).toInt());
     m_lightVariant = normalizeLightVariant(settings.value("appearance/lightVariant", LightStandard).toInt());
     m_darkVariant = normalizeDarkVariant(settings.value("appearance/darkVariant", DarkStandard).toInt());
     m_accentPreset = normalizeAccentPreset(settings.value("appearance/accentPreset", QStringLiteral("blue")).toString());
@@ -60,19 +61,14 @@ ThemeManager::ThemeManager(QObject* parent)
     detectSystemFont();
     if (!kdeSession) detectWindowButtonLayout();
 
-    if (m_themeMode == 0) {
-        setDarkMode(false);
-    } else if (m_themeMode == 1) {
-        setDarkMode(true);
-    } else {
-        setDarkMode(m_systemIsDark);
-    }
+    setDarkMode(darkForMode());
     syncApplicationPalette();
     refreshThemeTokens();
     refreshPreviewColors();
     connect(this, &ThemeManager::systemAccentColorChanged, this, &ThemeManager::refreshSystemPreview);
     connect(this, &ThemeManager::themeVariantChanged, this, &ThemeManager::refreshPreviewColors);
     connect(this, &ThemeManager::accentPresetChanged, this, &ThemeManager::refreshPreviewColors);
+    connect(this, &ThemeManager::darkModeChanged, this, &ThemeManager::refreshPreviewColors);
 }
 
 void ThemeManager::setThemeMode(int mode) {
@@ -81,18 +77,36 @@ void ThemeManager::setThemeMode(int mode) {
     settings.setValue("appearance/themeMode", m_themeMode);
     emit themeModeChanged(m_themeMode);
 
-    if (m_themeMode == 0) {
-        setDarkMode(false);
-    } else if (m_themeMode == 1) {
-        setDarkMode(true);
-    } else {
+    if (followsSystemTone()) {
         detectGnomeOrPortalTheme();
         detectKdeTheme();
         detectSystemAccentColor();
-        setDarkMode(m_systemIsDark);
     }
+    setDarkMode(darkForMode());
     syncApplicationPalette();
     notifyThemeColorsChanged();
+}
+
+bool ThemeManager::followsSystemTone() const {
+    if (m_themeMode == DaybreakTheme) return m_daybreakTone == DaybreakAuto;
+    return m_themeMode != ZaloLight && m_themeMode != ZaloDark;
+}
+
+bool ThemeManager::darkForMode() const {
+    if (followsSystemTone()) return m_systemIsDark;
+    return m_themeMode == ZaloDark || (m_themeMode == DaybreakTheme && m_daybreakTone == DaybreakDark);
+}
+
+int ThemeManager::normalizeDaybreakTone(int tone) {
+    return tone >= DaybreakAuto && tone <= DaybreakDark ? tone : DaybreakAuto;
+}
+
+void ThemeManager::setDaybreakTone(int tone) {
+    if (tone != normalizeDaybreakTone(tone) || tone == m_daybreakTone) return;
+    m_daybreakTone = tone;
+    AppSettings::Scope().setValue("appearance/daybreakTone", m_daybreakTone);
+    emit themeVariantChanged();
+    if (m_themeMode == DaybreakTheme) setThemeMode(DaybreakTheme);
 }
 
 int ThemeManager::normalizeVariant(int variant) {
@@ -146,7 +160,7 @@ void ThemeManager::setAccentPreset(const QString& preset) {
     m_accentPreset = next;
     AppSettings::Scope().setValue("appearance/accentPreset", m_accentPreset);
     emit accentPresetChanged();
-    if (m_themeMode == ZaloLight || m_themeMode == ZaloDark) {
+    if (m_themeMode != SystemTheme) {
         syncApplicationPalette();
         notifyThemeColorsChanged();
     }
@@ -159,7 +173,7 @@ bool ThemeManager::setCustomAccent(const QString& hex) {
     AppSettings::Scope().setValue("appearance/customAccent", customAccentHex());
     if (m_accentPreset == QLatin1String("custom")) {
         emit accentPresetChanged();
-        if (m_themeMode == ZaloLight || m_themeMode == ZaloDark) {
+        if (m_themeMode != SystemTheme) {
             syncApplicationPalette();
             notifyThemeColorsChanged();
         }
@@ -186,7 +200,7 @@ qreal ThemeManager::valueOfHex(const QString& hex) const {
 }
 
 bool ThemeManager::hasCustomAccent() const {
-    return (m_themeMode == ZaloLight || m_themeMode == ZaloDark)
+    return (m_themeMode == ZaloLight || m_themeMode == ZaloDark || m_themeMode == DaybreakTheme)
            && m_accentPreset != QLatin1String("blue");
 }
 
@@ -237,7 +251,8 @@ void ThemeManager::syncApplicationPalette() {
 }
 
 void ThemeManager::toggleTheme() {
-    setThemeMode(m_isDarkMode ? 0 : 1);
+    if (m_themeMode == DaybreakTheme) setDaybreakTone(m_isDarkMode ? DaybreakLight : DaybreakDark);
+    else setThemeMode(m_isDarkMode ? ZaloLight : ZaloDark);
 }
 
 bool ThemeManager::isWayland() const {

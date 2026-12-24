@@ -687,7 +687,9 @@ Item {
                     elide: Text.ElideRight
                     Layout.maximumWidth: Math.max(Theme.dp(120), msgRow.width * 0.7)
                     font.pixelSize: Theme.fontSmall
-                    color: senderNameMouse.containsMouse ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                    font.weight: Font.DemiBold
+                    font.underline: senderNameMouse.containsMouse
+                    color: Theme.nameColor(msgRow.senderName)
 
                     MouseArea {
                         id: senderNameMouse
@@ -808,9 +810,13 @@ Item {
                     Layout.preferredWidth: implicitWidth
                     Layout.preferredHeight: implicitHeight
                     Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
-                    radius: Theme.dp(8)
-                    topLeftRadius: msgRow.isPhoto ? 0 : Theme.dp(8)
-                    topRightRadius: msgRow.isPhoto ? 0 : Theme.dp(8)
+                    readonly property bool joinsAbove: !msgRow.firstInGroup
+                    readonly property bool joinsBelow: !msgRow.lastInGroup
+                    radius: Theme.bubbleRadius
+                    topLeftRadius: msgRow.isPhoto ? 0 : (!msgRow.bubbleRight && bubbleRect.joinsAbove ? Theme.bubbleJoinRadius : Theme.bubbleRadius)
+                    topRightRadius: msgRow.isPhoto ? 0 : (msgRow.bubbleRight && bubbleRect.joinsAbove ? Theme.bubbleJoinRadius : Theme.bubbleRadius)
+                    bottomLeftRadius: !msgRow.bubbleRight && bubbleRect.joinsBelow ? Theme.bubbleJoinRadius : Theme.bubbleRadius
+                    bottomRightRadius: msgRow.bubbleRight && bubbleRect.joinsBelow ? Theme.bubbleJoinRadius : Theme.bubbleRadius
                     color: (msgRow.isJumboEmoji || msgRow.contactBubbleless) ? "transparent" : (msgRow.mine ? ThemeManager.chatBubbleMine : ThemeManager.chatBubbleTheir)
                     border.color: msgRow.isSearchHit ? Theme.zaloBlue : "transparent"
                     border.width: msgRow.isSearchHit ? 2 : 0
@@ -840,7 +846,7 @@ Item {
                                 id: quoteCard
                                 implicitHeight: quoteCol.implicitHeight + 10
                                 implicitWidth: Math.min(quoteCol.implicitWidth + 18, bubbleRect.innerMax)
-                                radius: 4
+                                radius: Theme.dp(8)
                                 color: quoteMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverColor
                                 Rectangle { width: 3; height: quoteCard.height; radius: 1.5; color: Theme.zaloBlue }
                                 ColumnLayout {

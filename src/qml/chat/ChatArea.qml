@@ -12,6 +12,11 @@ Rectangle {
     readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     objectName: "chatArea"
     color: ThemeManager.chatBackgroundColor
+    gradient: Gradient {
+        GradientStop { position: 0; color: ThemeManager.chatBackdropTopColor }
+        GradientStop { position: 0.45; color: ThemeManager.chatBackgroundColor }
+        GradientStop { position: 1; color: ThemeManager.chatBackdropBottomColor }
+    }
     signal focusSidebarRequested()
     function focusComposer(): void {
         msgInput.forceActiveFocus();
