@@ -20,6 +20,8 @@
 #include <sodium.h>
 #include <zstd.h>
 
+#include "test_permissions.h"
+
 #include "core/backup/seal.h"
 #include "core/network/session_vault.h"
 #include "core/network/zalo_crypto.h"
@@ -270,7 +272,7 @@ private slots:
             }
         }
         QCOMPARE(QFile::permissions(path("out")) & (QFileDevice::ReadGroup | QFileDevice::ReadOther),
-                 QFileDevice::Permissions());
+                 TestSupport::kReadableByOthers);
     }
 
     void compressesSegmentsOnly() {

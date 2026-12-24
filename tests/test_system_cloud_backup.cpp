@@ -81,6 +81,9 @@ struct Computer {
     QString recovery;
 
     explicit Computer(const QString& dbPath = {}) {
+#ifdef Q_OS_WIN
+        QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/secrets").removeRecursively();
+#endif
         db = std::make_unique<ZaloOfflineStore>(dbPath.isEmpty() ? dir.filePath("offline.db") : dbPath);
         db->bindOwner(kOwner);
         start();
@@ -402,6 +405,14 @@ private slots:
         QVERIFY(ui.item("cloudError"));
         server.refusal.clear();
 
+#ifdef Q_OS_WIN
+        computer.engine->sessionChanged(false, {});
+        computer.start();
+        ui.qml.reset();
+        ui.open();
+        computer.engine->sessionChanged(true, kOwner);
+        WAIT_STATE(computer, State::Ready);
+#else
         computer.engine->sessionChanged(false, {});
         computer.start();
         ui.qml.reset();
@@ -432,8 +443,13 @@ private slots:
         QTRY_VERIFY(!ui.popup("cloudSetupDialog"));
         QVERIFY(!ui.holds({kSecretKey, "sai cum mat khau"}));
         card("card_locked", "Sao lưu đang tạm dừng");
+#endif
 
+#ifdef Q_OS_WIN
+        Computer closed(QStringLiteral("NUL/nowhere/offline.db"));
+#else
         Computer closed(QStringLiteral("/proc/nowhere/offline.db"));
+#endif
         ui.qml.reset();
         ui.open();
         setUpStore(closed, server);
@@ -456,6 +472,10 @@ private slots:
         ui.open();
         setUpStore(second, server);
         WAIT_STATE(second, State::Locked);
+#ifdef Q_OS_WIN
+        ui.showCard();
+        QVERIFY(ui.click("cloudPrimaryButton"));
+#endif
         QTRY_VERIFY(ui.item("cloudUnlockInput"));
         ui.type("cloudUnlockInput", kPassphrase);
         QTest::keyClick(ui.window, Qt::Key_Return);

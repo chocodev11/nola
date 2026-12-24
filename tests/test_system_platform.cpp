@@ -1199,7 +1199,15 @@ private slots:
 
         qputenv("XDG_ACTIVATION_TOKEN", "fixture-token");
         SingleInstance second(QStringLiteral("fixture-data-dir"), runtime.path());
+#ifdef Q_OS_WIN
+        bool secondStarted = true;
+        const std::unique_ptr<QThread> starter(QThread::create([&] { secondStarted = second.start(); }));
+        starter->start();
+        QTRY_VERIFY_WITH_TIMEOUT(starter->isFinished(), 5000);
+        QVERIFY(!secondStarted);
+#else
         QVERIFY(!second.start());
+#endif
         qunsetenv("XDG_ACTIVATION_TOKEN");
         QTRY_COMPARE_WITH_TIMEOUT(activated.count(), 1, 5000);
         QCOMPARE(activated.first().first().toString(), QString("fixture-token"));
@@ -1521,14 +1529,17 @@ private slots:
             QCryptographicHash::hash(newBytes, QCryptographicHash::Sha256).toHex());
         QVERIFY(verifyFileSha256(newPath, expectedHex));
         QVERIFY(!verifyFileSha256(newPath, QString(64, QLatin1Char('0'))));
+#ifdef __linux__
         QCOMPARE(replaceAppImageFile(targetPath, newPath, expectedHex), AppImageReplaceResult::Replaced);
         {
             QFile f(targetPath);
             QVERIFY(f.open(QIODevice::ReadOnly));
             QCOMPARE(f.readAll(), newBytes);
         }
+#endif
     }
 
+#ifdef __linux__
     void testAppImageReplaceRejectsHashMismatch() {
         using namespace Zalos::Core::Platform;
         QTemporaryDir dir;
@@ -1568,6 +1579,7 @@ private slots:
             QCOMPARE(f.readAll(), newBytes);
         }
     }
+#endif
 
     void testDesktopEntryExecQuote() {
         using namespace Zalos::Core::Platform;

@@ -6,9 +6,8 @@
 #include "core/offline/media_archive.h"
 
 #include <QDir>
+#include <QProcess>
 #include <QStandardPaths>
-
-#include <stdlib.h>
 
 using namespace BackupTest;
 using Offline::MediaArchive;
@@ -68,19 +67,29 @@ private slots:
         const QString url = QStringLiteral("https://photo.zdn.vn/thu/duong-dan.jpg");
         const QString kept = archive.restoreFile(url, plain, "2", "1", "c1", "photos", {}, at(2026, 1, 5));
         QVERIFY(!kept.isEmpty());
-        QCOMPARE(readFile(kept), readFile(plain));
+        QCOMPARE(readFile(kept), QByteArray("nội dung"));
     }
 
     void userNameWithDiacritics() {
-        const QString profile = m_temp.filePath("Người dùng Đặng Văn Ơn");
-        QVERIFY(QDir().mkpath(profile + "/AppData/Roaming"));
-        QVERIFY(QDir().mkpath(profile + "/AppData/Local"));
-        const QString previous = qEnvironmentVariable("USERPROFILE");
-        const auto restore = qScopeGuard([&] { _wputenv_s(L"USERPROFILE", previous.toStdWString().c_str()); });
-        QCOMPARE(_wputenv_s(L"USERPROFILE", QDir::toNativeSeparators(profile).toStdWString().c_str()), 0);
+        const QString parent = m_temp.filePath("Người dùng Đặng Văn Ơn");
+        QVERIFY(QDir().mkpath(parent));
+        QProcess child;
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert("TEMP", QDir::toNativeSeparators(parent));
+        env.insert("TMP", QDir::toNativeSeparators(parent));
+        env.insert("TINNHAN_PROFILE_PARENT", parent);
+        child.setProcessEnvironment(env);
+        child.setProcessChannelMode(QProcess::MergedChannels);
+        child.start(QCoreApplication::applicationFilePath(), {"profileInside"});
+        QVERIFY(child.waitForFinished());
+        QVERIFY2(child.exitStatus() == QProcess::NormalExit && child.exitCode() == 0, child.readAll().constData());
+    }
 
+    void profileInside() {
+        const QString parent = qEnvironmentVariable("TINNHAN_PROFILE_PARENT");
+        if (parent.isEmpty()) QSKIP("run by userNameWithDiacritics in its own profile");
         const QString data = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-        QVERIFY2(data.startsWith(profile), qPrintable(data));
+        QVERIFY2(data.startsWith(QDir::fromNativeSeparators(parent)), qPrintable(data));
         const QByteArray secret(32, 's');
         QCOMPARE(SecretStore::store("thử", "thử", secret, false), SecretStore::Status::Ok);
         QByteArray loaded;

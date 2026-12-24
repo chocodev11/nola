@@ -2,6 +2,7 @@
 
 #include <QTest>
 #include <QGuiApplication>
+#include <QFontDatabase>
 #include <QInputMethodEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -52,6 +53,7 @@
 #include <QDBusVariant>
 #endif
 #include "multimedia_support.h"
+#include "test_permissions.h"
 #include "platform/app_updater.h"
 
 #include "core/network/zalo_client.h"

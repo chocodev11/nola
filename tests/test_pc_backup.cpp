@@ -1,3 +1,5 @@
+#include <QStandardPaths>
+#include "test_permissions.h"
 #include <QTest>
 #include <QProcess>
 #include <QTemporaryDir>
@@ -86,7 +88,8 @@ private slots:
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         QProcess python;
-        python.start("python3", {"-c", R"PY(
+        const QString python3 = QStandardPaths::findExecutable(QStringLiteral("python3"));
+        python.start(python3.isEmpty() ? QStringLiteral("python") : python3, {"-c", R"PY(
 import io, tarfile, sys, hashlib, ctypes as c
 root = sys.argv[1]
 with tarfile.open(root+'/plain.tar', 'w', format=tarfile.USTAR_FORMAT) as t:
@@ -95,7 +98,7 @@ with tarfile.open(root+'/plain.tar', 'w', format=tarfile.USTAR_FORMAT) as t:
         i.size = len(data)
         t.addfile(i, io.BytesIO(data))
 key = b'0123456789abcdef0123456789abcdef'
-lib = c.CDLL('libcrypto.so.3')
+lib = c.CDLL(sys.argv[2])
 lib.EVP_CIPHER_CTX_new.restype = c.c_void_p
 lib.EVP_aes_256_cbc.restype = c.c_void_p
 lib.EVP_EncryptInit_ex.argtypes = [c.c_void_p,c.c_void_p,c.c_void_p,c.c_char_p,c.c_char_p]
@@ -166,7 +169,12 @@ for mode in ['traversal','symlink','hardlink','pax-traversal','invalid-json','du
             t.addfile(conv,io.BytesIO(b'{"userId":"42"}\n '))
         if mode=='duplicate':t.addfile(i,io.BytesIO(b'bad'))
     encrypt(out.getvalue(),mode)
-)PY", tmp.path()});
+)PY", tmp.path(),
+#ifdef Q_OS_WIN
+                                 QCoreApplication::applicationDirPath() + QStringLiteral("/libcrypto-4-x64.dll")});
+#else
+                                 QStringLiteral("libcrypto.so.3")});
+#endif
         QVERIFY(python.waitForFinished());
         QVERIFY2(python.exitCode() == 0, python.readAllStandardError().constData());
         std::atomic<bool> cancel{false};
@@ -198,9 +206,14 @@ for mode in ['traversal','symlink','hardlink','pax-traversal','invalid-json','du
         cancel = false;
         QVERIFY(existing.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadOther));
         QVERIFY2(PcBackup::pack(tmp.filePath("out"), destination, testKey(key), cancel, &error), qPrintable(error));
-        QVERIFY(!(existing.permissions() & (QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
-                    | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther)));
+        QCOMPARE(existing.permissions() & (QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
+                     | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther),
+                 TestSupport::kWritableByOthers);
+#ifdef Q_OS_WIN
+        const auto alias = tmp.filePath("alias.zl.zip.lnk");
+#else
         const auto alias = tmp.filePath("alias.zl.zip");
+#endif
         QVERIFY(QFile::link(destination, alias));
         QVERIFY(!PcBackup::pack(tmp.filePath("out"), alias, testKey(key), cancel, &error));
     }

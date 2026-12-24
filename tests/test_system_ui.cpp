@@ -432,6 +432,7 @@ private slots:
                     if (QQuickItem* hit = findRow(child)) return hit;
                 return nullptr;
             };
+            QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, index), Q_ARG(int, 4)));
             QTRY_VERIFY((row = findRow(list)) != nullptr);
             std::function<void(QQuickItem*)> checkPreview = [&](QQuickItem* item) {
                 if (item->inherits("QQuickItemDelegate") && item->isVisible()) {
@@ -1255,6 +1256,7 @@ private slots:
         QVERIFY(!settings.contains("lock/hash"));
     }
 
+#ifdef __linux__
     void testSystemSoundsAutostartAndTray() {
         using Zalos::Core::Platform::SoundEngine;
         QTemporaryDir data;
@@ -1329,6 +1331,7 @@ private slots:
         qunsetenv("SNAP_NAME");
         qunsetenv("SNAP_USER_DATA");
     }
+#endif
 
     void testBusinessToolsNavigation() {
         ZaloClient client;
@@ -3656,6 +3659,8 @@ private slots:
             if (previous.isValid()) settings.setValue(key, previous);
             else settings.remove(key);
         });
+
+        if (!QFontDatabase::hasFamily(QStringLiteral("DejaVu Sans"))) QSKIP("DejaVu Sans is not installed");
 
         ThemeManager probe;
         QCOMPARE(probe.systemFontFamily(), QStringLiteral("DejaVu Sans"));
