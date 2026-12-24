@@ -224,6 +224,13 @@ Rectangle {
         }
 
         SettingsCloudBackupNotice {
+            objectName: "cloudSkippedMedia"
+            visible: CloudBackup.skippedMediaCount > 0 && card.configured
+            text: I18n.t("%1 tệp lớn hơn 1 GB không được sao lưu.", "%1 files larger than 1 GB are not backed up.")
+                .arg(CloudBackup.skippedMediaCount)
+        }
+
+        SettingsCloudBackupNotice {
             objectName: "cloudVersioning"
             visible: CloudBackup.versioningEnabled && card.configured
             text: I18n.t("Kho đang giữ phiên bản cũ của tệp (Versioning), nên tin đã thu hồi hoặc xóa vẫn còn trên đó. Hãy tắt trong trang quản lý kho.",
