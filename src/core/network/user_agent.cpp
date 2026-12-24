@@ -27,9 +27,25 @@ int chromeMajorFromVersionFile(const QByteArray& contents, const QDate& today) {
     return major;
 }
 
-QString chromeLinux(int major) {
-    return QStringLiteral("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%1.0.0.0 "
-                          "Safari/537.36")
+QString platformToken() {
+#ifdef Q_OS_WIN
+    return QStringLiteral("Windows NT 10.0; Win64; x64");
+#else
+    return QStringLiteral("X11; Linux x86_64");
+#endif
+}
+
+QString clientHintPlatform() {
+#ifdef Q_OS_WIN
+    return QStringLiteral("Windows");
+#else
+    return QStringLiteral("Linux");
+#endif
+}
+
+QString chromeDesktop(int major) {
+    return QStringLiteral("Mozilla/5.0 (%1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%2.0.0.0 Safari/537.36")
+        .arg(platformToken())
         .arg(major);
 }
 
@@ -39,7 +55,7 @@ QByteArray secChUa(int major) {
 }
 
 QString forDate(const QDate& today) {
-    return chromeLinux(estimatedChromeMajor(today));
+    return chromeDesktop(estimatedChromeMajor(today));
 }
 
 QString current() {

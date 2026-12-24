@@ -36,12 +36,12 @@ QString qrImageDataUrl(const QString& image) {
 }
 
 void applyIdHeaders(QNetworkRequest& req, const QString& referer, int chromeMajor, bool navigate = false) {
-    req.setHeader(QNetworkRequest::UserAgentHeader, UserAgent::chromeLinux(chromeMajor));
+    req.setHeader(QNetworkRequest::UserAgentHeader, UserAgent::chromeDesktop(chromeMajor));
     req.setRawHeader("Accept", navigate ? "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" : "*/*");
     req.setRawHeader("Accept-Language", "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7");
     req.setRawHeader("sec-ch-ua", UserAgent::secChUa(chromeMajor));
     req.setRawHeader("sec-ch-ua-mobile", "?0");
-    req.setRawHeader("sec-ch-ua-platform", "\"Linux\"");
+    req.setRawHeader("sec-ch-ua-platform", '"' + UserAgent::clientHintPlatform().toLatin1() + '"');
     req.setRawHeader("sec-fetch-dest", navigate ? "document" : "empty");
     req.setRawHeader("sec-fetch-mode", navigate ? "navigate" : "cors");
     req.setRawHeader("sec-fetch-site", "same-origin");
@@ -254,7 +254,7 @@ void ZaloApiClient::onReplyFinished(QNetworkReply* reply) {
 
     if (tag == "qr_step7_check_session") {
         if (reply->error() == QNetworkReply::NoError || reply->error() == QNetworkReply::UnknownContentError) {
-            const QString userAgent = UserAgent::chromeLinux(m_qrChromeMajor);
+            const QString userAgent = UserAgent::chromeDesktop(m_qrChromeMajor);
             startSessionLogin(ZaloCrypto::generateImei(userAgent), userAgent, m_language);
         } else {
             emit qrFailed(reply->errorString());

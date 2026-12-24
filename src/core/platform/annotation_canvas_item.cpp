@@ -1,4 +1,5 @@
 #include "annotation_canvas_item.h"
+#include "network/user_agent.h"
 
 #include "avatar_image_provider.h"
 #include "media/media_utils.h"
@@ -490,7 +491,8 @@ void AnnotationCanvasItem::fetchRemoteAndExport(quint64 gen,
             req.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
             req.setHeader(
                 QNetworkRequest::UserAgentHeader,
-                QStringLiteral("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"));
+                QStringLiteral("Mozilla/5.0 (%1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36")
+                    .arg(Network::UserAgent::platformToken()));
             req.setRawHeader("Referer", "https://chat.zalo.me/");
             req.setRawHeader("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
             return self->m_nam->get(req);
