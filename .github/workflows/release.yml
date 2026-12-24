@@ -1,0 +1,104 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PACKAGE_SIZE_LIMIT_MIB: 45
+
+jobs:
+  linux:
+    name: Linux packages (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the tag against the project version
+        run: |
+          version=$(sed -n 's/^[[:space:]]*project([A-Za-z0-9_]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt | head -n1)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match version $version in CMakeLists.txt"
+            exit 1
+          fi
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the packaging image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile.ubuntu
+          load: true
+          tags: packaging
+          cache-from: type=gha,scope=packaging-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=packaging-${{ matrix.arch }}
+      - name: Build packages
+        run: docker run --rm -e HOME=/tmp -v "$PWD:/workspace" packaging bash packaging/common/build-ubuntu-all.sh
+      - name: Check package sizes
+        run: bash scripts/ci/check-size.sh "$PACKAGE_SIZE_LIMIT_MIB" dist/*.AppImage dist/*.deb dist/*.rpm dist/*.pkg.tar.zst
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.rpm
+            dist/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 3
+
+  draft:
+    name: Draft release
+    needs: linux
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      HAS_GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY != '' }}
+      HAS_WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
+      HAS_MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE != '' }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: release
+          merge-multiple: true
+      - name: Write checksums
+        run: cd release && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .
+      - name: Sign checksums with GPG
+        if: env.HAS_GPG_KEY == 'true'
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          install -d -m 700 "$GNUPGHOME"
+          trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
+          gpg --batch --import <<< "$GPG_PRIVATE_KEY"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor --detach-sign release/SHA256SUMS <<< "$GPG_PASSPHRASE"
+      - name: Sign Windows installer with Authenticode (not implemented)
+        if: env.HAS_WINDOWS_CERTIFICATE == 'true'
+        run: echo "::warning::Authenticode signing arrives with the Windows installer; nothing was signed"
+      - name: Sign and notarize macOS package (not implemented)
+        if: env.HAS_MACOS_CERTIFICATE == 'true'
+        run: echo "::warning::Developer ID signing arrives with the macOS package; nothing was signed"
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "Tin Nhạn ${GITHUB_REF_NAME#v}" --generate-notes
