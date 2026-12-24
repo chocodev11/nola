@@ -1,7 +1,7 @@
 { pkgs ? import <nixpkgs> {} }:
 
 pkgs.stdenv.mkDerivation rec {
-  pname = "zalos";
+  pname = "tinnhan";
   version = "1.7.1";
 
   src = pkgs.lib.cleanSourceWith {
@@ -15,7 +15,7 @@ pkgs.stdenv.mkDerivation rec {
         privateDirs = [ "build" "build-appimage" "dist" ".git" ".cache" ".config" ".local" ".flatpak-builder" ".agents" "__pycache__" ];
       in
       !(type == "directory" && (builtins.elem base privateDirs || pkgs.lib.hasPrefix "build-" base || pkgs.lib.hasPrefix "dist-" base)) &&
-      !(type == "regular" && (base == "zsess.json" || base == "AGENTS.md" || base == "CLAUDE.md" || base == "GEMINI.md" || pkgs.lib.hasSuffix ".png" base && pkgs.lib.hasPrefix "zalos_" base)) &&
+      !(type == "regular" && (base == "zsess.json" || base == "AGENTS.md" || base == "CLAUDE.md" || base == "GEMINI.md" || pkgs.lib.hasSuffix ".png" base && pkgs.lib.hasPrefix "tinnhan_" base)) &&
       !(type == "regular" && pkgs.lib.hasSuffix ".AppImage" base) &&
       !(type == "regular" && pkgs.lib.hasSuffix ".deb" base) &&
       !(type == "regular" && pkgs.lib.hasSuffix ".rpm" base) &&
@@ -65,10 +65,9 @@ pkgs.stdenv.mkDerivation rec {
 
   meta = with pkgs.lib; {
     description = "Native Qt6 (C++/QML) messaging client for Zalo on Linux";
-    homepage = "https://github.com/cpfriend1721994/zalos";
     license = with licenses; [ mit bsd2 bsd3 asl20 ofl lgpl21Plus lgpl3Only ];
     platforms = platforms.linux;
-    mainProgram = "zalos";
+    mainProgram = "tinnhan";
   };
 }
 

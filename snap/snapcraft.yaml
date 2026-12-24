@@ -1,6 +1,6 @@
-name: zalos
+name: tinnhan
 base: core26
-adopt-info: zalos
+adopt-info: tinnhan
 summary: Lightweight native Qt6 desktop client for Zalo on Linux
 grade: stable
 confinement: strict
@@ -13,12 +13,12 @@ platforms:
   riscv64:
 
 apps:
-  zalos:
-    command: usr/bin/zalos
+  tinnhan:
+    command: usr/bin/tinnhan
     extensions: [gnome]
-    common-id: io.github.cpfriend1721994.zalos
-    desktop: usr/share/applications/zalos.desktop
-    autostart: zalos.desktop
+    common-id: io.github.chocodev11.tinnhan
+    desktop: usr/share/applications/tinnhan.desktop
+    autostart: tinnhan.desktop
     environment:
       QT_PLUGIN_PATH: $SNAP/usr/lib/x86_64-linux-gnu/qt6/plugins:$SNAP/usr/lib/aarch64-linux-gnu/qt6/plugins:$SNAP/usr/lib/arm-linux-gnueabihf/qt6/plugins:$SNAP/usr/lib/riscv64-linux-gnu/qt6/plugins
       QML_IMPORT_PATH: $SNAP/usr/lib/x86_64-linux-gnu/qt6/qml:$SNAP/usr/lib/aarch64-linux-gnu/qt6/qml:$SNAP/usr/lib/arm-linux-gnueabihf/qt6/qml:$SNAP/usr/lib/riscv64-linux-gnu/qt6/qml
@@ -41,7 +41,7 @@ apps:
       - gsettings
 
 parts:
-  zalos:
+  tinnhan:
     plugin: cmake
     cmake-generator: Ninja
     source: .
@@ -104,4 +104,4 @@ parts:
       - libzstd1
       - libcurl4t64
     parse-info:
-      - usr/share/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
+      - usr/share/metainfo/io.github.chocodev11.tinnhan.metainfo.xml

@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 FROM docker.io/library/alpine:3.25.1
 
-LABEL maintainer="Zalos Developers"
-LABEL description="Alpine 3.25.1 (musl libc) + Qt 6.12.1 build and CTest environment for Zalos"
+LABEL maintainer="TinNhan Contributors"
+LABEL description="Alpine 3.25.1 (musl libc) + Qt 6.12.1 build and CTest environment for TinNhan"
 
 ENV QT_QPA_PLATFORM=offscreen
 
