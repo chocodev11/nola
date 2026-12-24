@@ -201,6 +201,114 @@ QStringList mergeSeenUids(const QStringList& existing, const QStringList& incomi
     return merged;
 }
 
+const QString kRandomGen = QStringLiteral("(random() & 1099511627775) + 1");
+const QString kBackupTracked = QStringLiteral("EXISTS (SELECT 1 FROM meta WHERE key = 'backup_owner')");
+const QString kMarkConflict = QStringLiteral(
+    " ON CONFLICT(month) DO UPDATE SET gen = gen + 1, urgent = max(urgent, excluded.urgent), "
+    "removed = removed + excluded.removed");
+
+QString markSql(const QString& month, const QString& urgent, const QString& removed, const QString& from = {}) {
+    const QString values = QStringList{month, kRandomGen, urgent, removed}.join(QStringLiteral(", "));
+    return QStringLiteral("INSERT INTO backup_dirty (month, gen, urgent, removed) ")
+        + (from.isEmpty() ? QStringLiteral("VALUES (%1)").arg(values) : QStringLiteral("SELECT %1 %2").arg(values, from))
+        + kMarkConflict;
+}
+
+QString removalSql(const QString& where) {
+    return markSql(ZaloOfflineStore::backupMonthSql(QStringLiteral("ts")), QStringLiteral("1"), QStringLiteral("COUNT(*)"),
+                   QStringLiteral("FROM messages WHERE (%1) AND %2 GROUP BY 1").arg(where, kBackupTracked));
+}
+
+QString columnsDiffer(const QStringList& texts, const QStringList& numbers, const QString& left, const QString& op) {
+    QStringList terms;
+    for (const QString& column : texts)
+        terms << QStringLiteral("coalesce(%1.%3, '') %2 coalesce(new.%3, '')").arg(left, op, column);
+    for (const QString& column : numbers)
+        terms << QStringLiteral("coalesce(%1.%3, 0) %2 coalesce(new.%3, 0)").arg(left, op, column);
+    return terms.join(op == QLatin1String("IS") ? QStringLiteral(" AND ") : QStringLiteral(" OR "));
+}
+
+QList<std::pair<QString, QString>> backupTriggers() {
+    const auto month = [](const char* ts) { return ZaloOfflineStore::backupMonthSql(QLatin1String(ts)); };
+    const auto trigger = [](const QString& name, const QString& event, const QString& when, const QStringList& body) {
+        return std::pair<QString, QString>{
+            name, QStringLiteral("CREATE TRIGGER %1 %2 %3BEGIN %4; END;")
+                      .arg(name, event, when.isEmpty() ? QString() : QStringLiteral("WHEN %1 ").arg(when),
+                           body.join(QStringLiteral("; ")))};
+    };
+    const QString zero = QStringLiteral("0");
+    const QString one = QStringLiteral("1");
+    const QString recalledNow = QStringLiteral("(coalesce(new.is_recalled, 0) = 1 AND coalesce(old.is_recalled, 0) <> 1)");
+    const auto markQuoting = [&](const QString& condition) {
+        return markSql(month("ts"), one, zero,
+                       QStringLiteral("FROM messages WHERE %1 AND conv_id = new.conv_id AND quote_msg_id <> '' "
+                                      "AND quote_msg_id <> '0' AND quote_msg_id IN (new.id, new.cli_msg_id)")
+                           .arg(condition));
+    };
+
+    const QString changed =
+        columnsDiffer({"id", "conv_id", "sender_name", "text", "time_str", "reaction", "message_type", "media_url",
+                       "sender_id", "cli_msg_id", "quote_msg_id", "quote_sender", "quote_text", "href"},
+                      {"is_mine", "is_e2ee", "ts", "is_recalled", "is_group", "file_size", "expire_on"},
+                      QStringLiteral("old"), QStringLiteral("IS NOT"))
+        + QStringLiteral(" OR (coalesce(new.is_recalled, 0) <> 1 AND coalesce(new.raw, '') IS NOT coalesce(old.raw, '') "
+                         "AND NOT (typeof(old.raw) = 'text' AND typeof(new.raw) = 'blob'))");
+
+    QList<std::pair<QString, QString>> out{
+        trigger("backup_mark_insert", "AFTER INSERT ON messages", {},
+                {markSql(month("new.ts"), "coalesce(new.is_recalled, 0) = 1", zero),
+                 markQuoting("new.is_recalled = 1")}),
+        trigger("backup_mark_update", "AFTER UPDATE ON messages", changed,
+                {markSql(month("new.ts"), recalledNow, recalledNow),
+                 markSql(month("old.ts"), zero, one,
+                         QStringLiteral("WHERE %1 <> %2").arg(month("old.ts"), month("new.ts"))),
+                 markQuoting(recalledNow)}),
+        trigger("backup_mark_delete", "AFTER DELETE ON messages", {}, {markSql(month("old.ts"), one, zero)})};
+
+    for (const auto& [event, row] : {std::pair{"INSERT", "new"}, std::pair{"DELETE", "old"}}) {
+        out << trigger(QStringLiteral("backup_mark_reaction_%1").arg(QString::fromLatin1(event).toLower()),
+                       QStringLiteral("AFTER %1 ON reaction_events").arg(QLatin1String(event)), {},
+                       {markSql(month("ts"), zero, zero,
+                                QStringLiteral("FROM messages WHERE id = %1.msg_id").arg(QLatin1String(row)))});
+    }
+
+    struct Aux {
+        QString table;
+        QString key;
+        QStringList texts;
+        QStringList numbers;
+        QString urgentDelete;
+    };
+    const QString aux = QStringLiteral("'%1'").arg(QLatin1String(ZaloOfflineStore::kBackupAuxMonth));
+    for (const Aux& a : {Aux{"conversations", "id", {"name", "avatar_url", "category"},
+                             {"is_pinned", "is_muted", "is_group", "member_count", "last_ts"}, one},
+                         Aux{"profiles", "id", {"name", "avatar"}, {"is_group", "member_count", "is_friend", "is_oa"}, zero},
+                         Aux{"read_points", "conv_id", {"msg_id"}, {}, zero}}) {
+        const QString same = QStringLiteral("NOT EXISTS (SELECT 1 FROM %1 c WHERE c.%2 = new.%2 AND %3)")
+                                 .arg(a.table, a.key, columnsDiffer(a.texts, a.numbers, "c", "IS"));
+        out << trigger("backup_mark_" + a.table + "_insert", "BEFORE INSERT ON " + a.table, same,
+                       {markSql(aux, zero, zero)})
+            << trigger("backup_mark_" + a.table + "_update", "AFTER UPDATE ON " + a.table,
+                       columnsDiffer(a.texts, a.numbers, "old", "IS NOT"), {markSql(aux, zero, zero)})
+            << trigger("backup_mark_" + a.table + "_delete", "AFTER DELETE ON " + a.table, {},
+                       {markSql(aux, a.urgentDelete, zero)});
+    }
+    out << trigger("backup_mark_tombstone_insert", "AFTER INSERT ON message_tombstones", {}, {markSql(aux, one, zero)})
+        << trigger("backup_mark_tombstone_update", "AFTER UPDATE ON message_tombstones",
+                   columnsDiffer({"kind", "actor", "text"}, {}, "old", "IS NOT"), {markSql(aux, one, zero)});
+    return out;
+}
+
+bool dropBackupTracking(const Db::Database& db) {
+    Db::Query q(db);
+    for (const auto& trigger : backupTriggers()) {
+        if (!q.exec(QStringLiteral("DROP TRIGGER IF EXISTS %1;").arg(trigger.first))) return false;
+    }
+    return q.exec(QStringLiteral("DELETE FROM meta WHERE key = 'backup_owner';"))
+        && q.exec(QStringLiteral("DELETE FROM backup_dirty;"))
+        && q.exec(QStringLiteral("DELETE FROM backup_deleted_chats;"));
+}
+
 }
 
 bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
@@ -294,6 +402,10 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
            "id TEXT PRIMARY KEY, name TEXT, avatar TEXT, is_group INTEGER DEFAULT 0, "
            "member_count INTEGER DEFAULT 0, is_friend INTEGER DEFAULT 0);"));
     ensureColumns(m_db, "profiles", {{"is_oa", "INTEGER DEFAULT 0"}});
+
+    q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS backup_dirty (month TEXT NOT NULL PRIMARY KEY, "
+           "gen INTEGER NOT NULL, urgent INTEGER NOT NULL DEFAULT 0, removed INTEGER NOT NULL DEFAULT 0);"));
+    q.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS backup_deleted_chats (conv_id TEXT NOT NULL PRIMARY KEY);"));
 
     q.exec(QStringLiteral("DROP TABLE IF EXISTS recalled_archive;"));
 
@@ -720,7 +832,8 @@ bool deleteMessagesChunked(const Db::Database& db, const QString& convId, const 
             Db::Query reactions(db);
             Db::Query unread(db);
             Db::Query remove(db);
-            ok = reactions.prepare(QStringLiteral("DELETE FROM reaction_events WHERE msg_id = :id;"))
+            Db::Query count(db);
+            ok = count.prepare(removalSql(QStringLiteral("rowid = :rowid"))) && reactions.prepare(QStringLiteral("DELETE FROM reaction_events WHERE msg_id = :id;"))
                  && unread.prepare(QStringLiteral("DELETE FROM unread_reactions WHERE conv_id = :conv AND msg_id = :id;"))
                  && remove.prepare(QStringLiteral("DELETE FROM messages WHERE rowid = :rowid;"));
             for (const auto& [rowid, id] : batch) {
@@ -732,12 +845,23 @@ bool deleteMessagesChunked(const Db::Database& db, const QString& convId, const 
                 unread.bindValue(QStringLiteral(":id"), id);
                 ok = unread.exec();
                 if (!ok) break;
+                count.bindValue(QStringLiteral(":rowid"), rowid);
+                ok = count.exec();
+                if (!ok) break;
                 remove.bindValue(QStringLiteral(":rowid"), rowid);
                 ok = remove.exec();
             }
         }
         if (!endSavepoint(db, "offline_delete_chunk", ok)) return false;
     }
+}
+
+void noteDeletedChat(const Db::Database& db, const QString& convId) {
+    Db::Query q(db);
+    q.prepare(QStringLiteral("INSERT OR IGNORE INTO backup_deleted_chats (conv_id) SELECT :conv WHERE %1;")
+                  .arg(kBackupTracked));
+    q.bindValue(QStringLiteral(":conv"), convId);
+    q.exec();
 }
 
 bool deleteConversationRows(const Db::Database& db, const QString& convId) {
@@ -769,6 +893,7 @@ bool ZaloOfflineStore::deleteMessagesUpToAt(const QString& dbPath, const QString
     if (convId.isEmpty()) return false;
     WorkerConnection conn(dbPath, true);
     if (!conn.db().isOpen()) return false;
+    if (wholeConversation) noteDeletedChat(conn.db(), convId);
     bool ok = deleteMessagesChunked(conn.db(), convId, lastMsgId);
     if (wholeConversation) ok = deleteConversationRows(conn.db(), convId) && ok;
     return ok;
@@ -777,7 +902,9 @@ bool ZaloOfflineStore::deleteMessagesUpToAt(const QString& dbPath, const QString
 bool ZaloOfflineStore::deleteConversationAt(const QString& dbPath, const QString& convId) {
     if (convId.isEmpty()) return false;
     WorkerConnection conn(dbPath, true);
-    return conn.db().isOpen() && deleteConversationRows(conn.db(), convId);
+    if (!conn.db().isOpen()) return false;
+    noteDeletedChat(conn.db(), convId);
+    return deleteConversationRows(conn.db(), convId);
 }
 
 ZaloOfflineStore::RevealPlan ZaloOfflineStore::planRevealAt(const QString& dbPath, const QString& convId, const QString& msgId,
@@ -1257,12 +1384,64 @@ bool ZaloOfflineStore::saveSyncCheckpoints(const QHash<QString, qint64>& checkpo
     return ok;
 }
 
+QString ZaloOfflineStore::backupMonthSql(const QString& ts) {
+    return QStringLiteral("coalesce(strftime('%Y-%m', coalesce(") + ts
+        + QStringLiteral(", 0) / 1000, 'unixepoch'), '1970-01')");
+}
+
+bool ZaloOfflineStore::enableBackupTracking(const QString& owner) {
+    if (!m_db.isOpen() || owner.isEmpty() || owner != ownerUid() || m_batchDepth > 0 || !beginWriteTransaction())
+        return false;
+    Db::Query q(m_db);
+    bool ok = q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_messages_quote ON messages(conv_id, quote_msg_id) "
+                                    "WHERE quote_msg_id <> '';"));
+    for (const auto& [name, sql] : backupTriggers()) {
+        ok = ok && q.exec(QStringLiteral("DROP TRIGGER IF EXISTS %1;").arg(name)) && q.exec(sql);
+    }
+    if (ok && metaValue(QStringLiteral("backup_owner")) != owner) {
+        ok = q.exec(markSql(backupMonthSql(QStringLiteral("ts")), QStringLiteral("0"), QStringLiteral("0"),
+                            QStringLiteral("FROM messages WHERE true GROUP BY 1")))
+            && q.exec(markSql(QStringLiteral("'%1'").arg(QLatin1String(kBackupAuxMonth)), QStringLiteral("0"),
+                              QStringLiteral("0")))
+            && q.prepare(QStringLiteral("INSERT OR REPLACE INTO meta (key, value) VALUES ('backup_owner', :uid);"));
+        if (ok) {
+            q.bindValue(QStringLiteral(":uid"), owner);
+            ok = q.exec();
+        }
+        ok = ok && q.exec(QStringLiteral("INSERT OR IGNORE INTO meta (key, value) "
+                                         "VALUES ('backup_epoch', lower(hex(randomblob(16))));"));
+    }
+    q.finish();
+    if (ok && m_db.commit()) return true;
+    m_db.rollback();
+    return false;
+}
+
+bool ZaloOfflineStore::disableBackupTracking() {
+    if (!m_db.isOpen() || m_batchDepth > 0 || !beginWriteTransaction()) return false;
+    if (dropBackupTracking(m_db) && m_db.commit()) return true;
+    m_db.rollback();
+    return false;
+}
+
+bool ZaloOfflineStore::backupTrackingEnabled() const {
+    const QString owner = metaValue(QStringLiteral("backup_owner"));
+    return !owner.isEmpty() && owner == ownerUid();
+}
+
 void ZaloOfflineStore::clearCache() {
     if (!m_db.isOpen()) return;
+    emit cacheClearing();
     resetCachedQueries();
     if (m_batchDepth > 0) {
         m_db.commit();
         m_batchDepth = 0;
+    }
+    const bool atomic = beginWriteTransaction();
+    if (!dropBackupTracking(m_db)) {
+        qWarning() << "offline store: cache not cleared, backup tracking could not be removed";
+        if (atomic) m_db.rollback();
+        return;
     }
     m_ownerUid.clear();
     m_ownerUidLoaded = true;
@@ -1274,6 +1453,10 @@ void ZaloOfflineStore::clearCache() {
     q.exec(QStringLiteral("DELETE FROM meta WHERE key NOT IN "
            "('fts_version', 'ttl_version', 'media_label_cleanup', 'dedup_cli_version', 'raw_codec', "
            "'recall_scrub_version', 'ts_index_version');"));
+    if (atomic && !m_db.commit()) {
+        m_db.rollback();
+        m_ownerUidLoaded = false;
+    }
 }
 
 QHash<QString, QString> ZaloOfflineStore::loadReadPoints() {
@@ -1764,6 +1947,9 @@ QVector<QPair<QString, QString>> ZaloOfflineStore::purgeExpired(qint64 now) {
         while (q.next()) gone.append({q.textAt(0), q.textAt(1)});
     }
     if (gone.isEmpty()) return gone;
+    q.prepare(removalSql(QStringLiteral("expire_on > 0 AND expire_on <= :now")));
+    q.bindValue(QStringLiteral(":now"), now);
+    q.exec();
     q.prepare(QStringLiteral("DELETE FROM reaction_events WHERE msg_id IN (SELECT id FROM messages WHERE expire_on > 0 AND expire_on <= :now);"));
     q.bindValue(QStringLiteral(":now"), now);
     q.exec();
@@ -1901,6 +2087,9 @@ bool ZaloOfflineStore::deleteMessage(const QString& msgId) {
     q.bindValue(QStringLiteral(":id"), msgId);
     q.exec();
     removeUnreadReactions(msgId);
+    q.prepare(removalSql(QStringLiteral("id = :id")));
+    q.bindValue(QStringLiteral(":id"), msgId);
+    q.exec();
     q.prepare(QStringLiteral("DELETE FROM messages WHERE id = :id;"));
     q.bindValue(QStringLiteral(":id"), msgId);
     const bool removed = q.exec();

@@ -110,6 +110,11 @@ public:
     QString ownerUid() const;
     bool bindOwner(const QString& uid);
     void clearCache();
+    static constexpr const char* kBackupAuxMonth = "aux";
+    static QString backupMonthSql(const QString& ts);
+    bool enableBackupTracking(const QString& ownerUid);
+    bool disableBackupTracking();
+    bool backupTrackingEnabled() const;
     bool saveConversation(const Models::ConversationItem& item);
     QHash<QString, QString> loadReadPoints();
     bool saveReadPoint(const QString& convId, const QString& msgId);
@@ -263,6 +268,7 @@ signals:
     void offlineStateChanged(bool active);
     void syncStateChanged(const QString& state);
     void recoveryCompleted(bool success);
+    void cacheClearing();
 
 private:
     bool m_isOfflineActive{false};
