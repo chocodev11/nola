@@ -1052,7 +1052,9 @@ int ZaloOfflineStore::isMineMessage(const QString& msgId) const {
     Db::Query& q = Db::cached(m_isMineMessageQuery, m_db, QStringLiteral("SELECT is_mine FROM messages WHERE id = :id;"));
     q.bindValue(QStringLiteral(":id"), msgId);
     if (!q.exec() || !q.next()) return -1;
-    return static_cast<int>(q.int64At(0)) != 0 ? 1 : 0;
+    const bool mine = q.int64At(0) != 0;
+    q.finish();
+    return mine ? 1 : 0;
 }
 
 QString ZaloOfflineStore::resolveMessageIdByCliId(const QString& convId, const QString& cliMsgId) const {
@@ -1063,7 +1065,9 @@ QString ZaloOfflineStore::resolveMessageIdByCliId(const QString& convId, const Q
     if (!convId.isEmpty()) q.bindValue(QStringLiteral(":c"), convId);
     q.bindValue(QStringLiteral(":cli"), cliMsgId);
     if (!q.exec() || !q.next()) return {};
-    return q.textAt(0);
+    const QString id = q.textAt(0);
+    q.finish();
+    return id;
 }
 
 QString ZaloOfflineStore::messageText(const QString& msgId) const {
@@ -1071,7 +1075,9 @@ QString ZaloOfflineStore::messageText(const QString& msgId) const {
     Db::Query& q = Db::cached(m_messageTextQuery, m_db, QStringLiteral("SELECT text FROM messages WHERE id = :id;"));
     q.bindValue(QStringLiteral(":id"), msgId);
     if (!q.exec() || !q.next()) return {};
-    return q.textAt(0);
+    const QString text = q.textAt(0);
+    q.finish();
+    return text;
 }
 
 QSet<QString> ZaloOfflineStore::reactedMessageIds(const QStringList& ids) const {
