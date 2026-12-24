@@ -287,6 +287,7 @@ void ZaloClient::showMessageNotification(const QString& threadId, const QString&
     request.actions = {{QStringLiteral("default"), L("Mở", "Open")},
                        {QStringLiteral("mark-read"), L("Đánh dấu đã đọc", "Mark as read")}};
     request.inlineReply = !m_appLock->locked();
+    request.mergeRepeats = true;
     request.replyPlaceholder = L("Trả lời…", "Reply…");
     const QString avatarUrl = hide ? QString()
         : (isGroupThread(threadId) ? m_groups.value(threadId).avatar : avatarOf(threadId));

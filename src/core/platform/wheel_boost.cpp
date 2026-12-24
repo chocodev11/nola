@@ -1,16 +1,11 @@
 #include "wheel_boost.h"
 
 #include <QCoreApplication>
-#include <QStyleHints>
 #include <QWheelEvent>
 
 namespace Zalos::Core::Platform {
 
 WheelBoost::WheelBoost(QObject* parent) : QObject(parent) {}
-
-void WheelBoost::applyWheelScrollLines(QStyleHints* hints) {
-    if (hints && hints->wheelScrollLines() < kMinWheelScrollLines) hints->setWheelScrollLines(kMinWheelScrollLines);
-}
 
 bool WheelBoost::eventFilter(QObject* watched, QEvent* event) {
     if (m_forwarding || event->type() != QEvent::Wheel) return QObject::eventFilter(watched, event);

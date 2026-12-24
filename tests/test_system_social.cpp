@@ -2124,6 +2124,64 @@ private slots:
         QTest::qWait(100);
     }
 
+    void testInfoPanelShowsMutualGroupsAndStartsAGroup() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setFriendsForTesting({QStringLiteral("u-friend"), QStringLiteral("u-second")});
+        client.applyGroupInfoForTesting(QJsonObject{
+            {"g-one", QJsonObject{{"name", "Fixture Family"}, {"totalMember", 4}}},
+            {"g-two", QJsonObject{{"name", "Fixture Work"}, {"totalMember", 12}}}});
+        client.setMutualGroupIdsForTesting(QStringLiteral("u-friend"), {QStringLiteral("g-one"), QStringLiteral("g-two")});
+        client.setUserForTesting(QStringLiteral("u-friend"), QStringLiteral("Fixture Friend"), QString());
+        client.setUserForTesting(QStringLiteral("u-second"), QStringLiteral("Fixture Second"), QString());
+        client.selectConversation(QStringLiteral("u-friend"), QStringLiteral("Fixture Friend"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1280, 1000);
+        client.setLoggedInForTesting(true);
+        if (!client.ui()->showConversationInfo()) client.ui()->toggleConversationInfo();
+
+        const auto visibleItem = [window](const QString& name) -> QQuickItem* {
+            QList<QQuickItem*> found;
+            findVisual(window->contentItem(), name, found);
+            for (QQuickItem* item : std::as_const(found)) {
+                if (item->isVisible()) return item;
+            }
+            return nullptr;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(visibleItem(QStringLiteral("mutualGroupsBox")) != nullptr, 3000);
+        QCOMPARE(client.currentMutualGroups().size(), 2);
+        QCOMPARE(client.currentMutualGroups().first().toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Fixture Family"));
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_info_mutual_groups.png"));
+
+        QQuickItem* start = visibleItem(QStringLiteral("infoCreateGroupAction"));
+        QVERIFY(start != nullptr);
+        QMetaObject::invokeMethod(start, "triggered");
+        QVERIFY(client.ui()->showCreateGroupModal());
+        QCOMPARE(client.ui()->createGroupMemberId(), QStringLiteral("u-friend"));
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_create_group_with_friend.png"));
+        client.ui()->closeCreateGroup();
+
+        client.selectConversation(QStringLiteral("g-one"), QStringLiteral("Fixture Family"), QString());
+        QTRY_VERIFY_WITH_TIMEOUT(client.currentMutualGroups().isEmpty(), 2000);
+        QTRY_VERIFY_WITH_TIMEOUT(visibleItem(QStringLiteral("infoCreateGroupAction")) == nullptr, 2000);
+    }
+
     void testMutualGroupsFitAtScales() {
         ZaloClient client;
         ThemeManager themeMgr;

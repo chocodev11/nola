@@ -5,6 +5,7 @@
 #include "platform/app_settings.h"
 #include "platform/background_portal.h"
 #include "platform/desktop_entry.h"
+#include "platform/desktop_notifications.h"
 #include "platform/multimedia_support.h"
 #include "platform/render_profile.h"
 #include "platform/sound_engine.h"
@@ -34,6 +35,7 @@ using namespace Detail;
 void ZaloClient::setNotifyNewMessage(bool val) {
     if (m_notifyNewMessage != val) {
         m_notifyNewMessage = val;
+        if (!val) m_notifications->closeAll();
         setPref(QStringLiteral("settings/notifyNewMessage"), m_notifyNewMessage, &ZaloClient::settingsChanged);
     }
 }
@@ -485,6 +487,8 @@ QString ZaloClient::rendererBackend() const {
         return QStringLiteral("Vulkan");
     case QSGRendererInterface::OpenGL:
         return QStringLiteral("OpenGL");
+    case QSGRendererInterface::Direct3D11:
+        return QStringLiteral("Direct3D 11");
     case QSGRendererInterface::Software:
         return L("Phần mềm", "Software");
     default:
@@ -683,7 +687,7 @@ void ZaloClient::stopSoundPreview() {
 
 QVariantMap ZaloClient::windowGeometry() const {
     Platform::AppSettings::Scope settings;
-    const bool hasPos = settings.contains(QStringLiteral("window/x"))
+    bool hasPos = settings.contains(QStringLiteral("window/x"))
                         && settings.contains(QStringLiteral("window/y"));
     int x = settings.value(QStringLiteral("window/x"), -1).toInt();
     int y = settings.value(QStringLiteral("window/y"), -1).toInt();
@@ -707,10 +711,20 @@ QVariantMap ZaloClient::windowGeometry() const {
     }
     if (!screen) screen = QGuiApplication::primaryScreen();
     if (screen) {
-        const QRect avail = screen->availableGeometry();
+        QRect avail = screen->availableGeometry();
+#ifdef Q_OS_WIN
+        if (!m_startupCustomWindowFrame) avail.setTop(avail.top() + Platform::WindowFrame::titleBarHeight(screen));
+#endif
         if (avail.isValid()) {
             w = qBound(qMin(480, avail.width()), w, avail.width());
             h = qBound(qMin(440, avail.height()), h, avail.height());
+#ifdef Q_OS_WIN
+            if (!hasPos || y < avail.top()) {
+                x = avail.left() + (avail.width() - w) / 2;
+                y = avail.top() + (avail.height() - h) / 2;
+                hasPos = true;
+            }
+#endif
             if (hasPos) {
                 x = qBound(avail.left(), x, avail.right() - w + 1);
                 y = qBound(avail.top(), y, avail.bottom() - h + 1);

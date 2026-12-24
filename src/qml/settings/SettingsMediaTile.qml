@@ -49,7 +49,8 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
             text: mediaTile.label
             elide: Text.ElideRight
-            color: mediaTile.checked ? Theme.zaloBlueTonalText : ThemeManager.textColor
+            font.weight: mediaTile.checked ? Font.DemiBold : Font.Normal
+            color: mediaTile.checked ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
         }
 
         ZText {
@@ -74,18 +75,18 @@ Rectangle {
         id: checkBadge
         x: mediaTile.width - width - Theme.dp(6)
         y: Theme.dp(6)
-        width: Theme.dp(16)
-        height: Theme.dp(16)
-        radius: width / 2
+        width: Theme.dp(20)
+        height: Theme.dp(20)
+        radius: Theme.corner(5)
         color: mediaTile.checked ? Theme.zaloBlue : "transparent"
         border.width: mediaTile.checked ? 0 : 1.5
-        border.color: Theme.inactiveSubtle
+        border.color: ThemeManager.secondaryTextColor
 
         ZIcon {
             anchors.centerIn: parent
             visible: mediaTile.checked
             name: "check"
-            size: 12
+            size: 14
             color: Theme.textOnColor
         }
     }

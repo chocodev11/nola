@@ -37,6 +37,8 @@ ThemeManager::ThemeManager(QObject* parent)
     restore(m_listWidth, ListNarrow, ListWide, "appearance/listWidth");
     restore(m_messageTextSize, kMinMessageText, kMaxMessageText, "appearance/messageTextSize");
     restore(m_coloredNames, 0, 1, "appearance/coloredNames");
+    restore(m_scrollFeel, WheelScroll::Instant, WheelScroll::Soft, "appearance/scrollFeel");
+    restore(m_scrollSpeed, WheelScroll::Slow, WheelScroll::Fast, "appearance/scrollSpeed");
     m_accentPreset = normalizeAccentPreset(settings.value("appearance/accentPreset", QStringLiteral("blue")).toString());
     const QColor storedCustom(settings.value("appearance/customAccent", QStringLiteral("#0068FF")).toString());
     if (storedCustom.isValid()) m_customAccent = QColor(storedCustom.rgb());
@@ -133,6 +135,8 @@ void ThemeManager::resetAppearance() {
     setListWidth(ListMedium);
     setMessageTextSize(kDefaultMessageText);
     setColoredNames(true);
+    setScrollFeel(WheelScroll::Crisp);
+    setScrollSpeed(WheelScroll::Medium);
     setFontChoice({});
     setLightVariant(LightStandard);
     setDarkVariant(DarkStandard);

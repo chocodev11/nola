@@ -150,6 +150,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/shortcut_map.cpp
     src/core/platform/wheel_boost.h
     src/core/platform/wheel_boost.cpp
+    src/core/platform/wheel_scroll.h
+    src/core/platform/wheel_scroll.cpp
     src/core/platform/swipe_back.h
     src/core/platform/swipe_back.cpp
     src/core/platform/wheel_zoom.h

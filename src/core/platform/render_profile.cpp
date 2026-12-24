@@ -38,6 +38,7 @@ QString RenderProfile::backendName(Backend b) {
     switch (b) {
     case Backend::Vulkan: return QStringLiteral("vulkan");
     case Backend::OpenGL: return QStringLiteral("opengl");
+    case Backend::Direct3D11: return QStringLiteral("d3d11");
     case Backend::Software: return QStringLiteral("software");
     default: return QStringLiteral("default");
     }
@@ -46,6 +47,7 @@ QString RenderProfile::backendName(Backend b) {
 RenderProfile::Backend RenderProfile::backendFromName(const QString& name) {
     if (name == QLatin1String("vulkan")) return Backend::Vulkan;
     if (name == QLatin1String("opengl")) return Backend::OpenGL;
+    if (name == QLatin1String("d3d11")) return Backend::Direct3D11;
     if (name == QLatin1String("software")) return Backend::Software;
     return Backend::Default;
 }
@@ -53,14 +55,14 @@ RenderProfile::Backend RenderProfile::backendFromName(const QString& name) {
 RenderProfile RenderProfile::decide(const Inputs& in) {
     RenderProfile p;
     const QString o = in.override.toLower();
-    if (o == "vulkan" || o == "opengl" || o == "software") {
-        p.backend = o == "vulkan" ? Backend::Vulkan : o == "opengl" ? Backend::OpenGL : Backend::Software;
+    if (o == "vulkan" || o == "opengl" || o == "d3d11" || o == "software") {
+        p.backend = backendFromName(o);
         p.fromOverride = true;
         p.reason = QStringLiteral("ZALOS_RENDERER=%1").arg(o);
     } else if (!in.hardwareAcceleration) {
         p.backend = Backend::Software;
         p.reason = in.hardwareFailed.isEmpty()
-                       ? QStringLiteral("hardware acceleration off in settings (default)")
+                       ? QStringLiteral("hardware acceleration off in settings")
                        : QStringLiteral("%1 renderer failed earlier: software fallback").arg(in.hardwareFailed);
     } else if (!in.hasRenderNode) {
         p.backend = Backend::Software;
@@ -70,6 +72,9 @@ RenderProfile RenderProfile::decide(const Inputs& in) {
         p.backend = usable ? Backend::Vulkan : Backend::Software;
         p.reason = usable ? QStringLiteral("Vulkan chosen in settings")
                           : QStringLiteral("Vulkan chosen in settings but unavailable: software");
+    } else if (in.hasDirect3D) {
+        p.backend = Backend::Direct3D11;
+        p.reason = QStringLiteral("Direct3D 11 (default)");
     } else {
         p.backend = Backend::OpenGL;
         p.reason = QStringLiteral("OpenGL chosen in settings (default)");
@@ -86,6 +91,7 @@ RenderProfile::Inputs RenderProfile::probeSystem() {
     in.override = qEnvironmentVariable("ZALOS_RENDERER");
 #ifdef Q_OS_WIN
     in.hasRenderNode = true;
+    in.hasDirect3D = true;
 #else
     const QStringList nodes = QDir(QStringLiteral("/dev/dri")).entryList({QStringLiteral("renderD*")}, QDir::System);
     for (const QString& node : nodes) {
@@ -126,9 +132,8 @@ void RenderProfile::apply() const {
     if (!userChoseBackend) {
         if (backend == Backend::Software) qputenv("QT_QUICK_BACKEND", "software");
         else if (backend == Backend::Vulkan) qputenv("QSG_RHI_BACKEND", "vulkan");
-#ifndef Q_OS_WIN
         else if (backend == Backend::OpenGL) qputenv("QSG_RHI_BACKEND", "opengl");
-#endif
+        else if (backend == Backend::Direct3D11) qputenv("QSG_RHI_BACKEND", "d3d11");
     }
     if (backend == Backend::Vulkan && !envSet("VK_LOADER_DRIVERS_DISABLE") && !envSet("VK_ICD_FILENAMES")
         && !envSet("VK_DRIVER_FILES")) {
@@ -143,7 +148,7 @@ void RenderProfile::apply() const {
 
 namespace RenderGuard {
 
-constexpr int kRenderGuardVersion = 3;
+constexpr int kRenderGuardVersion = 4;
 
 void ensureGuardVersion(QSettings& s) {
     const int version = s.value("render/guardVersion", 0).toInt();
@@ -152,8 +157,8 @@ void ensureGuardVersion(QSettings& s) {
         s.remove("render/vulkanBroken");
         s.remove("render/pending");
     }
-    if (version < 3) {
-        s.setValue("render/hardwareAcceleration", false);
+    if (version < 3 || (kHardwareByDefault && version < 4)) {
+        s.setValue("render/hardwareAcceleration", kHardwareByDefault);
         s.remove("render/hardwareFailed");
     }
     s.setValue("render/guardVersion", kRenderGuardVersion);
@@ -322,7 +327,7 @@ QString lastFailure() {
 bool hardwareAccelerationEnabled() {
     QSettings s;
     ensureGuardVersion(s);
-    return s.value("render/hardwareAcceleration", false).toBool();
+    return s.value("render/hardwareAcceleration", kHardwareByDefault).toBool();
 }
 
 void setHardwareAccelerationEnabled(bool enabled) {

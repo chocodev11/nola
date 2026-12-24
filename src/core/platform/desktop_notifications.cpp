@@ -14,6 +14,9 @@
 #include "system_tray.h"
 #include "win/shell_icon.h"
 #include <QImage>
+#include <QTimer>
+
+#include <utility>
 #endif
 
 namespace Zalos::Core::Platform {
@@ -24,6 +27,14 @@ namespace {
 constexpr auto kService = "org.freedesktop.Notifications";
 constexpr auto kPath = "/org/freedesktop/Notifications";
 constexpr auto kInterface = "org.freedesktop.Notifications";
+
+}
+#endif
+
+#ifdef Q_OS_WIN
+namespace {
+
+constexpr std::chrono::milliseconds kLongestRepeatGap{80000};
 
 }
 #endif
@@ -86,20 +97,67 @@ void DesktopNotifications::show(const QString& key, const Request& request) {
         w->deleteLater();
     });
 #elif defined(Q_OS_WIN)
+    if (m_balloonUrgent && request.urgency < 2 && m_keys.contains(m_balloonId)) return;
+    if (request.mergeRepeats && holdRepeat(key, request)) return;
+    raiseBalloon(key, request);
+#endif
+}
+
+#ifdef Q_OS_WIN
+void DesktopNotifications::raiseBalloon(const QString& key, const Request& request) {
     SystemTrayController* tray = SystemTrayController::s_instance;
     if (!tray) return;
     if (m_tray != tray) {
         m_tray = tray;
-        connect(tray, &SystemTrayController::messageClicked, this,
-                [this]() { onActionInvoked(m_balloonId, QStringLiteral("default")); });
+        connect(tray, &SystemTrayController::messageClicked, this, &DesktopNotifications::onBalloonClicked);
     }
     remember(key, ++m_balloonId);
+    m_balloonUrgent = request.urgency >= 2;
     tray->shell()->showBalloon(request.title, request.body,
                                request.imagePath.isEmpty() ? QImage() : QImage(request.imagePath));
-#endif
 }
 
+bool DesktopNotifications::holdRepeat(const QString& key, const Request& request) {
+    Repeat& repeat = m_repeats[key];
+    if (!repeat.timer) {
+        repeat.gap = m_firstGap;
+        repeat.timer = new QTimer(this);
+        repeat.timer->setSingleShot(true);
+        connect(repeat.timer, &QTimer::timeout, this, [this, key]() { releaseRepeat(key); });
+    }
+    if (repeat.timer->isActive()) {
+        repeat.latest = request;
+        repeat.waiting = true;
+        return true;
+    }
+    repeat.timer->start(repeat.gap);
+    return false;
+}
+
+void DesktopNotifications::releaseRepeat(const QString& key) {
+    Repeat& repeat = m_repeats[key];
+    if (!std::exchange(repeat.waiting, false)) {
+        repeat.gap = m_firstGap;
+        return;
+    }
+    if (QGuiApplication::focusWindow()) return;
+    repeat.gap = qMin(repeat.gap * 2, kLongestRepeatGap);
+    repeat.timer->start(repeat.gap);
+    raiseBalloon(key, repeat.latest);
+}
+
+void DesktopNotifications::onBalloonClicked() {
+    const QString key = m_keys.value(m_balloonId);
+    if (key.isEmpty()) return;
+    onActionInvoked(m_balloonId, QStringLiteral("default"));
+    close(key);
+}
+#endif
+
 void DesktopNotifications::close(const QString& key) {
+#ifdef Q_OS_WIN
+    delete m_repeats.take(key).timer;
+#endif
     const uint id = m_ids.value(key, 0);
     if (id == 0) return;
     forget(id);

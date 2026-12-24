@@ -154,7 +154,7 @@ private slots:
         s.sync();
         QVERIFY(!RG::vulkanFailedBefore());
         s.sync();
-        QCOMPARE(s.value("render/guardVersion").toInt(), 3);
+        QCOMPARE(s.value("render/guardVersion").toInt(), 4);
         s.remove("render/vulkanBroken");
         s.remove("render/pending");
         s.remove("render/guardVersion");

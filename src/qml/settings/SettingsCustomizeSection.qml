@@ -231,6 +231,20 @@ ColumnLayout {
             current: ThemeManager.listWidth
             onChosen: function(index: int): void { ThemeManager.listWidth = index; }
         }
+        ChoiceCard {
+            objectName: "scrollFeel"
+            title: I18n.t("Kiểu cuộn", "Scrolling")
+            options: [I18n.t("Tức thì", "Instant"), I18n.t("Gọn", "Crisp"), I18n.t("Êm", "Soft")]
+            current: ThemeManager.scrollFeel
+            onChosen: function(index: int): void { ThemeManager.scrollFeel = index; }
+        }
+        ChoiceCard {
+            objectName: "scrollSpeed"
+            title: I18n.t("Tốc độ cuộn", "Scroll speed")
+            options: [I18n.t("Chậm", "Slow"), I18n.t("Vừa", "Normal"), I18n.t("Nhanh", "Fast")]
+            current: ThemeManager.scrollSpeed
+            onChosen: function(index: int): void { ThemeManager.scrollSpeed = index; }
+        }
     }
 
     SettingsRow {

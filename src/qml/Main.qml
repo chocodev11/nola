@@ -104,6 +104,7 @@ T.ApplicationWindow {
     property int preScreenshotVisibility: Window.AutomaticVisibility
     property int lastShownVisibility: Window.Windowed
     property var startupGeometry: null
+    property bool geometryRestored: false
 
     flags: ZaloClient.customWindowFrameActive ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
 
@@ -146,6 +147,7 @@ T.ApplicationWindow {
         if (VariantRoles.roleBool(mainWindow.startupGeometry, "maximized"))
             mainWindow.visibility = Window.Maximized
         mainWindow.startupGeometry = null
+        mainWindow.geometryRestored = true
         ZaloClient.notifyWindowVisibility(mainWindow.visible && mainWindow.visibility !== Window.Hidden)
         mainWindow.ensureLoginWindowHeight()
     }
@@ -162,6 +164,7 @@ T.ApplicationWindow {
     }
 
     function recordGeometry(): void {
+        if (!mainWindow.geometryRestored) return;
         if (mainWindow.visibility === Window.Maximized) {
             ZaloClient.saveWindowGeometry(mainWindow.x, mainWindow.y, mainWindow.width, mainWindow.height, true)
         } else if (mainWindow.visibility === Window.Windowed || mainWindow.visibility === Window.AutomaticVisibility) {

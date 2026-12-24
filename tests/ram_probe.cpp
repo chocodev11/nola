@@ -44,6 +44,8 @@ QList<MessageItem> syntheticChat() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     systemTestSetup();
+    ThemeManager::registerEmojiFallbackFont();
+    QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
 
     ZaloClient client;
     client.setLoggedInForTesting(true);
@@ -75,6 +77,15 @@ int main(int argc, char** argv) {
     if (!list) return 1;
     std::printf("messages %d window %dx%d dpr %.2f renderer %d\n", list->property("count").toInt(), window->width(),
                 window->height(), window->devicePixelRatio(), int(window->rendererInterface()->graphicsApi()));
+
+    const QString shots = qEnvironmentVariable("NOLA_SHOTS");
+    if (!shots.isEmpty()) {
+        window->grabWindow().save(shots + QStringLiteral("/chat.png"));
+        client.openSettings(QStringLiteral("data"));
+        QTest::qWait(kSettleMs / 2);
+        window->grabWindow().save(shots + QStringLiteral("/settings.png"));
+        return 0;
+    }
 
     phase("idle");
     QTest::qWait(kIdleMs);

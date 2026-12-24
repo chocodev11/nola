@@ -52,6 +52,7 @@
 #include "core/platform/vulkan_probe.h"
 #include "core/platform/window_frame.h"
 #include "core/platform/wheel_boost.h"
+#include "core/platform/wheel_scroll.h"
 #include "core/platform/swipe_back.h"
 #include "core/platform/wheel_zoom.h"
 #include "core/platform/middle_autoscroll.h"
@@ -667,6 +668,7 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
                                                      : QSGRendererInterface::Unknown;
         const char* name = api == QSGRendererInterface::Vulkan ? "vulkan"
                          : api == QSGRendererInterface::OpenGL ? "opengl"
+                         : api == QSGRendererInterface::Direct3D11 ? "d3d11"
                          : api == QSGRendererInterface::Software ? "software" : "other";
         std::cerr << "[" ZALOS_APP_SLUG "] renderer active: " << name << " (first frame " << startupClock.elapsed() << " ms)" << std::endl;
     });
@@ -755,9 +757,6 @@ int main(int argc, char* argv[]) {
         if (QByteArray(argv[i]) != "--probe-vulkan") continue;
         return Zalos::Core::Platform::VulkanProbe::runCli(i + 1 < argc ? argv[i + 1] : "");
     }
-    if (qEnvironmentVariableIsEmpty("QT_QUICK_FLICKABLE_WHEEL_DECELERATION")) {
-        qputenv("QT_QUICK_FLICKABLE_WHEEL_DECELERATION", "5000");
-    }
     Zalos::Core::Platform::configureJsHeapLimit();
     bool foregroundRun = qEnvironmentVariableIsSet("ZALOS_DEBUG");
     for (int i = 1; i < argc && !foregroundRun; ++i) {
@@ -843,8 +842,9 @@ int main(int argc, char* argv[]) {
     app.setDesktopFileName(Zalos::Core::desktopFileId(QFile::exists(QStringLiteral("/.flatpak-info"))));
     app.setWindowIcon(QIcon(":/Zalos/assets/icons/" ZALOS_APP_SLUG ".svg"));
     QPixmapCache::setCacheLimit(4096);
-    Zalos::Core::Platform::WheelBoost::applyWheelScrollLines(app.styleHints());
     Zalos::Core::Platform::WheelBoost wheelBoost;
+    Zalos::Core::Platform::WheelScroll wheelScroll;
+    app.installEventFilter(&wheelScroll);
     Zalos::Core::Platform::MiddleAutoScroll middleAutoScroll;
     Zalos::Core::Platform::InputActivity inputActivity;
     Zalos::Core::Platform::SwipeBack swipeBack;
@@ -904,6 +904,11 @@ int main(int argc, char* argv[]) {
     scaleMessages();
     QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::uiScaleChanged, zaloClient, scaleMessages);
     QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::personalizationChanged, zaloClient, scaleMessages);
+    const auto applyScrollStyle = [&wheelScroll, themeManager]() {
+        wheelScroll.configure(themeManager->scrollFeel(), themeManager->scrollSpeed());
+    };
+    applyScrollStyle();
+    QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::personalizationChanged, &wheelScroll, applyScrollStyle);
     auto trayController = new Zalos::Core::Platform::SystemTrayController(&app);
     trayController->seedAvailabilitySync();
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::availabilityChanged, zaloClient,

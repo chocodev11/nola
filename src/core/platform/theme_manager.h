@@ -17,6 +17,8 @@ class QJSEngine;
 #include <QFileSystemWatcher>
 #include <QTimer>
 
+#include "wheel_scroll.h"
+
 namespace Zalos::Core::Platform {
 
 struct ZaloPalette;
@@ -35,6 +37,8 @@ class ThemeManager : public QObject {
     Q_PROPERTY(int listWidth READ listWidth WRITE setListWidth NOTIFY personalizationChanged FINAL)
     Q_PROPERTY(int messageTextSize READ messageTextSize WRITE setMessageTextSize NOTIFY personalizationChanged FINAL)
     Q_PROPERTY(bool coloredNames READ coloredNames WRITE setColoredNames NOTIFY personalizationChanged FINAL)
+    Q_PROPERTY(int scrollFeel READ scrollFeel WRITE setScrollFeel NOTIFY personalizationChanged FINAL)
+    Q_PROPERTY(int scrollSpeed READ scrollSpeed WRITE setScrollSpeed NOTIFY personalizationChanged FINAL)
     Q_PROPERTY(QString accentPreset READ accentPreset WRITE setAccentPreset NOTIFY accentPresetChanged FINAL)
     Q_PROPERTY(QString customAccentHex READ customAccentHex NOTIFY accentPresetChanged FINAL)
     Q_PROPERTY(bool customAccentAdjusted READ customAccentAdjusted NOTIFY accentPresetChanged FINAL)
@@ -255,6 +259,10 @@ public:
     qreal messageScale() const { return m_uiScale * m_messageTextSize / kMessageScaleBase; }
     bool coloredNames() const { return m_coloredNames != 0; }
     void setColoredNames(bool on) { personalize(m_coloredNames, on ? 1 : 0, 0, 1, "appearance/coloredNames"); }
+    int scrollFeel() const { return m_scrollFeel; }
+    void setScrollFeel(int feel) { personalize(m_scrollFeel, feel, WheelScroll::Instant, WheelScroll::Soft, "appearance/scrollFeel"); }
+    int scrollSpeed() const { return m_scrollSpeed; }
+    void setScrollSpeed(int speed) { personalize(m_scrollSpeed, speed, WheelScroll::Slow, WheelScroll::Fast, "appearance/scrollSpeed"); }
     Q_INVOKABLE void resetAppearance();
     QString accentPreset() const { return m_accentPreset; }
     Q_INVOKABLE void setAccentPreset(const QString& preset);
@@ -537,6 +545,8 @@ private:
     int m_listWidth{ListMedium};
     int m_messageTextSize{kDefaultMessageText};
     int m_coloredNames{1};
+    int m_scrollFeel{WheelScroll::Crisp};
+    int m_scrollSpeed{WheelScroll::Medium};
     QString m_accentPreset{QStringLiteral("blue")};
     QColor m_customAccent{QStringLiteral("#0068FF")};
     bool m_isDarkMode{false};

@@ -112,7 +112,8 @@ private slots:
     void testPersonalizationPersistsAndResets() {
         QSettings settings;
         const QStringList keys{"appearance/cornerStyle", "appearance/avatarShape", "appearance/listDensity",
-                               "appearance/listWidth", "appearance/messageTextSize", "appearance/coloredNames"};
+                               "appearance/listWidth", "appearance/messageTextSize", "appearance/coloredNames",
+                               "appearance/scrollFeel", "appearance/scrollSpeed"};
         for (const QString& key : keys) settings.remove(key);
         settings.setValue("appearance/listWidth", 7);
         settings.setValue("appearance/messageTextSize", 90);
@@ -132,10 +133,12 @@ private slots:
             theme.setListWidth(ThemeManager::ListWide);
             theme.setMessageTextSize(21);
             theme.setColoredNames(false);
-            QCOMPARE(changed.count(), 6);
+            theme.setScrollFeel(WheelScroll::Soft);
+            theme.setScrollSpeed(WheelScroll::Fast);
+            QCOMPARE(changed.count(), 8);
             theme.setMessageTextSize(ThemeManager::kMaxMessageText + 1);
             theme.setCornerStyle(-1);
-            QCOMPARE(changed.count(), 6);
+            QCOMPARE(changed.count(), 8);
             QCOMPARE(theme.messageScale(), theme.uiScale() * 1.5);
         }
         {
@@ -146,6 +149,8 @@ private slots:
             QCOMPARE(theme.listWidth(), int(ThemeManager::ListWide));
             QCOMPARE(theme.messageTextSize(), 21);
             QCOMPARE(theme.coloredNames(), false);
+            QCOMPARE(theme.scrollFeel(), int(WheelScroll::Soft));
+            QCOMPARE(theme.scrollSpeed(), int(WheelScroll::Fast));
             theme.setAccentPreset("rose");
             theme.resetAppearance();
             QCOMPARE(theme.themeMode(), int(ThemeManager::DaybreakTheme));
@@ -154,6 +159,8 @@ private slots:
             QCOMPARE(theme.avatarShape(), int(ThemeManager::AvatarCircle));
             QCOMPARE(theme.messageTextSize(), ThemeManager::kDefaultMessageText);
             QCOMPARE(theme.coloredNames(), true);
+            QCOMPARE(theme.scrollFeel(), int(WheelScroll::Crisp));
+            QCOMPARE(theme.scrollSpeed(), int(WheelScroll::Medium));
         }
         for (const QString& key : keys) settings.remove(key);
     }

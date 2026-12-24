@@ -9,6 +9,10 @@
 #include <QStringList>
 #include "app_identity.h"
 
+#include <chrono>
+
+class QTimer;
+
 namespace Zalos::Core::Platform {
 
 class SystemTrayController;
@@ -23,6 +27,7 @@ public:
         QString category;
         QList<QPair<QString, QString>> actions;
         bool inlineReply = false;
+        bool mergeRepeats = false;
         QString replyPlaceholder;
         QString imagePath;
         int urgency = 1;
@@ -47,6 +52,9 @@ public:
     uint idForTesting(const QString& key) const { return m_ids.value(key, 0); }
     int shownForTesting(const QString& key) const { return m_shownCounts.value(key); }
     QString imageHintForTesting(const QString& key) const { return m_imageHints.value(key); }
+#ifdef Q_OS_WIN
+    void setRepeatGapForTesting(std::chrono::milliseconds gap) { m_firstGap = gap; }
+#endif
 
 signals:
     void actionInvoked(const QString& key, const QString& action, const QString& activationToken);
@@ -69,8 +77,23 @@ private:
     QHash<QString, int> m_shownCounts;
     QHash<QString, QString> m_imageHints;
 #ifdef Q_OS_WIN
+    struct Repeat {
+        QTimer* timer{nullptr};
+        std::chrono::milliseconds gap{0};
+        Request latest;
+        bool waiting{false};
+    };
+
+    void raiseBalloon(const QString& key, const Request& request);
+    bool holdRepeat(const QString& key, const Request& request);
+    void releaseRepeat(const QString& key);
+    void onBalloonClicked();
+
     QPointer<SystemTrayController> m_tray;
+    QHash<QString, Repeat> m_repeats;
+    std::chrono::milliseconds m_firstGap{10000};
     uint m_balloonId{0};
+    bool m_balloonUrgent{false};
 #endif
 };
 

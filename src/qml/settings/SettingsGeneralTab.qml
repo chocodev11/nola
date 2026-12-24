@@ -129,6 +129,7 @@ ColumnLayout {
     SettingsRow {
         id: renderBackendRow
         objectName: "renderBackendRow"
+        readonly property string usualMethod: Qt.platform.os === "windows" ? "Direct3D 11" : "OpenGL"
         readonly property bool wantProbe: ZaloClient.hardwareAcceleration
         onWantProbeChanged: if (renderBackendRow.wantProbe) ZaloClient.probeVulkanSupport()
         Component.onCompleted: if (renderBackendRow.wantProbe) ZaloClient.probeVulkanSupport()
@@ -148,7 +149,7 @@ ColumnLayout {
         }
         visible: ZaloClient.hardwareAcceleration
         title: I18n.t("Cách vẽ giao diện", "Rendering method")
-        subtitle: I18n.t("OpenGL hợp với hầu hết máy", "OpenGL suits most computers")
+        subtitle: I18n.t("%1 hợp với hầu hết máy", "%1 suits most computers").arg(renderBackendRow.usualMethod)
         Row {
             objectName: "renderBackendOptions"
             spacing: Theme.dp(6)
@@ -156,7 +157,7 @@ ColumnLayout {
             SettingsSegmentedOption {
                 objectName: "renderOpenGlOption"
                 width: Theme.dp(100)
-                label: "OpenGL"
+                label: renderBackendRow.usualMethod
                 selected: ZaloClient.renderBackendChoice !== "vulkan"
                 onChosen: ZaloClient.renderBackendChoice = "opengl"
             }

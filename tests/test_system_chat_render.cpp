@@ -1,6 +1,8 @@
 #include "test_system_chat_support.h"
 #include "core/network/message_translator.h"
 
+#include <QRawFont>
+
 class TestSystemChatRender : public QObject {
     Q_OBJECT
 
@@ -467,11 +469,22 @@ private slots:
         QCOMPARE(find("settingsScroll")->property("contentItem").value<QObject*>()->property("contentY").toDouble(), 0.0);
     }
 
+    void testBundledEmojiHaveASize() {
+        const QRawFont font(QStringLiteral(ZALOS_SOURCE_DIR "/assets/fonts/TwemojiMozilla.ttf"), 32);
+        QVERIFY(font.isValid());
+        for (const QString& emoji : {QStringLiteral("👍"), QStringLiteral("❤"), QStringLiteral("😀")}) {
+            const QList<quint32> glyphs = font.glyphIndexesForString(emoji);
+            QVERIFY(!glyphs.isEmpty() && glyphs.first() != 0);
+            const QRectF box = font.boundingRect(glyphs.first());
+            QVERIFY2(box.width() > 16 && box.height() > 16, qPrintable(emoji));
+        }
+    }
+
     void testUiFontNeverFallsBackToEmojiFamily() {
         using Zalos::Core::Platform::ThemeManager;
         const QString emojiFamily = ThemeManager::registerEmojiFallbackFont();
         const QString fallback = ThemeManager::fallbackUiFamily();
-        QVERIFY(!fallback.isEmpty());
+        QCOMPARE(fallback, QStringLiteral("Nola Sans"));
         QVERIFY(ThemeManager::isUsableUiFamily(fallback));
         QVERIFY(ThemeManager::isEmojiOrSymbolFamily(QStringLiteral("Noto Color Emoji")));
         QVERIFY(ThemeManager::isEmojiOrSymbolFamily(QStringLiteral("Symbol")));
@@ -608,6 +621,11 @@ private slots:
         QCOMPARE(RP::decide(amd).backend, RP::Backend::Vulkan);
         QVERIFY(RP::decide(amd).guarded());
         amd.backendChoice = "opengl";
+        RP::Inputs windows = amd;
+        windows.hasDirect3D = true;
+        QCOMPARE(RP::decide(windows).backend, RP::Backend::Direct3D11);
+        QVERIFY(RP::decide(windows).guarded());
+        QCOMPARE(RP::backendFromName(RP::backendName(RP::Backend::Direct3D11)), RP::Backend::Direct3D11);
 
         RP::Inputs nvidia = vm;
         nvidia.hasRenderNode = true;
@@ -671,6 +689,7 @@ private slots:
             client.setHardwareAcceleration(false);
         });
         client.setLoggedInForTesting(true);
+        client.setHardwareAcceleration(false);
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("media", new AvatarImageProvider(false));
@@ -817,6 +836,9 @@ private slots:
         QMetaObject::invokeMethod(list, "scrollToEnd");
         QTRY_VERIFY(list->property("atYEnd").toBool());
 
+        Zalos::Core::Platform::WheelScroll wheelScroll;
+        qApp->installEventFilter(&wheelScroll);
+        const double beforeWheel = list->property("contentY").toDouble();
         const QPointF center = list->mapToScene(QPointF(list->width() / 2, list->height() / 2));
         ulong stamp = 5000;
         for (int n = 0; n < 3; ++n) {
@@ -828,6 +850,9 @@ private slots:
         }
         QTest::qWait(400);
         QVERIFY2(!list->property("stickToBottom").toBool(), "a wheel scroll up must stop following the bottom");
+        const double wheeled = beforeWheel - list->property("contentY").toDouble();
+        const double expected = 3 * QGuiApplication::styleHints()->wheelScrollLines() * Zalos::Core::Platform::WheelScroll::kPixelsPerLine;
+        QVERIFY2(qAbs(wheeled - expected) <= 1.5, qPrintable(QStringLiteral("scrolled %1, expected %2").arg(wheeled).arg(expected)));
         const QString lateId = QStringLiteral("59999");
         emit session->messagesReceived(QJsonArray{QJsonObject{
             {"msgId", lateId}, {"cliMsgId", lateId}, {"uidFrom", "u-scroll"}, {"idTo", "u-me"}, {"msgType", "chat.photo"},

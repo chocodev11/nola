@@ -31,8 +31,12 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 
 ## Design decisions
 
-- **Native Qt, no embedded browser.** The interface is Qt Quick. Rendering uses the software backend by default, with
-  GPU acceleration as an opt-in setting that falls back to software when it fails.
+- **Native Qt, no embedded browser.** The interface is Qt Quick. Windows draws with Direct3D 11 by default;
+  elsewhere the software backend is the default and GPU acceleration is an opt-in setting. Both fall back to software
+  when the graphics card fails.
+- **Own mouse wheel scrolling.** `platform/wheel_scroll.cpp` replaces the wheel inertia of Qt Quick for every
+  `Flickable`: one notch moves a fixed distance (100 px for the three lines Windows uses by default) and stops within
+  130 ms, faster turning stops sooner, and touchpad steps are followed directly.
 - **Ahead-of-time QML.** QML is compiled into the binary (`ZALOS_QML_AOT`). The test suite checks how much of the
   interface is compiled this way.
 - **Bundled runtime.** The AppImage, `.deb` and `.rpm` packages ship their own Qt 6 runtime, so they do not depend on

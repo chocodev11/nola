@@ -7,7 +7,8 @@ import Zalos
 ColumnLayout {
     id: mutualGroupsBox
     objectName: "mutualGroupsBox"
-    visible: mutualGroupsBox.groupModel.count > 0 && !ZaloClient.profileIsSelf
+    property bool forChat: false
+    visible: mutualGroupsBox.groupModel.count > 0 && (mutualGroupsBox.forChat || !ZaloClient.profileIsSelf)
     Layout.fillWidth: true
     spacing: 6
     property bool mutualExpanded: false
@@ -17,7 +18,7 @@ ColumnLayout {
     readonly property int rowHeight: Theme.dp(36)
     readonly property int rowGap: Theme.dp(4)
     readonly property ProfileGroupModel groupModel: ProfileGroupModel {
-        rows: ZaloClient.profileRelatedGroups
+        rows: mutualGroupsBox.forChat ? ZaloClient.currentMutualGroups : ZaloClient.profileRelatedGroups
         maxRows: mutualGroupsBox.mutualExpanded ? 0 : mutualGroupsBox.collapsedRows
     }
     onVisibleChanged: if (!visible) mutualExpanded = false
@@ -34,8 +35,8 @@ ColumnLayout {
             Layout.fillWidth: true
             text: I18n.t("Nhóm chung", "Mutual groups") + " (" + mutualGroupsBox.totalCount + ")"
             font.weight: Font.DemiBold
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.secondaryTextColor
+            font.pixelSize: mutualGroupsBox.forChat ? Theme.fontBodyLarge : Theme.fontSmall
+            color: mutualGroupsBox.forChat ? ThemeManager.textColor : ThemeManager.secondaryTextColor
         }
         ZText {
             visible: mutualGroupsBox.totalCount > 3

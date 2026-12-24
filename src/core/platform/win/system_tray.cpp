@@ -93,6 +93,7 @@ void ShellIcon::update(const QImage& image, const QString& toolTip) {
 }
 
 void ShellIcon::showBalloon(const QString& title, const QString& body, const QImage& picture) {
+    if (!m_balloonTitle.isEmpty()) hideBalloon();
     m_balloonTitle = title;
     m_balloonBody = body;
     m_balloonPicture = picture;

@@ -1627,6 +1627,9 @@ void ZaloClient::logout(bool clearMedia) {
     m_groupInvites.clear();
     m_friendRecommendations.clear();
     m_profileRelatedGroups.clear();
+    m_mutualGroupIds.clear();
+    m_currentMutualGroups.clear();
+    emit currentMutualGroupsChanged();
     m_linkedDevices.clear();
     m_linkedDevicesFetchedMs = 0;
     m_linkedDevicesLoading = false;

@@ -39,7 +39,8 @@ Rectangle {
     readonly property bool showDeleteHistory: root.hasConversation && !ZaloClient.currentConversationIsCloud
     readonly property bool showBlockReport: root.hasConversation && !ZaloClient.currentConversationIsGroup
         && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
-    readonly property int quickActionCount: 2 + (root.showAdd ? 1 : 0) + (root.showManage ? 1 : 0)
+    readonly property bool showCreateGroup: ZaloClient.currentConversationCanCreateGroup && !ZaloClient.currentConversationIsGroup
+    readonly property int quickActionCount: 2 + (root.showAdd ? 1 : 0) + (root.showManage ? 1 : 0) + (root.showCreateGroup ? 1 : 0)
     readonly property int quickActionWidth: Math.max(Theme.dp(48), Math.min(Theme.dp(84), Math.floor((width - Theme.dp(24) - Theme.dp(6) * (quickActionCount - 1)) / quickActionCount)))
     property double curAutoDeleteTtl: 0
     readonly property list<int> ttlOptions: [0, 86400000, 604800000, 1209600000]
@@ -134,6 +135,10 @@ Rectangle {
         ZaloClient.fetchConversationSharedMedia(ZaloClient.currentConversationId);
     }
 
+    function loadMutualGroups(): void {
+        if (root.visible) ZaloClient.loadCurrentMutualGroups();
+    }
+
     property list<var> sharedViewerItems: []
     property int foundViewerIdx: -1
     function openSharedViewer(msgId: string): void {
@@ -184,6 +189,7 @@ Rectangle {
         root.refreshMembers();
         root.refreshShared();
         root.requestServerShared();
+        root.loadMutualGroups();
         root.refreshTtl();
         root.refreshHide();
         root.refreshGroupDesc();
@@ -194,6 +200,7 @@ Rectangle {
         root.refreshMembers();
         root.refreshShared();
         root.requestServerShared();
+        root.loadMutualGroups();
     }
     Connections {
         target: ZaloClient
@@ -206,7 +213,10 @@ Rectangle {
             }
             root.refreshMembers();
             root.refreshShared();
-            if (switched) root.requestServerShared();
+            if (switched) {
+                root.requestServerShared();
+                root.loadMutualGroups();
+            }
         }
         function onGroupMembersChanged(groupId: string): void {
             if (groupId === ZaloClient.currentConversationId) root.refreshMembers();
@@ -1208,6 +1218,15 @@ Rectangle {
                     }
 
                     QuickAction {
+                        objectName: "infoCreateGroupAction"
+                        Layout.preferredWidth: root.quickActionWidth
+                        visible: root.showCreateGroup
+                        iconName: "group_add"
+                        caption: I18n.t("Tạo nhóm trò chuyện", "Create group")
+                        onTriggered: ZaloClient.ui.openCreateGroup(ZaloClient.currentConversationId)
+                    }
+
+                    QuickAction {
                         objectName: "infoManageGroupAction"
                         Layout.preferredWidth: root.quickActionWidth
                         visible: root.showManage
@@ -1343,6 +1362,15 @@ Rectangle {
                             }
                         }
                     }
+                }
+
+                InfoSectionBand { visible: chatMutualGroups.visible }
+
+                UserProfileMutualGroups {
+                    id: chatMutualGroups
+                    forChat: true
+                    Layout.leftMargin: Theme.dp(16)
+                    Layout.rightMargin: Theme.dp(16)
                 }
 
                 InfoSectionBand { visible: ZaloClient.currentConversationIsGroup && root.hasConversation }

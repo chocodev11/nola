@@ -5,7 +5,7 @@
 namespace Zalos::Core::Platform {
 
 struct RenderProfile {
-    enum class Backend { Default, Vulkan, OpenGL, Software };
+    enum class Backend { Default, Vulkan, OpenGL, Direct3D11, Software };
     Backend backend{Backend::Default};
     bool basicRenderLoop{false};
     bool fromOverride{false};
@@ -13,6 +13,7 @@ struct RenderProfile {
 
     struct Inputs {
         bool hasRenderNode{false};
+        bool hasDirect3D{false};
         bool qtHasVulkan{false};
         bool vulkanFailedBefore{false};
         bool hardwareAcceleration{false};
@@ -38,6 +39,12 @@ struct RenderProfile {
 };
 
 namespace RenderGuard {
+#ifdef Q_OS_WIN
+inline constexpr bool kHardwareByDefault = true;
+#else
+inline constexpr bool kHardwareByDefault = false;
+#endif
+
 bool vulkanFailedBefore();
 void markAttempt(RenderProfile::Backend backend);
 void markFirstFrame();

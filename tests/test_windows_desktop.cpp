@@ -177,13 +177,59 @@ private slots:
         QCOMPARE(actions.count(), 1);
         QCOMPARE(actions.first().at(0).toString(), QStringLiteral("thread:u-b"));
         QCOMPARE(actions.first().at(1).toString(), QStringLiteral("default"));
+        QVERIFY(tray.shell()->balloonTitle().isEmpty());
+        send(tray, NIN_BALLOONUSERCLICK);
+        QCOMPARE(actions.count(), 1);
 
+        notifications.show(QStringLiteral("thread:u-b"), request);
         notifications.close(QStringLiteral("thread:u-a"));
         QCOMPARE(tray.shell()->balloonTitle(), QStringLiteral("Fixture B"));
         notifications.close(QStringLiteral("thread:u-b"));
         QVERIFY(tray.shell()->balloonTitle().isEmpty());
+    }
+
+    void busyConversationDoesNotKeepNotifying() {
+        SystemTrayController tray;
+        DesktopNotifications notifications;
+        notifications.setRepeatGapForTesting(std::chrono::milliseconds(300));
+        DesktopNotifications::Request request;
+        request.mergeRepeats = true;
+        const auto message = [&](const QString& key, const QString& body) {
+            request.title = key;
+            request.body = body;
+            notifications.show(key, request);
+        };
+        message(QStringLiteral("thread:g-busy"), QStringLiteral("1"));
+        message(QStringLiteral("thread:g-busy"), QStringLiteral("2"));
+        message(QStringLiteral("thread:g-busy"), QStringLiteral("3"));
+        QCOMPARE(tray.shell()->balloonBody(), QStringLiteral("1"));
+        message(QStringLiteral("thread:u-other"), QStringLiteral("other"));
+        QCOMPARE(tray.shell()->balloonBody(), QStringLiteral("other"));
+        QTRY_COMPARE_WITH_TIMEOUT(tray.shell()->balloonBody(), QStringLiteral("3"), 2000);
+
+        message(QStringLiteral("thread:g-busy"), QStringLiteral("4"));
         send(tray, NIN_BALLOONUSERCLICK);
-        QCOMPARE(actions.count(), 1);
+        QVERIFY(tray.shell()->balloonBody().isEmpty());
+        QTest::qWait(900);
+        QVERIFY(tray.shell()->balloonBody().isEmpty());
+        message(QStringLiteral("thread:g-busy"), QStringLiteral("5"));
+        QCOMPARE(tray.shell()->balloonBody(), QStringLiteral("5"));
+    }
+
+    void ringingCallStaysOverMessages() {
+        SystemTrayController tray;
+        DesktopNotifications notifications;
+        DesktopNotifications::Request call;
+        call.title = QStringLiteral("Fixture call");
+        call.urgency = 2;
+        notifications.show(QStringLiteral("call"), call);
+        DesktopNotifications::Request message;
+        message.title = QStringLiteral("Fixture A");
+        notifications.show(QStringLiteral("thread:u-a"), message);
+        QCOMPARE(tray.shell()->balloonTitle(), QStringLiteral("Fixture call"));
+        notifications.close(QStringLiteral("call"));
+        notifications.show(QStringLiteral("thread:u-a"), message);
+        QCOMPARE(tray.shell()->balloonTitle(), QStringLiteral("Fixture A"));
     }
 
     void hiddenContentStaysOutOfTheNotification_data() {

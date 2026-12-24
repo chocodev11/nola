@@ -431,8 +431,8 @@ private slots:
         s.setValue("render/guardVersion", 2);
         s.setValue("render/hardwareAcceleration", true);
         s.sync();
-        QVERIFY(!RG::hardwareAccelerationEnabled());
-        QVERIFY(!RP::probeSystem().hardwareAcceleration);
+        QCOMPARE(RG::hardwareAccelerationEnabled(), RG::kHardwareByDefault);
+        QCOMPARE(RP::probeSystem().hardwareAcceleration, RG::kHardwareByDefault);
         QVERIFY(RG::lastFailure().isEmpty());
 
         RG::setHardwareAccelerationEnabled(true);
@@ -466,6 +466,7 @@ private slots:
         RG::setHardwareAccelerationEnabled(true);
         RP::Inputs retry = RP::probeSystem();
         retry.hasRenderNode = true;
+        retry.hasDirect3D = false;
         retry.qtHasVulkan = true;
         QCOMPARE(RP::decide(retry).backend, RP::Backend::OpenGL);
 

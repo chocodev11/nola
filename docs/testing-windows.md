@@ -15,7 +15,9 @@ testing without showing anything on the desktop. Run these by hand before a Wind
 - [ ] A new message shows a notification with the sender's picture, and a click opens that conversation.
 - [ ] With "Anti-peeking" on or the app locked, the notification shows no name, text or picture.
 - [ ] Only the app's own sound plays. Nothing appears while Do not disturb is on.
-- [ ] Clicking an older notification in the notification centre: it opens the newest conversation (known limit).
+- [ ] Several messages in a row leave one notification on screen, not a queue. After a click nothing else appears.
+- [ ] A busy group notifies again only after 10 seconds, then 20, 40 and 80, until the chat is opened.
+- [ ] Only the newest notification stays in the notification centre, and a click on it opens its conversation.
 
 ## Files, screenshots, printing
 
@@ -33,6 +35,10 @@ testing without showing anything on the desktop. Run these by hand before a Wind
 
 - [ ] With the theme set to "System", changing Windows between light and dark, or changing the accent colour, updates
       the app without a restart.
+- [ ] On the first start, and after starting with a saved position at the top of the screen, the whole title bar with its
+      three buttons is visible.
+- [ ] Scrolling a long chat with a mouse wheel stops with the wheel, and with a touchpad follows the fingers. Try all three
+      choices under "Kiểu cuộn" in the appearance settings.
 - [ ] With the custom title bar: the window has a shadow, resizes from every edge, snaps to screen edges, and hovering
       the maximize button shows the snap layouts on Windows 11.
 - [ ] Maximized, nothing is cut off and the taskbar stays visible, also on a second monitor and when the app starts

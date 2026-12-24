@@ -51,6 +51,19 @@ namespace Zalos::Core::Network {
 
 using namespace Detail;
 
+namespace {
+
+QStringList relatedGroupIds(const QJsonValue& data, const QString& userId) {
+    QStringList ids;
+    for (const QJsonValue& v : data.toObject().value("groupRelateds").toObject().value(userId).toArray()) {
+        const QString id = v.isObject() ? v.toObject().value("grid").toString() : v.toString();
+        if (!id.isEmpty()) ids.append(id);
+    }
+    return ids;
+}
+
+}
+
 void ZaloClient::openSettings(const QString& initialTab) {
     loadServerSettings();
     m_ui->showSettings(initialTab);
@@ -193,6 +206,38 @@ void ZaloClient::requestUserCover(const QString& userId) {
     });
 }
 
+QVariantList ZaloClient::relatedGroupRows(const QStringList& ids) const {
+    QVariantList rows;
+    for (const QString& id : ids) {
+        const Profile group = m_groups.value(id);
+        rows.append(QVariantMap{
+            {"id", id},
+            {"name", group.name.isEmpty() ? id : group.name},
+            {"avatar", group.avatar},
+            {"memberCount", group.memberCount},
+        });
+    }
+    return rows;
+}
+
+void ZaloClient::loadCurrentMutualGroups() {
+    const QString id = m_currentConvId;
+    const bool person = !id.isEmpty() && !currentConversationIsGroup() && !currentConversationIsCloud()
+                        && !currentConversationIsOfficial();
+    const QVariantList known = person ? relatedGroupRows(m_mutualGroupIds.value(id)) : QVariantList();
+    if (known != m_currentMutualGroups) {
+        m_currentMutualGroups = known;
+        emit currentMutualGroupsChanged();
+    }
+    if (!person || !m_isLoggedIn || m_mutualGroupIds.contains(id)) return;
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->fetchRelatedFriendGroups({id}, [this, id, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!ok || gen != m_logoutGen) return;
+        m_mutualGroupIds.insert(id, relatedGroupIds(data, id));
+        if (id == m_currentConvId) loadCurrentMutualGroups();
+    });
+}
+
 void ZaloClient::viewProfile(const QString& userId) {
     if (!userId.isEmpty() && userId == myCloudId()) {
         m_ui->setShowMyDocsProfileModal(true);
@@ -244,21 +289,7 @@ void ZaloClient::viewProfile(const QString& userId) {
         if (userId != myCloudId()) {
             m_apiClient->session()->fetchRelatedFriendGroups({userId}, [this, userId](bool ok, const QJsonValue& data, const QString&, int) {
                 if (!ok || !m_ui->showUserProfileModal() || m_activeProfile.userId != userId) return;
-                const QJsonObject relMap = data.toObject().value("groupRelateds").toObject();
-                const QJsonArray arr = relMap.value(userId).toArray();
-                QVariantList groups;
-                for (const QJsonValue& v : arr) {
-                    const QString gid = v.isObject() ? v.toObject().value("grid").toString() : v.toString();
-                    if (gid.isEmpty()) continue;
-                    const Profile gp = m_groups.value(gid);
-                    groups.append(QVariantMap{
-                        {"id", gid},
-                        {"name", gp.name.isEmpty() ? gid : gp.name},
-                        {"avatar", gp.avatar},
-                        {"memberCount", gp.memberCount},
-                    });
-                }
-                m_profileRelatedGroups = groups;
+                m_profileRelatedGroups = relatedGroupRows(relatedGroupIds(data, userId));
                 emit currentProfileChanged();
             });
         }

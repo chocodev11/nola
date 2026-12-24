@@ -98,6 +98,7 @@ QString ThemeManager::registerEmojiFallbackFont() {
             QStringLiteral("Sans Serif"),
             QStringLiteral("sans-serif"),
             QStringLiteral("Inter"),
+            QStringLiteral("Nola Sans"),
             QStringLiteral("Be Vietnam Pro"),
             QStringLiteral("Noto Sans"),
             QStringLiteral("Cantarell"),

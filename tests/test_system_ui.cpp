@@ -280,12 +280,14 @@ private slots:
         client.ui()->openAddMembers(QStringLiteral("g-fixture"));
         QCOMPARE(client.ui()->showCreateGroupModal(), true);
         QCOMPARE(client.ui()->addMembersGroupId(), QStringLiteral("g-fixture"));
-        client.ui()->openCreateGroup();
+        client.ui()->openCreateGroup(QStringLiteral("u-fixture"));
         QVERIFY(client.ui()->addMembersGroupId().isEmpty());
+        QCOMPARE(client.ui()->createGroupMemberId(), QStringLiteral("u-fixture"));
         client.ui()->openAddMembers(QStringLiteral("g-fixture"));
         client.ui()->closeCreateGroup();
         QCOMPARE(client.ui()->showCreateGroupModal(), false);
         QVERIFY(client.ui()->addMembersGroupId().isEmpty());
+        QVERIFY(client.ui()->createGroupMemberId().isEmpty());
 
         QCOMPARE(client.ui()->showConversationInfo(), false);
         client.ui()->toggleConversationInfo();
@@ -1131,16 +1133,150 @@ private slots:
         QCOMPARE(target.pixel.last(), QPoint(0, 15));
         QCOMPARE(target.angle.last(), QPoint(0, 120));
 
-        QStyleHints* hints = QGuiApplication::styleHints();
-        const int original = hints->wheelScrollLines();
-        hints->setWheelScrollLines(3);
-        WheelBoost::applyWheelScrollLines(hints);
-        QCOMPARE(hints->wheelScrollLines(), WheelBoost::kMinWheelScrollLines);
-        hints->setWheelScrollLines(8);
-        WheelBoost::applyWheelScrollLines(hints);
-        QCOMPARE(hints->wheelScrollLines(), 8);
-        hints->setWheelScrollLines(original);
     }
+
+    void testWheelScrollStopsWithTheWheel() {
+        using Zalos::Core::Platform::WheelScroll;
+        QStyleHints* hints = QGuiApplication::styleHints();
+        const int savedLines = hints->wheelScrollLines();
+        hints->setWheelScrollLines(3);
+        WheelScroll wheel;
+        qApp->installEventFilter(&wheel);
+        const auto restore = qScopeGuard([&]() { hints->setWheelScrollLines(savedLines); });
+
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            Window {
+                width: 400; height: 400; visible: true
+                Flickable {
+                    objectName: "outer"
+                    anchors.fill: parent
+                    contentWidth: 400; contentHeight: 5000
+                    boundsBehavior: Flickable.StopAtBounds
+                    flickDeceleration: 1700
+                    ListView {
+                        objectName: "inner"
+                        y: 100; width: 400; height: 200
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: 8
+                        delegate: Item { width: 400; height: 50 }
+                    }
+                }
+            }
+        )", QUrl(QStringLiteral("qrc:/wheel_scroll_fixture.qml")));
+        const std::unique_ptr<QObject> root(component.create());
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QVERIFY2(window != nullptr, qPrintable(component.errorString()));
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* outer = window->findChild<QQuickItem*>(QStringLiteral("outer"));
+        auto* inner = window->findChild<QQuickItem*>(QStringLiteral("inner"));
+        QVERIFY(outer != nullptr && inner != nullptr);
+
+        ulong stamp = 5000;
+        const auto turn = [&](const QPointF& at, int angle) {
+            QWheelEvent e(at, window->mapToGlobal(at), {}, {0, angle}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            e.setTimestamp(stamp += 40);
+            QCoreApplication::sendEvent(window, &e);
+        };
+        const auto y = [](const QQuickItem* item) { return item->property("contentY").toReal(); };
+        const auto rest = [&]() {
+            QTRY_VERIFY_WITH_TIMEOUT(!outer->property("moving").toBool() && !inner->property("moving").toBool(), 2000);
+        };
+        const QPointF below(200, 350);
+        const QPointF overInner(200, 200);
+
+        turn(below, -120);
+        QVERIFY(outer->property("moving").toBool());
+        QTest::qWait(WheelScroll::glideMs(WheelScroll::Crisp, 100, false) + 120);
+        QVERIFY(!outer->property("moving").toBool());
+        QCOMPARE(y(outer), 100.0);
+        QCOMPARE(outer->property("flickDeceleration").toReal(), 1700.0);
+
+        for (int i = 0; i < 5; ++i) {
+            turn(below, -120);
+            QTest::qWait(30);
+        }
+        rest();
+        QCOMPARE(y(outer), 600.0);
+
+        turn(below, -120);
+        QTest::qWait(30);
+        const qreal turned = y(outer);
+        turn(below, 120);
+        rest();
+        QVERIFY2(qAbs(y(outer) - (turned - 100.0)) <= 1.0, qPrintable(QStringLiteral("%1 after %2").arg(y(outer)).arg(turned)));
+
+        const qreal beforeTouchpad = y(outer);
+        for (int i = 0; i < 60; ++i) {
+            turn(below, -2);
+            QTest::qWait(8);
+        }
+        rest();
+        QVERIFY2(qAbs(y(outer) - beforeTouchpad - 100.0) <= 1.0, qPrintable(QString::number(y(outer) - beforeTouchpad)));
+
+        for (int i = 0; i < 12; ++i) turn(below, 120);
+        rest();
+        QCOMPARE(y(outer), 0.0);
+
+        for (int i = 0; i < 4; ++i) {
+            turn(overInner, -120);
+            QTest::qWait(60);
+        }
+        rest();
+        QCOMPARE(y(inner), 200.0);
+        QCOMPARE(y(outer), 0.0);
+        QTest::qWait(400);
+        turn(overInner, -120);
+        rest();
+        QCOMPARE(y(outer), 100.0);
+
+        hints->setWheelScrollLines(6);
+        wheel.configure(WheelScroll::Instant, WheelScroll::Medium);
+        turn(below, -120);
+        QTest::qWait(80);
+        QCOMPARE(y(outer), 300.0);
+        QVERIFY(WheelScroll::glideMs(WheelScroll::Crisp, 480, false) < WheelScroll::glideMs(WheelScroll::Crisp, 100, false));
+        QVERIFY(WheelScroll::glideMs(WheelScroll::Crisp, 100, false) < WheelScroll::glideMs(WheelScroll::Soft, 100, false));
+    }
+
+#ifdef Q_OS_WIN
+    void testTitleBarStaysOnTheScreen() {
+        const QStringList keys{QStringLiteral("window/x"), QStringLiteral("window/y"), QStringLiteral("window/width"),
+                               QStringLiteral("window/height"), QStringLiteral("window/maximized")};
+        QSettings settings;
+        const auto clear = [&]() { for (const QString& key : keys) settings.remove(key); };
+        const auto cleanup = qScopeGuard(clear);
+        const QScreen* screen = QGuiApplication::primaryScreen();
+        const int bar = WindowFrame::titleBarHeight(screen);
+        QVERIFY(bar > 20 && bar < 60);
+
+        for (const bool saved : {false, true}) {
+            clear();
+            if (saved) {
+                settings.setValue(QStringLiteral("window/x"), 0);
+                settings.setValue(QStringLiteral("window/y"), 0);
+            }
+            settings.sync();
+            ZaloClient client;
+            ThemeManager themeMgr;
+            SystemTrayController trayCtrl;
+            client.setLoggedInForTesting(true);
+            client.setMyUidForTesting(QStringLiteral("u-me"));
+            QQmlApplicationEngine engine;
+            engine.addImageProvider("avatar", new AvatarImageProvider);
+            engine.addImageProvider("media", new AvatarImageProvider(false));
+            engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+            engine.addImportPath("qrc:/");
+            engine.addImportPath("qrc:/qt/qml");
+            loadMainWindow(engine);
+            auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+            QVERIFY(window != nullptr);
+            QVERIFY2(window->y() >= screen->availableGeometry().top() + bar, qPrintable(QString::number(window->y())));
+        }
+    }
+#endif
 
     void testMiddleAutoScrollHoldAndToggle() {
         using Zalos::Core::Platform::MiddleAutoScroll;
@@ -1424,7 +1560,8 @@ private slots:
         Zalos::Core::Network::ZaloClient client;
         QCOMPARE(client.showBusinessButton(), true);
         QCOMPARE(client.showKikiButton(), true);
-        QCOMPARE(client.hardwareAcceleration(), false);
+        QCOMPARE(client.hardwareAcceleration(), Zalos::Core::Platform::RenderGuard::kHardwareByDefault);
+        client.setHardwareAcceleration(false);
 
         client.setCurrentNavigationTab(QStringLiteral("kiki"));
         QCOMPARE(client.currentNavigationTab(), QStringLiteral("kiki"));
@@ -4351,6 +4488,7 @@ private:
                         QQuickItem* child = kids.at(k);
                         if (!child->isVisible()) continue;
                         const QPointF local = child->mapFromItem(parent, point);
+                        if (child->clip() && !child->contains(local)) continue;
                         collect(child, local, out);
                         if (painted(child) && child->contains(local)) out << child;
                     }
@@ -4667,7 +4805,8 @@ private slots:
 
     void testCustomizeOptionsChangeTheWindow() {
         const auto clearKeys = []() {
-            for (const char* key : {"cornerStyle", "avatarShape", "listDensity", "listWidth", "messageTextSize", "coloredNames"})
+            for (const char* key : {"cornerStyle", "avatarShape", "listDensity", "listWidth", "messageTextSize", "coloredNames",
+                                    "scrollFeel", "scrollSpeed"})
                 QSettings().remove(QStringLiteral("appearance/") + QLatin1String(key));
         };
         clearKeys();
@@ -4763,6 +4902,9 @@ private slots:
         const auto choose = [&](const char* name) { return QMetaObject::invokeMethod(item(name), "chosen"); };
         QVERIFY(item("listDensityOption0") && item("listWidthOption2") && item("avatarShapeOption1") && item("cornerStyleOption2"));
         QVERIFY(choose("listDensityOption0") && choose("listWidthOption2") && choose("avatarShapeOption1") && choose("cornerStyleOption2"));
+        QVERIFY(choose("scrollFeelOption0") && choose("scrollSpeedOption2"));
+        QCOMPARE(themeMgr.scrollFeel(), int(Zalos::Core::Platform::WheelScroll::Instant));
+        QCOMPARE(themeMgr.scrollSpeed(), int(Zalos::Core::Platform::WheelScroll::Fast));
         QCOMPARE(themeMgr.cornerStyle(), int(ThemeManager::CornersFull));
         QCOMPARE(themeMgr.avatarShape(), int(ThemeManager::AvatarRounded));
         QTRY_COMPARE_WITH_TIMEOUT(sidebar->width(), 430.0, 1000);

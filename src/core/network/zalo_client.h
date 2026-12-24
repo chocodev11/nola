@@ -323,6 +323,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QVariantList friendRecommendations READ friendRecommendations NOTIFY friendRecommendationsChanged FINAL)
     Q_PROPERTY(bool recommendationsLoading READ recommendationsLoading NOTIFY friendRecommendationsChanged FINAL)
     Q_PROPERTY(QVariantList profileRelatedGroups READ profileRelatedGroups NOTIFY currentProfileChanged FINAL)
+    Q_PROPERTY(QVariantList currentMutualGroups READ currentMutualGroups NOTIFY currentMutualGroupsChanged FINAL)
     Q_PROPERTY(QVariantList linkedDevices READ linkedDevices NOTIFY linkedDevicesChanged FINAL)
     Q_PROPERTY(QVariantList otherLinkedDeviceRows READ otherLinkedDeviceRows NOTIFY linkedDevicesChanged FINAL)
     Q_PROPERTY(QString currentLinkedDeviceTimeText READ currentLinkedDeviceTimeText NOTIFY linkedDevicesChanged FINAL)
@@ -744,6 +745,7 @@ public:
     QJsonArray withoutServerCopies(const QJsonArray& messages, bool isGroup, int* dropped);
     void applyAliasesForTesting(const QHash<QString, QString>& aliases) { applyAliases(aliases); }
     void applyGroupInfoForTesting(const QJsonObject& gridInfoMap) { applyGroupInfo(gridInfoMap); }
+    void setMutualGroupIdsForTesting(const QString& userId, const QStringList& ids) { m_mutualGroupIds.insert(userId, ids); }
     void setProfileRelatedGroupsForTesting(const QVariantList& groups) { m_profileRelatedGroups = groups; emit currentProfileChanged(); }
     bool isCacheMergePendingForTesting(const QString& convId) const { return m_cacheMergeWaiters.contains(convId); }
     Models::MessageItem toMessageItemForTesting(const QJsonObject& msg, bool isGroup) const {
@@ -1108,6 +1110,8 @@ public:
     QVariantList friendRecommendations() const { return m_friendRecommendations; }
     bool recommendationsLoading() const { return m_recommendationsLoading; }
     QVariantList profileRelatedGroups() const { return m_profileRelatedGroups; }
+    QVariantList currentMutualGroups() const { return m_currentMutualGroups; }
+    Q_INVOKABLE void loadCurrentMutualGroups();
     QVariantList linkedDevices() const { return m_linkedDevices; }
     bool linkedDevicesLoading() const { return m_linkedDevicesLoading; }
     QVariantList blockedUsers() const { return m_blockedUsers; }
@@ -1175,6 +1179,7 @@ signals:
     void qrLoginStepChanged();
 
     void currentConversationChanged();
+    void currentMutualGroupsChanged();
     void currentGroupPendingCountChanged();
     void unreadReactionsChanged();
     void reactionJumpRequested(const QString& msgId);
@@ -1398,6 +1403,7 @@ private:
     void syncReadPoints();
     bool isThreadMuted(const QString& threadId);
     void showMessageNotification(const QString& threadId, const QString& title, const QString& body);
+    QVariantList relatedGroupRows(const QStringList& ids) const;
     void onNotificationAction(const QString& key, const QString& action, const QString& activationToken);
     void openConversationById(const QString& id);
     void markThreadRead(const QString& convId);
@@ -1863,6 +1869,8 @@ private:
     QVariantList m_groupInvites;
     QVariantList m_friendRecommendations;
     QVariantList m_profileRelatedGroups;
+    QVariantList m_currentMutualGroups;
+    QHash<QString, QStringList> m_mutualGroupIds;
     QVariantList m_linkedDevices;
     qint64 m_linkedDevicesFetchedMs{0};
     bool m_linkedDevicesLoading{false};

@@ -53,9 +53,10 @@ void UiState::setShowCreateGroupModal(bool show) {
     emit createGroupModalChanged();
 }
 
-void UiState::openCreateGroup() {
+void UiState::openCreateGroup(const QString& memberId) {
     setShowAddFriendModal(false);
     m_addMembersGroupId.clear();
+    m_createGroupMemberId = memberId;
     setShowCreateGroupModal(true);
     emit createGroupModalChanged();
 }
@@ -64,12 +65,14 @@ void UiState::openAddMembers(const QString& groupId) {
     if (groupId.isEmpty()) return;
     setShowAddFriendModal(false);
     m_addMembersGroupId = groupId;
+    m_createGroupMemberId.clear();
     setShowCreateGroupModal(true);
     emit createGroupModalChanged();
 }
 
 void UiState::closeCreateGroup() {
     m_addMembersGroupId.clear();
+    m_createGroupMemberId.clear();
     setShowCreateGroupModal(false);
 }
 

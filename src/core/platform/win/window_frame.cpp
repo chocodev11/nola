@@ -6,6 +6,8 @@
 #include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QScreen>
+#include <QtMath>
 
 #include <windows.h>
 #include <windowsx.h>
@@ -132,6 +134,13 @@ int hitTest(const QPoint& pos, const QSize& size, int border, const QRect& maxim
         if (right) return HTRIGHT;
     }
     return maximizeButton.contains(pos) ? HTMAXBUTTON : HTCLIENT;
+}
+
+int titleBarHeight(const QScreen* screen) {
+    const qreal scale = screen->devicePixelRatio();
+    const UINT dpi = qRound(scale * USER_DEFAULT_SCREEN_DPI);
+    return qCeil((GetSystemMetricsForDpi(SM_CYCAPTION, dpi) + GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi)
+                  + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi)) / scale);
 }
 
 void attachNativeFrame(QWindow* window) {

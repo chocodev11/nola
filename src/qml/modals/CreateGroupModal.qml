@@ -40,6 +40,8 @@ Item {
         picker.clearSearch();
         friendRoster.setAll(ZaloClient.friendsForCard("", root.addGroupId));
         root.updateFilteredFriends();
+        const member = ZaloClient.ui.createGroupMemberId;
+        if (member !== "" && friendRoster.ids().includes(member)) picker.selection.add(member);
     }
 
     function closeModal(): void {
