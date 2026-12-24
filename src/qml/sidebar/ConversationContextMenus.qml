@@ -423,6 +423,7 @@ Item {
             text: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
                          "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
         }
+        SettingsCloudBackupDeleteNote {}
         onAccepted: ZaloClient.deleteConversationWithUndo(menus.menuConvId)
     }
 
@@ -543,6 +544,7 @@ Item {
             text: I18n.t("Toàn bộ tin nhắn của các hội thoại đã chọn sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
                          "All messages of the selected conversations will be deleted for you on every device. The other side keeps them.")
         }
+        SettingsCloudBackupDeleteNote {}
         onAccepted: { ZaloClient.deleteConversationsWithUndo(menus.bulkIds); menus.bulkFinished(); }
     }
 }

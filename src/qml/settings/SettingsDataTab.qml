@@ -114,6 +114,15 @@ ColumnLayout {
     }
 
     SettingsPlainRow {
+        Layout.topMargin: Theme.dp(8)
+        title: I18n.t("Sao lưu tự động có mã hóa", "Encrypted automatic backup")
+        hint: I18n.t("Tin nhắn được mã hóa trên máy rồi mới tải lên kho lưu trữ của riêng bạn",
+                     "Messages are encrypted on this computer before they go to your own storage")
+    }
+
+    SettingsCloudBackupCard {}
+
+    SettingsPlainRow {
         id: backupRow
         objectName: "backupRow"
         Layout.topMargin: Theme.dp(8)
