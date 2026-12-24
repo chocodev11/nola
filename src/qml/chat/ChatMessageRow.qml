@@ -184,7 +184,10 @@ Item {
                                         && (msgRow.senderName !== "" || (msgRow.senderId !== "" && msgRow.senderId !== "system"))
     readonly property bool seenShown: msgRow.lastInGroup && msgRow.mine && ZaloClient.currentConversationIsGroup && msgRow.seenUids.length > 0
     readonly property bool isSearchHit: msgRow.searchFocusId !== "" && msgId === msgRow.searchFocusId
-    readonly property string translationState: ZaloClient.translator.revision >= 0 && msgRow.messageType === "text" && !msgRow.isRecalled
+    readonly property bool translatableBody: !msgRow.isRecalled && TextUtils.trimmed(msgRow.text) !== ""
+                                             && (msgRow.messageType === "text" || msgRow.messageType === "image"
+                                                 || msgRow.messageType === "video" || msgRow.messageType === "link")
+    readonly property string translationState: ZaloClient.translator.revision >= 0 && msgRow.translatableBody
                                               ? ZaloClient.translator.stateOf(msgRow.msgId) : ""
     function cardComponentFor(): Component {
         switch (msgRow.cardKind) {
@@ -954,7 +957,7 @@ Item {
                         }
 
                         Loader {
-                            active: msgRow.translationState !== "" && msgText.visible
+                            active: msgRow.translationState !== "" && (msgText.visible || msgRow.hasCard)
                             visible: active
                             Layout.fillWidth: true
                             Layout.maximumWidth: bubbleRect.innerMax
