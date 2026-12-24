@@ -1443,7 +1443,8 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
         "is_recalled = MAX(messages.is_recalled, excluded.is_recalled), "
         "cli_msg_id = excluded.cli_msg_id, quote_msg_id = excluded.quote_msg_id, "
         "quote_sender = excluded.quote_sender, quote_text = excluded.quote_text, is_group = excluded.is_group, "
-        "href = excluded.href, file_size = excluded.file_size, "
+        "href = CASE WHEN messages.is_recalled = 1 OR excluded.is_recalled = 1 THEN '' ELSE excluded.href END, "
+        "file_size = CASE WHEN messages.is_recalled = 1 OR excluded.is_recalled = 1 THEN 0 ELSE excluded.file_size END, "
         "expire_on = CASE WHEN length(coalesce(excluded.raw, '')) > 0 THEN excluded.expire_on "
         "ELSE messages.expire_on END, "
         "raw = COALESCE(NULLIF(excluded.raw, ''), messages.raw), "
@@ -2455,6 +2456,25 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
             "WHERE is_mine = 1 AND status IN ('', 'sent', 'delivered') "
             "AND EXISTS (SELECT 1 FROM imp.messages i WHERE i.id = messages.id AND i.status = 'seen');"))) {
         return abortMerge(q);
+    }
+
+    QStringList recallSources{QStringLiteral(
+        "SELECT m.conv_id, m.id, i.text FROM imp.messages i JOIN messages m ON m.id = i.id AND m.conv_id = i.conv_id "
+        "WHERE i.is_recalled = 1 AND coalesce(m.is_recalled, 0) = 0;")};
+    if (snapshotHasTable(m_db, QStringLiteral("message_tombstones"))) {
+        recallSources << QStringLiteral(
+            "SELECT m.conv_id, m.id, t.text FROM imp.message_tombstones t JOIN messages m "
+            "ON m.id = t.msg_id AND m.conv_id = t.conv_id AND m.sender_id = t.actor "
+            "WHERE t.kind IN ('undo', 'delete') AND coalesce(m.is_recalled, 0) = 0;");
+    }
+    for (const QString& source : std::as_const(recallSources)) {
+        struct Recall { QString convId; QString id; QString text; };
+        QVector<Recall> recalls;
+        Db::Query find(m_db);
+        if (!find.exec(source)) return abortMerge(find);
+        while (find.next()) recalls.append({find.textAt(0), find.textAt(1), find.textAt(2)});
+        find.finish();
+        for (const Recall& recall : std::as_const(recalls)) markRecalled(recall.convId, recall.id, recall.text);
     }
 
     if (res.messagesAdded > 0) {
