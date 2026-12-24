@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QObject>
 #include <QStringList>
+#include <QVariant>
 
 namespace Zalos::Core::Platform {
 

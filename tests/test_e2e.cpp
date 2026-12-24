@@ -2,6 +2,7 @@
 #include <QGuiApplication>
 #include <QFont>
 #include <QSignalSpy>
+#include <QSettings>
 #include <QTemporaryDir>
 
 #include "core/network/zalo_client.h"

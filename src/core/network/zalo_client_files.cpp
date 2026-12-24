@@ -8,12 +8,16 @@
 #include "platform/storage_manager.h"
 #include "views/file_state_views.h"
 #include <QClipboard>
+#ifdef __linux__
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#endif
 #include <QGuiApplication>
 #include <QSaveFile>
+#include <QDir>
+#include <QStandardPaths>
 #include "zalo_client_internal.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
@@ -716,6 +720,7 @@ void ZaloClient::revealFile(const QString& path) {
         emit notice(L("Không tìm thấy tệp trên máy.", "The file wasn't found on this computer."));
         return;
     }
+#ifdef __linux__
     QDBusMessage msg = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.FileManager1"),
                                                       QStringLiteral("/org/freedesktop/FileManager1"),
                                                       QStringLiteral("org.freedesktop.FileManager1"),
@@ -727,6 +732,9 @@ void ZaloClient::revealFile(const QString& path) {
         watcher->deleteLater();
         if (QDBusPendingReply<>(*watcher).isError()) openLocalFile(dir);
     });
+#else
+    openLocalFile(QFileInfo(path).absolutePath());
+#endif
 }
 
 bool ZaloClient::pathWithinRoots(const QString& path, const QStringList& roots) {

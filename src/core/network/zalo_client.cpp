@@ -47,8 +47,13 @@
 #include "views/label_views.h"
 #include "views/notification_center_views.h"
 #include "views/social_views.h"
+#ifdef __linux__
 #include <QDBusConnection>
+#endif
 #include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
+#include <QStandardPaths>
 #include <QGuiApplication>
 #include <QNetworkInformation>
 #include "guarded_network_access_manager.h"
@@ -1381,9 +1386,11 @@ void ZaloClient::watchConnectivity() {
             m_apiClient->session()->preconnect();
         });
     }
+#ifdef __linux__
     QDBusConnection::systemBus().connect(QStringLiteral("org.freedesktop.login1"), QStringLiteral("/org/freedesktop/login1"),
                                          QStringLiteral("org.freedesktop.login1.Manager"), QStringLiteral("PrepareForSleep"),
                                          this, SLOT(onPrepareForSleep(bool)));
+#endif
 }
 
 void ZaloClient::onPrepareForSleep(bool sleeping) {
