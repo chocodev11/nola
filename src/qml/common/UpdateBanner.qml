@@ -32,6 +32,9 @@ Rectangle {
         if (root.restart) return I18n.t("Khởi động lại để dùng bản mới. Tin nhắn vẫn được giữ nguyên.",
                                         "Restart to use the new version. Your messages stay as they are.");
         if (root.busy || root.failed) return "";
+        if (ZaloClient.updates.updateRequired)
+            return I18n.t("Bản đang dùng không còn được hỗ trợ. Hãy cập nhật để tiếp tục dùng ổn định.",
+                          "This version is no longer supported. Update to keep things working.");
         return ZaloClient.updates.canInAppUpdate
                ? I18n.t("Tin Nhạn sẽ tải, kiểm tra tệp rồi cài đặt. Bạn vẫn nhắn tin được trong lúc chờ.",
                         "Tin Nhạn downloads, verifies and installs it. You can keep chatting meanwhile.")
@@ -86,7 +89,7 @@ Rectangle {
             ZIconButton {
                 objectName: "updateBannerClose"
                 Layout.alignment: Qt.AlignTop
-                visible: !root.busy && !root.restart
+                visible: !root.busy && !root.restart && !(root.showUpdate && ZaloClient.updates.updateRequired)
                 iconName: "close"
                 iconSize: 12
                 tooltip: root.showWhatsNew ? I18n.t("Đóng", "Close") : I18n.t("Để sau", "Later")
