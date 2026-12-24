@@ -4561,6 +4561,34 @@ private slots:
         archive->setMaxAutoSaveMb(25);
     }
 
+    void testFailedImageDownloadAsksTheBackup() {
+        QTemporaryDir dir;
+        QImage picture(8, 4, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        const QString kept = dir.filePath(QStringLiteral("kept.png"));
+        QVERIFY(picture.save(kept));
+
+        ZaloClient client;
+        const QString url = QStringLiteral("http://127.0.0.1:1/ng%C3%A0y%20m%C6%B0a.png");
+        QStringList asked;
+        client.mediaArchive()->setBackupFetcher([&](const QString& wanted, std::function<void(const QString&)> done) {
+            asked << wanted;
+            done(asked.size() == 1 ? kept : QString());
+        });
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        QGuiApplication::clipboard()->clear();
+        client.copyImage(url);
+        QTRY_COMPARE(notices.size(), 1);
+        QCOMPARE(asked, QStringList{url});
+        QCOMPARE(QGuiApplication::clipboard()->image().size(), picture.size());
+
+        QGuiApplication::clipboard()->clear();
+        client.copyImage(url);
+        QTRY_COMPARE(notices.size(), 2);
+        QCOMPARE(asked.size(), 2);
+        QVERIFY(QGuiApplication::clipboard()->image().isNull());
+    }
+
     void testDataTransferExportImportRoundTrip() {
         using Zalos::Core::Models::ConversationItem;
         using Zalos::Core::Models::MessageItem;

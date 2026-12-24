@@ -403,6 +403,42 @@ QString MediaArchive::localPathForUrl(const QString& url) const {
     return {};
 }
 
+void MediaArchive::fetchFromBackup(const QString& url, std::function<void(const QString& localPath)> done) {
+    const QString local = localPathForUrl(url);
+    if (!local.isEmpty() || !m_backupFetcher) {
+        if (done) done(local);
+        return;
+    }
+    m_backupFetcher(url, std::move(done));
+}
+
+QString MediaArchive::restoreFile(const QString& url, const QString& sourcePath, const QString& convId,
+                                  const QString& msgId, const QString& cliMsgId, const QString& kind,
+                                  const QString& fileName, qint64 msgTs) {
+    if (!isBound() || isRemoved(msgId, cliMsgId)) return {};
+    const QString uHash = urlHashOf(url);
+    const qint64 size = QFileInfo(sourcePath).size();
+    Db::Query known(m_db);
+    known.prepare(QStringLiteral("SELECT size_bytes FROM media_items WHERE url_hash = :h;"));
+    known.bindValue(QStringLiteral(":h"), uHash);
+    if (size <= 0 || !known.exec() || (known.next() && known.int64At(0) > 0 && known.int64At(0) != size)) return {};
+    known.finish();
+    const QString rel = targetPathFor(kind, uHash, url, fileName);
+    const QString target = containedPath(rel);
+    if (target.isEmpty()) return {};
+    QDir().mkpath(QFileInfo(target).absolutePath());
+    QFile::remove(target);
+    if (!QFile::rename(sourcePath, target)) return {};
+    QFile::setPermissions(target, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    if (!insertMediaItem(uHash, url, msgId, cliMsgId, convId, kind, rel, fileName, size, msgTs)) {
+        QFile::remove(target);
+        return {};
+    }
+    removeQueueEntry(uHash);
+    scheduleStatsRefresh();
+    return target;
+}
+
 QStringList MediaArchive::rekeyStatements() {
     QStringList statements;
     for (const QLatin1String table : {QLatin1String("media_items"), QLatin1String("media_queue")}) {
@@ -825,6 +861,7 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
             QFile::remove(partPath);
             if (status == 403 || status == 404 || status == 410) {
                 self->markQueueState(task.urlHash, QStringLiteral("gone"), task.attempts, 0);
+                self->fetchFromBackup(task.url, {});
             } else if (reply->error() == QNetworkReply::SslHandshakeFailedError
                        || self->m_sslFailedHosts.contains(reply->url().host().toLower())) {
                 self->m_sslFailedHosts.insert(reply->url().host().toLower());

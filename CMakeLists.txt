@@ -462,6 +462,8 @@ set(ZALOS_APP_SOURCES
     src/core/backup/backup_index.cpp
     src/core/backup/backup_run.h
     src/core/backup/backup_run.cpp
+    src/core/backup/backup_media.h
+    src/core/backup/backup_media.cpp
     src/core/backup/backup_restore.h
     src/core/backup/backup_restore.cpp
     src/core/backup/backup_engine.h
@@ -966,6 +968,10 @@ if(BUILD_TESTING)
     target_link_libraries(test_backup_engine PRIVATE zalos_test_pch)
     target_precompile_headers(test_backup_engine REUSE_FROM zalos_test_pch)
     add_test(NAME test_backup_engine COMMAND test_backup_engine)
+    add_executable(test_backup_media tests/test_backup_media.cpp)
+    target_link_libraries(test_backup_media PRIVATE zalos_test_pch)
+    target_precompile_headers(test_backup_media REUSE_FROM zalos_test_pch)
+    add_test(NAME test_backup_media COMMAND test_backup_media)
     add_test(NAME test_pc_transfer COMMAND test_pc_transfer)
     add_test(NAME test_e2e COMMAND test_e2e)
     add_test(NAME test_qr_login COMMAND test_qr_login)

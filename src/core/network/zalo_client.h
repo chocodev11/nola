@@ -1369,7 +1369,7 @@ private:
     void refreshPhoneImportedThreads();
     void startIdleMemoryTrim();
     void fetchBytes(const QString& url, std::function<void(const QByteArray& data, const QString& error)> done);
-    void fetchRemoteBytes(const QUrl& url, std::function<void(const QByteArray& data, const QString& error)> done);
+    void fetchRemoteBytes(const QString& url, std::function<void(const QByteArray& data, const QString& error)> done);
     void applyStrangerRank(const QString& id, const QJsonObject& data);
     void persistProfile(const QString& id, bool isGroup);
     QSet<QString> ingestProfiles(const QJsonObject& profiles, const ProfileIngestOptions& options,

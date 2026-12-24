@@ -1,9 +1,12 @@
 #pragma once
 
+#include "backup_media.h"
 #include "backup_restore.h"
 #include "backup_run.h"
 #include "s3_store.h"
 
+#include <QHash>
+#include <QMutex>
 #include <QObject>
 #include <QThread>
 #include <QTimer>
@@ -15,6 +18,7 @@
 #include <memory>
 
 namespace Zalos::Core::Offline {
+class MediaArchive;
 class ZaloOfflineStore;
 }
 
@@ -31,6 +35,7 @@ class BackupEngine : public QObject {
     Q_PROPERTY(QString lastError READ lastError NOTIFY changed FINAL)
     Q_PROPERTY(int messageCount READ messageCount NOTIFY changed FINAL)
     Q_PROPERTY(int damagedCount READ damagedCount NOTIFY changed FINAL)
+    Q_PROPERTY(int skippedMediaCount READ skippedMediaCount NOTIFY changed FINAL)
     Q_PROPERTY(bool pendingChanges READ pendingChanges NOTIFY changed FINAL)
     Q_PROPERTY(int machineCount READ machineCount NOTIFY changed FINAL)
     Q_PROPERTY(int waitingDeletedChats READ waitingDeletedChats NOTIFY changed FINAL)
@@ -70,6 +75,7 @@ public:
         std::function<bool()> hiddenLoaded;
         std::function<QString()> language;
         std::function<void()> refreshViews;
+        Offline::MediaArchive* archive{nullptr};
     };
 
     using StoreFactory = std::function<std::unique_ptr<BlobStore>(const S3Config& config, const QString& account,
@@ -84,6 +90,8 @@ public:
     void sessionChanged(bool loggedIn, const QString& uid);
     void hiddenChanged();
     void refresh();
+    void mediaArchived();
+    void fetchMedia(const QString& url, std::function<void(const QString& localPath)> done);
 
     State state() const;
     bool busy() const { return !m_operation.isEmpty(); }
@@ -92,6 +100,7 @@ public:
     QString lastError() const;
     int messageCount() const { return m_info.messages; }
     int damagedCount() const { return m_damaged; }
+    int skippedMediaCount() const { return m_skippedMedia; }
     int waitingDeletedChats() const { return m_waiting; }
     bool pendingChanges() const { return m_pendingChanges; }
     int machineCount() const { return m_machines; }
@@ -123,6 +132,10 @@ public:
     void setStoreFactoryForTesting(StoreFactory factory) { m_factory = std::move(factory); }
     void setPassphraseCostForTesting(PassphraseCost cost) { m_cost = cost; }
     void setSliceRowsForTesting(int rows) { m_sliceRows = rows; }
+    void setMediaLimitsForTesting(qint64 maxBytes, qint64 budgetMs) {
+        m_maxMediaBytes = maxBytes;
+        m_mediaBudgetMs = budgetMs;
+    }
     void advanceClockForTesting(qint64 ms) { m_clockOffset += ms; }
     qint64 longestMergeMsForTesting() const { return m_longestMerge; }
 
@@ -146,6 +159,12 @@ private:
         SecretKey master;
         QString secret;
         PendingKey pending;
+        std::atomic<bool> gone{false};
+    };
+
+    struct FetchQueue {
+        QMutex mutex;
+        QStringList urls;
     };
 
     struct Outcome {
@@ -180,6 +199,8 @@ private:
     void ensureTracking();
     void tick();
     void startRun();
+    std::function<void()> fetcher();
+    void fetched(const QString& url, const QString& plainPath, const std::optional<MediaMessage>& message);
     void runFinished(const Outcome& outcome);
     void forgetStore(const QString& operation, bool deleteRemote);
     void mergeNextSlice();
@@ -188,6 +209,7 @@ private:
     QString message(const Status& status, bool retried = false) const;
     QString localized(const char* vi, const char* en) const;
     QString baseDirectory() const;
+    QString fetchDirectory() const;
     qint64 currentTime() const;
 
     Host m_host;
@@ -220,6 +242,15 @@ private:
     QVector<Loss> m_losses;
     QHash<QString, int> m_confirmed;
     QSet<QString> m_runHidden;
+    std::shared_ptr<FetchQueue> m_fetchQueue;
+    QHash<QString, QVector<std::function<void(const QString&)>>> m_fetching;
+    QSet<QString> m_notStored;
+    int m_skippedMedia{0};
+    int m_mediaFailures{0};
+    qint64 m_mediaNotBefore{0};
+    qint64 m_mediaSince{0};
+    qint64 m_maxMediaBytes{kMaxPlainSize};
+    qint64 m_mediaBudgetMs{60000};
     QStringList m_slices;
     int m_sliceCount{0};
     int m_sliceRows{kRestoreSliceRows};

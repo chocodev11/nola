@@ -97,25 +97,39 @@ void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteAr
     const QString archivedLocal = m_mediaArchive ? m_mediaArchive->localPathForUrl(url) : QString();
     if (!archivedLocal.isEmpty()) {
         readLocalFileOffThread(guard, archivedLocal, kMaxFetchBytes,
-            [guard, u, done](const QByteArray& bytes, const QString& error) {
+            [guard, url, done](const QByteArray& bytes, const QString& error) {
                 if (error.isEmpty()) {
                     done(bytes, QString());
                 } else if (guard) {
-                    guard->fetchRemoteBytes(u, done);
+                    guard->fetchRemoteBytes(url, done);
                 }
             });
         return;
     }
-    fetchRemoteBytes(u, std::move(done));
+    fetchRemoteBytes(url, std::move(done));
 }
 
-void ZaloClient::fetchRemoteBytes(const QUrl& u, std::function<void(const QByteArray&, const QString&)> done) {
+void ZaloClient::fetchRemoteBytes(const QString& url, std::function<void(const QByteArray&, const QString&)> done) {
     constexpr qint64 kMaxFetchBytes = 64LL * 1024 * 1024;
+    const QUrl u(url);
     if (!UrlPolicy::isWebUrl(u)) {
         done({}, QStringLiteral("unsupported_url"));
         return;
     }
     QPointer<ZaloClient> guard(this);
+    if (m_mediaArchive) {
+        done = [guard, url, done](const QByteArray& bytes, const QString& error) {
+            if (error.isEmpty() || !guard) {
+                done(bytes, error);
+                return;
+            }
+            guard->m_mediaArchive->fetchFromBackup(url, [guard, done, error](const QString& restored) {
+                if (!guard) return;
+                if (restored.isEmpty()) done({}, error);
+                else readLocalFileOffThread(guard, restored, kMaxFetchBytes, done);
+            });
+        };
+    }
     startGuardedGet(
         [guard](const QUrl& target) -> QNetworkReply* {
             if (!guard || !guard->m_apiClient || !guard->m_apiClient->session()) return nullptr;
@@ -779,6 +793,18 @@ ZaloClient::DownloadCanceller ZaloClient::downloadToFile(const QString& url, con
     if (!UrlPolicy::isWebUrl(u) || (origin == DownloadOrigin::Message && !Offline::MediaArchive::isAllowedCdnUrl(u))) {
         done(QStringLiteral("unsupported_url"));
         return {};
+    }
+    if (origin == DownloadOrigin::Message && m_mediaArchive) {
+        done = [archive = QPointer<Offline::MediaArchive>(m_mediaArchive), url, path, done](const QString& error) {
+            if (error.isEmpty() || error == kDownloadCancelled || !archive) {
+                done(error);
+                return;
+            }
+            archive->fetchFromBackup(url, [path, done, error](const QString& restored) {
+                if (restored.isEmpty()) done(error);
+                else copyLocalFileTo(restored, path, done);
+            });
+        };
     }
     auto out = std::make_shared<QSaveFile>(path);
     if (!out->open(QIODevice::WriteOnly)) {

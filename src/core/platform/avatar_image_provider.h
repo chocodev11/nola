@@ -39,6 +39,8 @@ public:
     static void trimTransientCaches();
     static void setLocalMediaResolver(std::function<QString(const QString&)> resolver);
     static QString resolveLocalMedia(const QString& url);
+    using RemoteMediaResolver = std::function<void(const QString& url, std::function<void(const QString& path)> done)>;
+    static void setRemoteMediaResolver(RemoteMediaResolver resolver);
 
 private:
     bool m_circular{true};

@@ -66,6 +66,7 @@ bool isTransientFetchError(QNetworkReply::NetworkError error, int httpStatus) {
 }
 QMutex s_localMediaMutex;
 std::function<QString(const QString&)> s_localMediaResolver;
+AvatarImageProvider::RemoteMediaResolver s_remoteMediaResolver;
 
 QNetworkAccessManager* sharedNam() {
     static QPointer<QNetworkAccessManager> s_nam;
@@ -359,12 +360,39 @@ public:
             },
             req.url(), 0,
             [nam, req, cachePath, allowRetry](QNetworkReply* reply) { watchFetch(nam, req, reply, cachePath, allowRetry); },
-            [key](const QString& error) {
-                const auto waiters = inflight().take(key);
-                for (const auto& w : waiters) {
-                    if (const auto s = w.lock()) failState(s, error);
+            [key](const QString& error) { fallBack(key, inflight().take(key), error); });
+    }
+
+    static void fallBack(const QString& url, const QList<std::weak_ptr<State>>& waiters, const QString& reason) {
+        QList<std::weak_ptr<State>> media;
+        for (const auto& w : waiters) {
+            const auto s = w.lock();
+            if (!s) continue;
+            if (s->circular || !s_remoteMediaResolver) failState(s, reason);
+            else media.append(w);
+        }
+        if (media.isEmpty()) return;
+        s_remoteMediaResolver(url, [media, reason](const QString& path) {
+            startDecode([media, reason, path]() {
+                for (const auto& w : media) {
+                    const auto s = w.lock();
+                    if (!s) continue;
+                    QFile file(path);
+                    QImage shaped;
+                    if (!path.isEmpty() && file.open(QIODevice::ReadOnly)) {
+                        QString decodeErr;
+                        shaped = shape(decodeMediaScaled(&file, s->targetSize, s->circular, s->round, &decodeErr),
+                                       s->targetSize, s->circular, s->round);
+                    }
+                    if (shaped.isNull()) {
+                        failState(s, reason);
+                        continue;
+                    }
+                    AvatarImageProvider::insertMemCache(s->memKey, shaped);
+                    deliverState(s, shaped);
                 }
             });
+        });
     }
 
     static void watchFetch(QNetworkAccessManager* nam, const QNetworkRequest& req, QNetworkReply* reply,
@@ -411,9 +439,7 @@ public:
                 const int status = httpStatus;
                 const QString reason = reply->error() == QNetworkReply::NoError ? QStringLiteral("not a decodable image")
                                        : status > 0 ? QStringLiteral("HTTP %1").arg(status) : reply->errorString();
-                for (const auto& w : waiters) {
-                    if (const auto s = w.lock()) failState(s, reason);
-                }
+                fallBack(key, waiters, reason);
                 return;
             }
             QVector<Spec> specs;
@@ -903,6 +929,10 @@ QImage AvatarImageProvider::makeRounded(const QImage& source, const QSize& targe
 void AvatarImageProvider::setLocalMediaResolver(std::function<QString(const QString&)> resolver) {
     QMutexLocker locker(&s_localMediaMutex);
     s_localMediaResolver = std::move(resolver);
+}
+
+void AvatarImageProvider::setRemoteMediaResolver(RemoteMediaResolver resolver) {
+    s_remoteMediaResolver = std::move(resolver);
 }
 
 QString AvatarImageProvider::resolveLocalMedia(const QString& url) {
