@@ -435,14 +435,19 @@ private:
         return {};
     }
 
+    Status interruptible() {
+        if (m_savedPending) return {};
+        m_savedPending = m_state.mediaPending = true;
+        return save();
+    }
+
     Status media() {
-        const bool waiting = m_state.mediaPending;
-        m_state.mediaPending = false;
+        m_savedPending = m_state.mediaPending;
         Status status = removeMedia();
         bool finished = true;
         if (status.ok()) status = uploadMedia(&finished);
         m_state.mediaPending = !status.ok() || !finished;
-        if (m_state.mediaPending != waiting || m_listed) {
+        if (m_state.mediaPending != m_savedPending || m_listed) {
             const Status saved = save();
             if (status.ok()) status = saved;
         }
@@ -462,6 +467,8 @@ private:
         Status status = readManifest(m_vault, m_state.machine, &remote);
         if (!status.ok()) return status;
         if (!remote || remote->nonce != m_state.writer.lastNonce) return {Cause::Conflict, {}};
+        status = interruptible();
+        if (!status.ok()) return status;
         QSet<QString> settled;
         status = sweepMedia(m_vault, m_state.machine, released, &settled);
         if (!m_index.forgetReleased(settled)) return {Cause::Local, {}};
@@ -490,6 +497,10 @@ private:
             const bool there = objects.contains(mediaObjectName(m_vault.master, file.hash));
             if (!m_index.setPresent(file.hash, there)) return {Cause::Local, {}};
             if (!there) missing.append(file);
+        }
+        if (!missing.isEmpty()) {
+            const Status saved = interruptible();
+            if (!saved.ok()) return saved;
         }
         QElapsedTimer clock;
         clock.start();
@@ -577,6 +588,7 @@ private:
     bool m_changed{false};
     bool m_auxUploaded{false};
     bool m_listed{false};
+    bool m_savedPending{false};
 };
 
 }

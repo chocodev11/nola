@@ -558,6 +558,54 @@ private slots:
         AvatarImageProvider::setRemoteMediaResolver({});
     }
 
+    void deletingThisMachineCanBeRepeatedAfterAnyFailure() {
+        int total = 1;
+        for (int step = 1; step <= total; ++step) {
+            m_bucket = std::make_shared<Bucket>();
+            m_master = setUpKey(m_bucket);
+            Device first;
+            Device second;
+            first.photo("1", urlOf("a"));
+            first.photo("2", urlOf("both"));
+            second.receive("2", urlOf("both"));
+            RUN_OK(first);
+            RUN_OK(second);
+            const auto remove = [&] {
+                FakeStore store(m_bucket);
+                return Backup::deleteMachine(first.machine.vault(store, m_master), first.machine.state,
+                                             first.machine.account());
+            };
+            const int from = m_bucket->calls;
+            m_bucket->failAt = from + step;
+            remove();
+            if (step == 1) {
+                m_bucket->failAt = 0;
+                const int clean = m_bucket->calls;
+                QVERIFY(remove().ok());
+                total = m_bucket->calls - clean;
+                continue;
+            }
+            m_bucket->failAt = 0;
+            QVERIFY(stored(urlOf("both")));
+            QVERIFY(remove().ok());
+            QCOMPARE(media(), QStringList{object(urlOf("both"))});
+        }
+        QVERIFY2(total >= 6, qPrintable(QString::number(total)));
+    }
+
+    void anUploadKilledHalfWayIsResumedWithoutAChange() {
+        Device device;
+        device.photo("1", urlOf("a"));
+        device.photo("2", urlOf("b"));
+        Backup::AccountState atKill;
+        m_bucket->hook = [&](const QString& call) {
+            if (call.startsWith("put b/")) atKill = Backup::loadState(device.machine.account());
+        };
+        RUN_OK(device);
+        QVERIFY(atKill.mediaPending);
+        QVERIFY(!Backup::loadState(device.machine.account()).mediaPending);
+    }
+
     void mediaRoundTripAgainstMinio() {
         if (TestSupport::MinioServer::binary().isEmpty()) QSKIP("MinIO is not installed");
         TestSupport::MinioServer server;
