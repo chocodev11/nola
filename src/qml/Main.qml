@@ -788,6 +788,8 @@ T.ApplicationWindow {
         }
     }
 
+    SettingsCloudBackupHost {}
+
     component LazyOverlay: Loader {
         anchors.fill: parent
         z: 900
