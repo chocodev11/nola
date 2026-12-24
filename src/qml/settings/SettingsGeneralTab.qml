@@ -44,8 +44,8 @@ ColumnLayout {
 
     SettingsToggleRow {
         title: I18n.t("Khởi động cùng hệ thống", "Start with the system")
-        subtitle: I18n.t("Tự mở Ríu Rít khi đăng nhập máy tính",
-                         "Open Ríu Rít automatically at sign-in")
+        subtitle: I18n.t("Tự mở Nola khi đăng nhập máy tính",
+                         "Open Nola automatically at sign-in")
         checked: ZaloClient.startWithSystem
         onToggled: function(value: bool): void { ZaloClient.startWithSystem = value; }
     }
@@ -141,7 +141,7 @@ ColumnLayout {
             case 2: return I18n.t("Máy thiếu driver Vulkan cho card đồ họa, hãy cài driver (ví dụ gói mesa-vulkan-drivers) rồi mở lại Cài đặt",
                                   "The Vulkan driver for your graphics card is missing; install it (for example mesa-vulkan-drivers), then reopen Settings");
             case 3: return I18n.t("Card đồ họa của máy không hỗ trợ Vulkan", "Your graphics card doesn't support Vulkan");
-            case 5: return I18n.t("Bản Ríu Rít này không hỗ trợ Vulkan", "This build of Ríu Rít doesn't support Vulkan");
+            case 5: return I18n.t("Bản Nola này không hỗ trợ Vulkan", "This build of Nola doesn't support Vulkan");
             default: return I18n.t("Không kiểm tra được Vulkan trên máy này, hãy mở lại Cài đặt để thử lại",
                                    "Couldn't check for Vulkan on this computer; reopen Settings to try again");
             }
@@ -215,8 +215,8 @@ ColumnLayout {
             ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: I18n.t("Cần khởi động lại Ríu Rít để áp dụng thay đổi về đồ họa",
-                             "Restart Ríu Rít to apply the graphics change")
+                text: I18n.t("Cần khởi động lại Nola để áp dụng thay đổi về đồ họa",
+                             "Restart Nola to apply the graphics change")
                 font.pixelSize: Theme.fontSmall
             }
 

@@ -16,7 +16,7 @@ Item {
                                                 ? root.anim.implicitHeight : img.implicitHeight
     property url animatedSource: ""
     property bool animate: true
-    property real radius: 8
+    property real radius: Theme.corner(8)
     property bool topOnly: false
     property int blur: 0
     property color tint: "transparent"

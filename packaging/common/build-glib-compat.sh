@@ -19,7 +19,7 @@ echo "${GLIB_SHA256}  ${WORK}/glib.tar.xz" | sha256sum -c -
 tar -xJf "${WORK}/glib.tar.xz" -C "${WORK}"
 
 cd "${WORK}/glib-${GLIB_VERSION}"
-meson setup build --prefix=/opt/riurit-glib --libdir=lib \
+meson setup build --prefix=/opt/nola-glib --libdir=lib \
     -Dtests=false -Dintrospection=disabled -Ddocumentation=false -Dman-pages=disabled \
     -Dsysprof=disabled -Dselinux=disabled -Dlibmount=disabled -Dnls=disabled -Dgtk_doc=false
 ninja -C build -j"$(nproc)"
@@ -28,7 +28,7 @@ DESTDIR="${WORK}/stage" ninja -C build install
 rm -rf "${OUT_DIR}"
 mkdir -p "${OUT_DIR}"
 for lib in libglib-2.0 libgobject-2.0 libgio-2.0 libgmodule-2.0 libgthread-2.0; do
-    cp -a "${WORK}/stage/opt/riurit-glib/lib/${lib}.so"* "${OUT_DIR}/"
+    cp -a "${WORK}/stage/opt/nola-glib/lib/${lib}.so"* "${OUT_DIR}/"
 done
 
 for f in "${OUT_DIR}"/*.so.*; do

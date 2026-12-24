@@ -70,7 +70,7 @@ Rectangle {
         case 3: return slot === 0 ? I18n.t("Cài đặt trò chuyện", "Chat settings") : "";
         case 4: return slot === 0 ? (ZaloClient.antiPeeking ? I18n.t("Tắt chống nhìn trộm", "Turn off anti-peeking")
                                                            : I18n.t("Bật chống nhìn trộm", "Turn on anti-peeking"))
-                     : (slot === 1 ? I18n.t("Khóa Ríu Rít", "Lock Ríu Rít") : (slot === 2 ? I18n.t("Quyền riêng tư", "Privacy settings") : ""));
+                     : (slot === 1 ? I18n.t("Khóa Nola", "Lock Nola") : (slot === 2 ? I18n.t("Quyền riêng tư", "Privacy settings") : ""));
         case 5: return slot === 0 ? I18n.t("Xem phím tắt", "Keyboard shortcuts") : "";
         default: return "";
         }
@@ -144,7 +144,7 @@ Rectangle {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    text: I18n.t("Chào mừng bạn đến với Ríu Rít", "Welcome to Ríu Rít")
+                    text: I18n.t("Chào mừng bạn đến với Nola", "Welcome to Nola")
                     font.pixelSize: Theme.fontHero
                     font.weight: Font.DemiBold
                 }
@@ -186,7 +186,7 @@ Rectangle {
                             id: slide0Video
                             width: Theme.dp(170)
                             height: Theme.dp(120)
-                            radius: Theme.dp(12)
+                            radius: Theme.corner(12)
                             clip: true
                             color: (ThemeManager.infoBackgroundColor)
                             border.color: Theme.zaloBlue
@@ -199,7 +199,7 @@ Rectangle {
                                 anchors.leftMargin: Theme.dp(12)
                                 width: Theme.dp(70)
                                 height: Theme.dp(50)
-                                radius: Theme.dp(8)
+                                radius: Theme.corner(8)
                                 color: (ThemeManager.accentTonalColor)
                                 rotation: 45
                             }
@@ -210,7 +210,7 @@ Rectangle {
                                 anchors.rightMargin: Theme.dp(16)
                                 width: Theme.dp(90)
                                 height: Theme.dp(60)
-                                radius: Theme.dp(8)
+                                radius: Theme.corner(8)
                                 color: (ThemeManager.accentTonalColor)
                                 rotation: 45
                             }
@@ -235,7 +235,7 @@ Rectangle {
                             color: "transparent"
                             border.color: Theme.zaloBlue
                             border.width: 2
-                            radius: Theme.dp(16)
+                            radius: Theme.corner(16)
                         }
 
                         ZSurface {
@@ -245,7 +245,7 @@ Rectangle {
                             anchors.verticalCenterOffset: -Theme.dp(10)
                             width: Theme.dp(110)
                             height: Theme.dp(130)
-                            radius: Theme.dp(10)
+                            radius: Theme.corner(10)
 
                             ColumnLayout {
                                 anchors.fill: parent
@@ -272,7 +272,7 @@ Rectangle {
                                     Layout.alignment: Qt.AlignRight
                                     Layout.preferredWidth: copyLabel.implicitWidth + Theme.dp(16)
                                     Layout.preferredHeight: Theme.dp(24)
-                                    radius: Theme.dp(6)
+                                    radius: Theme.corner(6)
                                     color: Theme.zaloBlue
 
                                     ZText {
@@ -318,7 +318,7 @@ Rectangle {
                             anchors.rightMargin: Theme.dp(40)
                             width: Theme.dp(60)
                             height: Theme.dp(40)
-                            radius: Theme.dp(8)
+                            radius: Theme.corner(8)
                             color: ThemeManager.accentColor
 
                             ZIcon {
@@ -336,7 +336,7 @@ Rectangle {
                             anchors.rightMargin: Theme.dp(10)
                             width: Theme.dp(70)
                             height: Theme.dp(34)
-                            radius: Theme.dp(8)
+                            radius: Theme.corner(8)
                             color: Theme.warningColor
                         }
 
@@ -363,7 +363,7 @@ Rectangle {
                             id: slide1Preview
                             width: Theme.dp(110)
                             height: Theme.dp(75)
-                            radius: Theme.dp(8)
+                            radius: Theme.corner(8)
                             color: Theme.warningColor
 
                             Rectangle {
@@ -371,7 +371,7 @@ Rectangle {
                                 anchors.left: slide1Preview.left
                                 width: Theme.dp(40)
                                 height: Theme.dp(12)
-                                radius: Theme.dp(4)
+                                radius: Theme.corner(4)
                                 color: Theme.warningColor
                             }
 
@@ -393,7 +393,7 @@ Rectangle {
                             anchors.centerIn: parent
                             width: Theme.dp(150)
                             height: Theme.dp(120)
-                            radius: Theme.dp(16)
+                            radius: Theme.corner(16)
                             color: (ThemeManager.warningBackgroundColor)
                             border.color: Theme.warningColor
                             border.width: 1.5
@@ -416,7 +416,7 @@ Rectangle {
                             id: slide3Card
                             width: Theme.dp(160)
                             height: Theme.dp(120)
-                            radius: Theme.dp(16)
+                            radius: Theme.corner(16)
                             color: (ThemeManager.infoBackgroundColor)
                             border.color: Theme.zaloBlue
                             border.width: 1.5
@@ -447,7 +447,7 @@ Rectangle {
                             anchors.centerIn: parent
                             width: Theme.dp(180)
                             height: Theme.dp(120)
-                            radius: Theme.dp(16)
+                            radius: Theme.corner(16)
                             color: (ThemeManager.infoBackgroundColor)
                             border.color: Theme.zaloBlue
                             border.width: 1.5
@@ -470,7 +470,7 @@ Rectangle {
                             anchors.centerIn: parent
                             width: Theme.dp(200)
                             height: Theme.dp(120)
-                            radius: Theme.dp(16)
+                            radius: Theme.corner(16)
                             color: (ThemeManager.infoBackgroundColor)
                             border.color: Theme.zaloBlue
                             border.width: 1.5
@@ -486,7 +486,7 @@ Rectangle {
                                         required property string modelData
                                         width: Math.max(Theme.dp(44), keyCapText.implicitWidth + Theme.dp(22))
                                         height: Theme.dp(44)
-                                        radius: Theme.dp(8)
+                                        radius: Theme.corner(8)
                                         color: ThemeManager.surfaceColor
                                         border.color: Theme.zaloBlue
                                         border.width: 1.5
@@ -524,7 +524,7 @@ Rectangle {
                             id: slide4Search
                             width: Theme.dp(260)
                             height: Theme.dp(92)
-                            radius: Theme.dp(14)
+                            radius: Theme.corner(14)
                             color: ThemeManager.surfaceColor
                             border.color: Theme.zaloBlue
                             border.width: 1.5
@@ -587,7 +587,7 @@ Rectangle {
                                     required property int index
                                     width: Theme.dp(200)
                                     height: Theme.dp(30)
-                                    radius: Theme.dp(10)
+                                    radius: Theme.corner(10)
                                     color: wlReplyBubble.index === 1 ? ThemeManager.accentTonalColor : ThemeManager.surfaceColor
                                     border.color: wlReplyBubble.index === 1 ? Theme.zaloBlue : ThemeManager.borderColor
                                     border.width: wlReplyBubble.index === 1 ? 2 : 1
@@ -609,7 +609,7 @@ Rectangle {
                                     required property string modelData
                                     width: Math.max(Theme.dp(40), wlReplyPrevText.implicitWidth + Theme.dp(18))
                                     height: Theme.dp(36)
-                                    radius: Theme.dp(8)
+                                    radius: Theme.corner(8)
                                     color: ThemeManager.surfaceColor
                                     border.color: Theme.zaloBlue
                                     border.width: 1.5
@@ -639,7 +639,7 @@ Rectangle {
                                     required property string modelData
                                     width: Math.max(Theme.dp(40), wlReplyNextText.implicitWidth + Theme.dp(18))
                                     height: Theme.dp(36)
-                                    radius: Theme.dp(8)
+                                    radius: Theme.corner(8)
                                     color: ThemeManager.surfaceColor
                                     border.color: Theme.zaloBlue
                                     border.width: 1.5
@@ -666,7 +666,7 @@ Rectangle {
                             anchors.centerIn: parent
                             width: Theme.dp(250)
                             height: Theme.dp(110)
-                            radius: Theme.dp(14)
+                            radius: Theme.corner(14)
                             id: wlScheduleCard
 
                             ZIcon {
@@ -687,12 +687,12 @@ Rectangle {
                                 anchors.verticalCenter: wlScheduleCard.verticalCenter
                                 spacing: Theme.dp(8)
 
-                                Rectangle { width: Theme.dp(150); height: Theme.dp(8); radius: 4; color: ThemeManager.accentTonalColor }
-                                Rectangle { width: Theme.dp(110); height: Theme.dp(8); radius: 4; color: ThemeManager.accentTonalColor }
+                                Rectangle { width: Theme.dp(150); height: Theme.dp(8); radius: Theme.corner(4); color: ThemeManager.accentTonalColor }
+                                Rectangle { width: Theme.dp(110); height: Theme.dp(8); radius: Theme.corner(4); color: ThemeManager.accentTonalColor }
                                 Rectangle {
                                     width: scheduleLabel.implicitWidth + Theme.dp(16)
                                     height: Theme.dp(24)
-                                    radius: Theme.dp(6)
+                                    radius: Theme.corner(6)
                                     color: Theme.zaloBlue
 
                                     ZText {
@@ -719,7 +719,7 @@ Rectangle {
                             anchors.verticalCenterOffset: -Theme.dp(14)
                             width: Theme.dp(230)
                             height: Theme.dp(108)
-                            radius: Theme.dp(10)
+                            radius: Theme.corner(10)
                             color: ThemeManager.infoBackgroundColor
                             border.color: ThemeManager.borderColor
                             border.width: 1
@@ -747,7 +747,7 @@ Rectangle {
                                     required property string modelData
                                     width: Math.max(Theme.dp(40), wlShotText.implicitWidth + Theme.dp(18))
                                     height: Theme.dp(36)
-                                    radius: Theme.dp(8)
+                                    radius: Theme.corner(8)
                                     color: ThemeManager.surfaceColor
                                     border.color: Theme.zaloBlue
                                     border.width: 1.5
@@ -783,7 +783,7 @@ Rectangle {
                                     required property int index
                                     width: Theme.dp(220)
                                     height: Theme.dp(30)
-                                    radius: Theme.dp(10)
+                                    radius: Theme.corner(10)
                                     color: ThemeManager.surfaceColor
                                     border.color: wlPinRow.index === 0 ? Theme.zaloBlue : ThemeManager.borderColor
                                     border.width: wlPinRow.index === 0 ? 2 : 1
@@ -813,7 +813,7 @@ Rectangle {
                                     required property string modelData
                                     width: Math.max(Theme.dp(40), wlPinText.implicitWidth + Theme.dp(18))
                                     height: Theme.dp(36)
-                                    radius: Theme.dp(8)
+                                    radius: Theme.corner(8)
                                     color: ThemeManager.surfaceColor
                                     border.color: Theme.zaloBlue
                                     border.width: 1.5
@@ -840,7 +840,7 @@ Rectangle {
                             anchors.centerIn: parent
                             width: Theme.dp(250)
                             height: Theme.dp(110)
-                            radius: Theme.dp(14)
+                            radius: Theme.corner(14)
                             color: ThemeManager.surfaceColor
                             border.color: Theme.zaloBlue
                             border.width: 1.5
@@ -878,8 +878,8 @@ Rectangle {
                                 anchors.bottomMargin: Theme.dp(16)
                                 spacing: Theme.dp(8)
 
-                                Rectangle { width: Theme.dp(200); height: Theme.dp(8); radius: 4; color: ThemeManager.accentTonalColor }
-                                Rectangle { width: Theme.dp(140); height: Theme.dp(8); radius: 4; color: ThemeManager.accentTonalColor }
+                                Rectangle { width: Theme.dp(200); height: Theme.dp(8); radius: Theme.corner(4); color: ThemeManager.accentTonalColor }
+                                Rectangle { width: Theme.dp(140); height: Theme.dp(8); radius: Theme.corner(4); color: ThemeManager.accentTonalColor }
                             }
                         }
                     }
@@ -900,7 +900,7 @@ Rectangle {
                                     required property int index
                                     width: Theme.dp(220)
                                     height: Theme.dp(26)
-                                    radius: Theme.dp(10)
+                                    radius: Theme.corner(10)
                                     color: ThemeManager.accentTonalColor
                                     opacity: 1 - wlFadeBubble.index * 0.3
                                 }
@@ -1001,7 +1001,7 @@ Rectangle {
                         case 6: return I18n.t("Tìm đúng tin nhắn trong vài giây", "Find the right message in seconds");
                         case 7: return I18n.t("Trả lời tin nhắn chỉ bằng phím", "Reply to messages with keys only");
                         case 8: return I18n.t("Hẹn giờ gửi tin nhắn", "Schedule a message");
-                        case 9: return I18n.t("Chụp màn hình ngay trong Ríu Rít", "Capture the screen right in Ríu Rít");
+                        case 9: return I18n.t("Chụp màn hình ngay trong Nola", "Capture the screen right in Nola");
                         case 10: return I18n.t("Mở nhanh hội thoại đã ghim", "Open pinned chats instantly");
                         case 11: return I18n.t("Nhắc việc ngay trong hội thoại", "Set reminders inside a chat");
                         case 12: return I18n.t("Tin nhắn tự biến mất", "Messages that disappear on their own");
@@ -1030,8 +1030,8 @@ Rectangle {
                                               "Share files and documents up to 1 GB — drag them into the chat to attach quickly");
                         case 3: return I18n.t("Lưu các tin nhắn thường dùng, rồi gõ / trong ô nhập để gửi lại chỉ trong một chạm",
                                               "Save the messages you send often, then type / in the composer to send one in a tap");
-                        case 4: return I18n.t("Bấm %1 để chống nhìn trộm, đặt mã khóa cho Ríu Rít và ẩn trò chuyện bằng mã PIN",
-                                              "Press %1 for anti-peeking, lock Ríu Rít with a passcode and hide chats behind a PIN")
+                        case 4: return I18n.t("Bấm %1 để chống nhìn trộm, đặt mã khóa cho Nola và ẩn trò chuyện bằng mã PIN",
+                                              "Press %1 for anti-peeking, lock Nola with a passcode and hide chats behind a PIN")
                                        .arg(root.keyText("privacy.antiPeeking"));
                         case 5: return I18n.t("%1 để tìm kiếm, %2 để sang hội thoại tiếp theo, %3 để xem mọi phím tắt",
                                               "%1 to search, %2 for the next chat, %3 for every shortcut")
@@ -1044,8 +1044,8 @@ Rectangle {
                                        .arg(root.keyText("composer.replyPrevious")).arg(root.keyText("composer.replyNext"));
                         case 8: return I18n.t("Mở menu soạn tin, chọn Hẹn giờ gửi tin nhắn để tin được gửi đúng giờ đã đặt. Xem và hủy tin đã hẹn ngay trong hội thoại",
                                               "Open the composer menu and choose Schedule message to send it at the time you set. See and cancel scheduled messages right in the chat");
-                        case 9: return I18n.t("%1 chụp vùng màn hình, %2 chụp cửa sổ Ríu Rít. Làm mờ hoặc cắt ảnh trước khi lưu hoặc gửi",
-                                              "%1 captures a region of the screen, %2 captures the Ríu Rít window. Blur or crop the picture before you save or send it")
+                        case 9: return I18n.t("%1 chụp vùng màn hình, %2 chụp cửa sổ Nola. Làm mờ hoặc cắt ảnh trước khi lưu hoặc gửi",
+                                              "%1 captures a region of the screen, %2 captures the Nola window. Blur or crop the picture before you save or send it")
                                        .arg(root.keyText("app.screenshot")).arg(root.keyText("app.screenshotWindow"));
                         case 10: return I18n.t("%1 đến %2 mở ngay hội thoại ghim thứ 1 đến thứ 5 mà không cần tìm trong danh sách",
                                               "%1 to %2 open pinned chats 1 to 5 straight away, without searching the list")

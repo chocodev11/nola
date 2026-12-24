@@ -32,7 +32,7 @@ Rectangle {
         }
         ZText {
             Layout.alignment: Qt.AlignHCenter
-            text: I18n.t("Ríu Rít đã khóa", "Ríu Rít is locked")
+            text: I18n.t("Nola đã khóa", "Nola is locked")
             font.pixelSize: Theme.fontHeadline
             font.weight: Font.DemiBold
         }
@@ -91,8 +91,8 @@ Rectangle {
         ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: I18n.t("Ríu Rít sẽ xóa mã khóa, đăng xuất và xóa tin nhắn đã lưu trên máy này. Đăng nhập lại để tải lại tin nhắn.",
-                         "Ríu Rít removes the passcode, signs you out and deletes the messages saved on this computer. Sign in again to reload your messages.")
+            text: I18n.t("Nola sẽ xóa mã khóa, đăng xuất và xóa tin nhắn đã lưu trên máy này. Đăng nhập lại để tải lại tin nhắn.",
+                         "Nola removes the passcode, signs you out and deletes the messages saved on this computer. Sign in again to reload your messages.")
         }
         onAccepted: ZaloClient.forgetPasscodeAndLogout()
     }

@@ -11,7 +11,7 @@ Rectangle {
     required property string selectedScreenId
     signal screenSelected(string sourceId)
     implicitHeight: pickerHeader.implicitHeight + pickerGrid.implicitHeight + pickerFooter.implicitHeight + 68
-    radius: 14
+    radius: Theme.corner(14)
     color: "#F2151A22"
     border.color: "#45FFFFFF"
     border.width: 1
@@ -86,7 +86,7 @@ Rectangle {
                         objectName: "screenSourceCard_" + sourceId
                         width: pickerGrid.columns > 1 ? Math.floor((pickerGrid.width - pickerGrid.spacing) / pickerGrid.columns) : pickerGrid.width
                         height: Math.round(width * 0.56) + 54
-                        radius: 10
+                        radius: Theme.corner(10)
                         color: srcMouse.containsMouse ? "#24FFFFFF" : "#14FFFFFF"
                         border.width: isSelected ? 2 : 1
                         border.color: isSelected ? Theme.zaloBlue : "#30FFFFFF"
@@ -100,7 +100,7 @@ Rectangle {
                                 id: srcThumb
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                radius: 6
+                                radius: Theme.corner(6)
                                 color: "#0C0F14"
                                 clip: true
 

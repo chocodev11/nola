@@ -5,16 +5,16 @@ WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
 . "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
 
 zalos_banner
-echo "📦 Packaging RiuRit .pkg.tar.zst from the .deb staging tree (no recompile)"
+echo "📦 Packaging Nola .pkg.tar.zst from the .deb staging tree (no recompile)"
 zalos_banner
 
 PKG_DIR="${WORKSPACE_DIR}/build-deb/pkg"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
-STAGE_ROOT="$(mktemp -d /tmp/riurit-archpkg.XXXXXX)"
+STAGE_ROOT="$(mktemp -d /tmp/nola-archpkg.XXXXXX)"
 STAGE_DIR="${STAGE_ROOT}/root"
 trap 'rm -rf "${STAGE_ROOT}"' EXIT
 
-if [ ! -x "${PKG_DIR}/usr/bin/riurit" ] || [ ! -d "${PKG_DIR}/usr/lib/riurit/qt6" ]; then
+if [ ! -x "${PKG_DIR}/usr/bin/nola" ] || [ ! -d "${PKG_DIR}/usr/lib/nola/qt6" ]; then
     echo "❌ ${PKG_DIR} has no staged build: run packaging/deb/build-deb.sh first" >&2
     exit 1
 fi
@@ -27,16 +27,16 @@ case "${ZALOS_TARGET_ARCH:-$(uname -m)}" in
     *) echo "❌ unsupported architecture ${ZALOS_TARGET_ARCH:-$(uname -m)}" >&2; exit 1 ;;
 esac
 
-PKG_FILE="riurit-${VERSION}-1-${ARCH_PKG}.pkg.tar.zst"
+PKG_FILE="nola-${VERSION}-1-${ARCH_PKG}.pkg.tar.zst"
 mkdir -p "${STAGE_DIR}" "${OUTPUT_DIR}"
 cp -a "${PKG_DIR}/." "${STAGE_DIR}/"
 rm -rf "${STAGE_DIR}/DEBIAN"
 
 for ossl_lib in libcrypto.so.3 libssl.so.3; do
     if [ -f "/lib/${ARCH_TRIPLET}/${ossl_lib}" ]; then
-        cp -L "/lib/${ARCH_TRIPLET}/${ossl_lib}" "${STAGE_DIR}/usr/lib/riurit/qt6/lib/${ossl_lib}"
+        cp -L "/lib/${ARCH_TRIPLET}/${ossl_lib}" "${STAGE_DIR}/usr/lib/nola/qt6/lib/${ossl_lib}"
     elif [ -f "/usr/lib/${ARCH_TRIPLET}/${ossl_lib}" ]; then
-        cp -L "/usr/lib/${ARCH_TRIPLET}/${ossl_lib}" "${STAGE_DIR}/usr/lib/riurit/qt6/lib/${ossl_lib}"
+        cp -L "/usr/lib/${ARCH_TRIPLET}/${ossl_lib}" "${STAGE_DIR}/usr/lib/nola/qt6/lib/${ossl_lib}"
     fi
 done
 
@@ -44,12 +44,12 @@ INSTALLED_SIZE=$(du -sb "${STAGE_DIR}" | awk '{print $1}')
 BUILD_DATE=$(date -u +%s)
 
 cat > "${STAGE_DIR}/.PKGINFO" <<EOF
-pkgname = riurit
-pkgbase = riurit
+pkgname = nola
+pkgbase = nola
 pkgver = ${VERSION}-1
 pkgdesc = Native Qt6 (C++/QML AOT) messaging client for Zalo on Linux
 builddate = ${BUILD_DATE}
-packager = RiuRit Contributors <noreply@riurit.invalid>
+packager = Nola Contributors <noreply@nola.invalid>
 size = ${INSTALLED_SIZE}
 arch = ${ARCH_PKG}
 license = MIT

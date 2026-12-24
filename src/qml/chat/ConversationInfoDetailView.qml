@@ -261,7 +261,7 @@ Item {
                     required property string id
                     width: remindersList.width - Theme.dp(12)
                     height: Math.max(Theme.dp(44), remCol.implicitHeight + Theme.dp(10))
-                    radius: Theme.dp(6)
+                    radius: Theme.corner(6)
                     color: remHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     HoverHandler { id: remHover }
                     MouseArea {
@@ -348,7 +348,7 @@ Item {
                         && (detail.myRole === "owner" || (detail.myRole === "admin" && memberItem.memberRole === "member"))
                     width: membersList.width - Theme.dp(12)
                     height: Math.max(Theme.dp(44), memberRow.implicitHeight + Theme.dp(8))
-                    radius: Theme.dp(6)
+                    radius: Theme.corner(6)
                     color: memberHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     HoverHandler { id: memberHover }
 
@@ -432,7 +432,7 @@ Item {
                     height: mediaGrid.cellHeight - mediaGrid.gap
                     Rectangle {
                         anchors.fill: parent
-                        radius: Theme.dp(4)
+                        radius: Theme.corner(4)
                         color: Theme.mediaPlaceholder
                         ZIcon {
                             anchors.centerIn: parent
@@ -491,7 +491,7 @@ Item {
                                                        : fileItem.fileSizeText + fileItem.timeText
                     width: filesList.width - Theme.dp(12)
                     height: Theme.dp(48)
-                    radius: Theme.dp(6)
+                    radius: Theme.corner(6)
                     color: fileMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     RowLayout {
                         anchors.fill: parent
@@ -503,7 +503,7 @@ Item {
                             objectName: "infoFileTypeTile"
                             Layout.preferredWidth: Theme.dp(32)
                             Layout.preferredHeight: Theme.dp(32)
-                            radius: Theme.dp(4)
+                            radius: Theme.corner(4)
                             color: Theme.fileTypeColor(fileItem.ext)
                             ZText {
                                 anchors.centerIn: parent
@@ -567,7 +567,7 @@ Item {
                     width: linksList.width - Theme.dp(12)
                     height: (linkItem.showPreview ? linkPreviewBox.height + Theme.dp(6) : 0)
                             + Math.max(Theme.dp(44), linkCol.implicitHeight + Theme.dp(10))
-                    radius: Theme.dp(6)
+                    radius: Theme.corner(6)
                     color: linkMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     Rectangle {
                         id: linkPreviewBox
@@ -580,7 +580,7 @@ Item {
                         anchors.leftMargin: Theme.dp(4)
                         anchors.rightMargin: Theme.dp(4)
                         height: Math.round(width * 9 / 16)
-                        radius: Theme.dp(6)
+                        radius: Theme.corner(6)
                         color: Theme.mediaPlaceholder
                         clip: true
                         Image {

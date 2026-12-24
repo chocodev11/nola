@@ -13,7 +13,7 @@ Include a description, steps to reproduce if you have them, and your assessment 
 
 ## Scope
 
-Ríu Rít handles personal messages and local data. Issues in scope include memory-safety problems, mishandling of
-local credentials or message data, and anything that could expose a user's data to another party. Ríu Rít has no
+Nola handles personal messages and local data. Issues in scope include memory-safety problems, mishandling of
+local credentials or message data, and anything that could expose a user's data to another party. Nola has no
 servers of its own. Your session and local message database stay on your machine. The app connects to Zalo's servers
 and to OpenStreetMap for location previews.

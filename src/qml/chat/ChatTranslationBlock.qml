@@ -64,7 +64,7 @@ ColumnLayout {
         Layout.maximumWidth: block.maxWidth
         text: block.translatedText
         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-        font.pixelSize: Theme.fontBodyLarge
+        font.pixelSize: Theme.fontMessage
     }
 
     ZText {

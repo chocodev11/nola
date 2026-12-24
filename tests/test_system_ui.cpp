@@ -1330,7 +1330,7 @@ private slots:
             auto restoreConfig = qScopeGuard([&] { if (oldConfig.isEmpty()) qunsetenv("XDG_CONFIG_HOME"); else qputenv("XDG_CONFIG_HOME", oldConfig); });
             qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
             ZaloClient client;
-            QCOMPARE(ZaloClient::autostartFilePath(), config.path() + "/autostart/riurit.desktop");
+            QCOMPARE(ZaloClient::autostartFilePath(), config.path() + "/autostart/nola.desktop");
             QVERIFY(!client.startWithSystem());
             client.setStartWithSystem(true);
             QVERIFY(client.startWithSystem());
@@ -1345,18 +1345,18 @@ private slots:
         }
 
         QTemporaryDir snapData;
-        qputenv("SNAP", "/snap/riurit/1");
-        qputenv("SNAP_NAME", "riurit");
+        qputenv("SNAP", "/snap/nola/1");
+        qputenv("SNAP_NAME", "nola");
         qputenv("SNAP_USER_DATA", snapData.path().toUtf8());
         {
             ZaloClient client;
-            QCOMPARE(ZaloClient::autostartFilePath(), snapData.path() + "/.config/autostart/riurit.desktop");
+            QCOMPARE(ZaloClient::autostartFilePath(), snapData.path() + "/.config/autostart/nola.desktop");
             client.setStartWithSystem(true);
             QFile entry(ZaloClient::autostartFilePath());
             QVERIFY(entry.open(QIODevice::ReadOnly));
             const QByteArray text = entry.readAll();
-            QVERIFY(text.contains("Exec=\"riurit\" --autostart"));
-            QVERIFY(!text.contains("/snap/riurit/1"));
+            QVERIFY(text.contains("Exec=\"nola\" --autostart"));
+            QVERIFY(!text.contains("/snap/nola/1"));
             client.setStartWithSystem(false);
             QVERIFY(!QFile::exists(ZaloClient::autostartFilePath()));
         }
@@ -2035,13 +2035,13 @@ private slots:
         QVERIFY(tray.sniIconName().isEmpty());
         QVERIFY(tray.sniOverlayPixmaps().isEmpty());
         tray.setIconAppearance(true, false);
-        QCOMPARE(tray.sniIconName(), QStringLiteral("riurit-symbolic"));
+        QCOMPARE(tray.sniIconName(), QStringLiteral("nola-symbolic"));
         const QString themeDir = tray.sniIconThemePath();
-        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/riurit-symbolic.svg")));
-        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/riurit-tray/index.theme")));
-        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/riurit-tray/scalable/apps/riurit-symbolic.svg")));
+        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/nola-symbolic.svg")));
+        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/nola-tray/index.theme")));
+        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/nola-tray/scalable/apps/nola-symbolic.svg")));
         QVERIFY(QFileInfo::exists(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-                                  + QStringLiteral("/icons/hicolor/scalable/apps/riurit-symbolic.svg")));
+                                  + QStringLiteral("/icons/hicolor/scalable/apps/nola-symbolic.svg")));
         QCOMPARE(tray.sniOverlayPixmaps().size(), 1);
         QCOMPARE(tray.overlayImage().pixelColor(0, 0).alpha(), 0);
         QVERIFY(tray.overlayImage().pixelColor(30, 44).red() > 200);
@@ -2069,9 +2069,9 @@ private slots:
             }
             return {};
         };
-        QCOMPARE(findByLabel(QStringLiteral("Open Ríu Rít")).value(QStringLiteral("visible")).toBool(), true);
+        QCOMPARE(findByLabel(QStringLiteral("Open Nola")).value(QStringLiteral("visible")).toBool(), true);
         tray.setWindowVisible(true);
-        QCOMPARE(findByLabel(QStringLiteral("Hide Ríu Rít")).value(QStringLiteral("visible")).toBool(), true);
+        QCOMPARE(findByLabel(QStringLiteral("Hide Nola")).value(QStringLiteral("visible")).toBool(), true);
 
         tray.setAntiPeeking(true);
         QCOMPARE(findByLabel(QStringLiteral("Anti-peeking")).value(QStringLiteral("toggle-state")).toInt(), 1);
@@ -2146,7 +2146,7 @@ private slots:
         QSignalSpy peekSpy(&tray, &SystemTrayController::antiPeekingToggled);
 
         tray.activateFromHost();
-        QVERIFY(tray.triggerMenuItem(findByLabel(QStringLiteral("Hide Ríu Rít")).value(QStringLiteral("id")).toInt()));
+        QVERIFY(tray.triggerMenuItem(findByLabel(QStringLiteral("Hide Nola")).value(QStringLiteral("id")).toInt()));
         QVERIFY(tray.triggerMenuItem(findByLabel(QStringLiteral("Settings")).value(QStringLiteral("id")).toInt()));
         QVERIFY(tray.triggerMenuItem(findByLabel(QStringLiteral("Notifications")).value(QStringLiteral("id")).toInt()));
         QVERIFY(tray.triggerMenuItem(findByLabel(QStringLiteral("Anti-peeking")).value(QStringLiteral("id")).toInt()));
@@ -2608,7 +2608,9 @@ private slots:
         tm.setDarkVariant(0);
         tm.setThemeMode(ThemeManager::ZaloLight);
         tm.setAccentPreset(QStringLiteral("emerald"));
-        QCOMPARE(tm.railActiveButtonColor().alpha(), 0xF2);
+        QVERIFY(!tm.railIsLight());
+        QVERIFY(tm.railActiveButtonColor().alpha() < tm.railActiveHoverColor().alpha());
+        QVERIFY(ThemeManager::contrastRatio(tm.railForegroundColor(), QColor(tm.railActiveButtonColor().rgb())) >= 7.0);
         QVERIFY(ThemeManager::contrastRatio(tm.accentColor(), QColor(255, 255, 255)) >= 3.0);
         tm.setAccentPreset(QStringLiteral("blue"));
         tm.setThemeMode(2);
@@ -4644,6 +4646,127 @@ private slots:
         QVERIFY(client.appLock()->removePasscode(QStringLiteral("4321")));
 
         client.setInterfaceScale(100);
+    }
+
+    void testCustomizeOptionsChangeTheWindow() {
+        const auto clearKeys = []() {
+            for (const char* key : {"cornerStyle", "avatarShape", "listDensity", "listWidth", "messageTextSize", "coloredNames"})
+                QSettings().remove(QStringLiteral("appearance/") + QLatin1String(key));
+        };
+        clearKeys();
+        const auto cleanup = qScopeGuard(clearKeys);
+
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setThemeMode(ThemeManager::DaybreakTheme);
+        themeMgr.setDaybreakTone(ThemeManager::DaybreakLight);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto conversation = [&](const char* id, const char* name, const char* last, int minutesAgo, int members, int unread) {
+            ConversationItem item;
+            item.id = QLatin1String(id);
+            item.name = QString::fromUtf8(name);
+            item.lastMessage = QString::fromUtf8(last);
+            item.lastTs = now - minutesAgo * 60000;
+            item.isGroup = members > 0;
+            item.memberCount = members;
+            item.unreadCount = unread;
+            client.conversationModel()->upsertConversation(item);
+        };
+        conversation("g-shot", "Hội bạn thân", "Tối nay ăn gì?", 1, 6, 0);
+        conversation("u-a", "Mẹ", "Về sớm nhé con", 12, 0, 1);
+        conversation("u-b", "Quang Huy", "Ok mai gặp", 45, 0, 0);
+        conversation("g-b", "Nhóm dự án", "Linh: đã gửi tệp", 90, 14, 0);
+        const auto message = [&](const char* id, const char* sender, const char* text, int secondsAgo) {
+            MessageItem item;
+            item.id = QLatin1String(id);
+            item.ts = now - secondsAgo * 1000;
+            item.text = QString::fromUtf8(text);
+            item.isMine = sender[0] == 0;
+            item.senderName = QString::fromUtf8(sender);
+            item.senderId = item.isMine ? QStringLiteral("u-me") : QStringLiteral("u-") + item.senderName;
+            return item;
+        };
+        client.selectConversation(QStringLiteral("g-shot"), QString::fromUtf8("Hội bạn thân"), QString());
+        client.messageModel()->mergeMessages(QStringLiteral("g-shot"),
+            {message("s1", "Linh", "Tối nay ăn gì mọi người?", 400), message("s2", "Quang Huy", "Bún chả đi, quán mới mở gần chỗ làm", 340),
+             message("s3", "Quang Huy", "7 giờ nhé", 330), message("s4", "", "Được đó, để mình đặt bàn", 200), message("s5", "", "6 người đúng không?", 190),
+             message("s6", "Linh", "Chuẩn luôn 👍", 60)});
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1180, 760);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1180, 1000);
+        auto* sidebar = window->findChild<QQuickItem*>(QStringLiteral("sidebar"));
+        QVERIFY(sidebar != nullptr);
+        QTRY_COMPARE_WITH_TIMEOUT(sidebar->width(), 358.0, 1000);
+        QCOMPARE(sidebar->property("rowHeight").toInt(), 72);
+        QTest::qWait(400);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_shell_light.png"));
+
+        client.openSettings(QStringLiteral("appearance"));
+        const std::function<QQuickItem*(QQuickItem*, const QString&)> find = [&find](QQuickItem* node, const QString& name) -> QQuickItem* {
+            if (node->objectName() == name) return node;
+            for (QQuickItem* child : node->childItems()) {
+                if (QQuickItem* hit = find(child, name)) return hit;
+            }
+            return nullptr;
+        };
+        const auto item = [&](const char* name) { return find(window->contentItem(), QLatin1String(name)); };
+        QTRY_VERIFY_WITH_TIMEOUT(item("customizeSection") != nullptr, 2000);
+        QQuickItem* section = item("customizeSection");
+        for (QQuickItem* up = section->parentItem(); up; up = up->parentItem()) {
+            if (up->property("contentY").isValid()) {
+                up->setProperty("contentY", section->mapToItem(up, QPointF()).y() + up->property("contentY").toReal());
+                break;
+            }
+        }
+        QTest::qWait(300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_customize_default.png"));
+
+        const auto choose = [&](const char* name) { return QMetaObject::invokeMethod(item(name), "chosen"); };
+        QVERIFY(item("listDensityOption0") && item("listWidthOption2") && item("avatarShapeOption1") && item("cornerStyleOption2"));
+        QVERIFY(choose("listDensityOption0") && choose("listWidthOption2") && choose("avatarShapeOption1") && choose("cornerStyleOption2"));
+        QCOMPARE(themeMgr.cornerStyle(), int(ThemeManager::CornersFull));
+        QCOMPARE(themeMgr.avatarShape(), int(ThemeManager::AvatarRounded));
+        QTRY_COMPARE_WITH_TIMEOUT(sidebar->width(), 430.0, 1000);
+        QCOMPARE(sidebar->property("rowHeight").toInt(), 56);
+        for (int i = 0; i < 3; ++i) QVERIFY(QMetaObject::invokeMethod(item("messageTextLarger"), "clicked"));
+        QCOMPARE(themeMgr.messageTextSize(), 17);
+        QCOMPARE(item("messageTextSizeValue")->property("text").toString(), QStringLiteral("17"));
+        QTest::qWait(300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_customize_changed.png"));
+        client.ui()->closeSettings();
+        QTest::qWait(400);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_shell_customized.png"));
+
+        themeMgr.setDaybreakTone(ThemeManager::DaybreakDark);
+        client.openSettings(QStringLiteral("appearance"));
+        QTRY_VERIFY_WITH_TIMEOUT(item("customizeSection") != nullptr, 2000);
+        QObject* dialog = window->findChild<QObject*>(QStringLiteral("resetAppearanceDialog"));
+        QVERIFY(dialog != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(item("resetAppearanceButton"), "clicked"));
+        QTRY_VERIFY_WITH_TIMEOUT(dialog->property("opened").toBool(), 1000);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "accept"));
+        QTRY_COMPARE_WITH_TIMEOUT(sidebar->width(), 358.0, 1000);
+        QCOMPARE(sidebar->property("rowHeight").toInt(), 72);
+        QCOMPARE(themeMgr.messageTextSize(), 14);
+        QCOMPARE(themeMgr.avatarShape(), int(ThemeManager::AvatarCircle));
+        client.ui()->closeSettings();
+        themeMgr.setDaybreakTone(ThemeManager::DaybreakDark);
+        QTest::qWait(400);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_shell_dark.png"));
+        themeMgr.setDaybreakTone(ThemeManager::DaybreakAuto);
     }
 
 };

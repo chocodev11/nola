@@ -11,7 +11,7 @@ Rectangle {
     Layout.fillWidth: true
     visible: ZaloClient.phoneCardUid !== "" && ZaloClient.composerLockReason === "" && !phoneCardSuggest.selectionMode
     Layout.preferredHeight: visible ? Theme.dp(48) : 0
-    radius: Theme.dp(8)
+    radius: Theme.corner(8)
     color: ThemeManager.inputFillColor
     RowLayout {
         anchors.fill: phoneCardSuggest

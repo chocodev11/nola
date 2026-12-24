@@ -142,7 +142,7 @@ Item {
             Rectangle {
                 id: memberFill
                 anchors.fill: memberTile
-                radius: Theme.dp(8)
+                radius: Theme.corner(8)
                 color: "#3C4043"
                 visible: !memberTile.hasVideo
 
@@ -185,7 +185,7 @@ Item {
 
             Rectangle {
                 anchors.fill: memberTile
-                radius: Theme.dp(8)
+                radius: Theme.corner(8)
                 color: "#00000000"
                 border.width: memberTile.isPinned || memberTile.speaking ? Theme.dp(2) : 0
                 border.color: memberTile.speaking ? Theme.onlineGreen : Theme.zaloBlue

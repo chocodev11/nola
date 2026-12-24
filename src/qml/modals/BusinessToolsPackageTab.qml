@@ -25,7 +25,7 @@ Flickable {
         Rectangle {
             Layout.fillWidth: true
             height: Math.max(Theme.dp(100), pkgCardLayout.implicitHeight + Theme.dp(36))
-            radius: Theme.dp(12)
+            radius: Theme.corner(12)
             color: ThemeManager.cardBackgroundColor
             gradient: pkgTab.pkgActive ? pkgActiveGradient : null
 

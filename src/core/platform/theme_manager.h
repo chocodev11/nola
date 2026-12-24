@@ -29,6 +29,12 @@ class ThemeManager : public QObject {
     Q_PROPERTY(int lightVariant READ lightVariant WRITE setLightVariant NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(int darkVariant READ darkVariant WRITE setDarkVariant NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(int daybreakTone READ daybreakTone WRITE setDaybreakTone NOTIFY themeVariantChanged FINAL)
+    Q_PROPERTY(int cornerStyle READ cornerStyle WRITE setCornerStyle NOTIFY personalizationChanged FINAL)
+    Q_PROPERTY(int avatarShape READ avatarShape WRITE setAvatarShape NOTIFY personalizationChanged FINAL)
+    Q_PROPERTY(int listDensity READ listDensity WRITE setListDensity NOTIFY personalizationChanged FINAL)
+    Q_PROPERTY(int listWidth READ listWidth WRITE setListWidth NOTIFY personalizationChanged FINAL)
+    Q_PROPERTY(int messageTextSize READ messageTextSize WRITE setMessageTextSize NOTIFY personalizationChanged FINAL)
+    Q_PROPERTY(bool coloredNames READ coloredNames WRITE setColoredNames NOTIFY personalizationChanged FINAL)
     Q_PROPERTY(QString accentPreset READ accentPreset WRITE setAccentPreset NOTIFY accentPresetChanged FINAL)
     Q_PROPERTY(QString customAccentHex READ customAccentHex NOTIFY accentPresetChanged FINAL)
     Q_PROPERTY(bool customAccentAdjusted READ customAccentAdjusted NOTIFY accentPresetChanged FINAL)
@@ -192,6 +198,33 @@ public:
     };
     Q_ENUM(DarkVariant)
 
+    enum CornerStyle {
+        CornersSubtle = 0,
+        CornersRound = 1,
+        CornersFull = 2
+    };
+    Q_ENUM(CornerStyle)
+    enum AvatarShape {
+        AvatarCircle = 0,
+        AvatarRounded = 1
+    };
+    Q_ENUM(AvatarShape)
+    enum ListDensity {
+        ListCompact = 0,
+        ListNormal = 1,
+        ListRoomy = 2
+    };
+    Q_ENUM(ListDensity)
+    enum ListWidth {
+        ListNarrow = 0,
+        ListMedium = 1,
+        ListWide = 2
+    };
+    Q_ENUM(ListWidth)
+    static constexpr int kDefaultMessageText = 14;
+    static constexpr int kMinMessageText = 12;
+    static constexpr int kMaxMessageText = 22;
+
     explicit ThemeManager(QObject* parent = nullptr);
 
     bool isDarkMode() const { return m_isDarkMode; }
@@ -206,6 +239,22 @@ public:
     Q_INVOKABLE void setDarkVariant(int variant);
     int daybreakTone() const { return m_daybreakTone; }
     Q_INVOKABLE void setDaybreakTone(int tone);
+    int cornerStyle() const { return m_cornerStyle; }
+    void setCornerStyle(int style) { personalize(m_cornerStyle, style, CornersSubtle, CornersFull, "appearance/cornerStyle"); }
+    int avatarShape() const { return m_avatarShape; }
+    void setAvatarShape(int shape) { personalize(m_avatarShape, shape, AvatarCircle, AvatarRounded, "appearance/avatarShape"); }
+    int listDensity() const { return m_listDensity; }
+    void setListDensity(int density) { personalize(m_listDensity, density, ListCompact, ListRoomy, "appearance/listDensity"); }
+    int listWidth() const { return m_listWidth; }
+    void setListWidth(int width) { personalize(m_listWidth, width, ListNarrow, ListWide, "appearance/listWidth"); }
+    int messageTextSize() const { return m_messageTextSize; }
+    void setMessageTextSize(int size) {
+        personalize(m_messageTextSize, size, kMinMessageText, kMaxMessageText, "appearance/messageTextSize");
+    }
+    qreal messageScale() const { return m_uiScale * m_messageTextSize / kDefaultMessageText; }
+    bool coloredNames() const { return m_coloredNames != 0; }
+    void setColoredNames(bool on) { personalize(m_coloredNames, on ? 1 : 0, 0, 1, "appearance/coloredNames"); }
+    Q_INVOKABLE void resetAppearance();
     QString accentPreset() const { return m_accentPreset; }
     Q_INVOKABLE void setAccentPreset(const QString& preset);
     QString customAccentHex() const { return m_customAccent.name(QColor::HexRgb); }
@@ -424,6 +473,7 @@ signals:
     void darkModeChanged(bool isDark);
     void themeModeChanged(int mode);
     void themeVariantChanged();
+    void personalizationChanged();
     void accentPresetChanged();
     void themeColorsChanged();
     void systemPreviewChanged();
@@ -442,6 +492,7 @@ public slots:
     void onPortalSettingChanged(const QString& ns, const QString& key, const QVariant& value);
 
 private:
+    void personalize(int& field, int value, int lowest, int highest, const char* key);
     void initSystemThemeDetection();
     void detectKdeTheme();
     const QByteArray& kdeGlobals();
@@ -478,6 +529,12 @@ private:
     int m_daybreakTone{DaybreakAuto};
     int m_lightVariant{LightStandard};
     int m_darkVariant{DarkStandard};
+    int m_cornerStyle{CornersRound};
+    int m_avatarShape{AvatarCircle};
+    int m_listDensity{ListNormal};
+    int m_listWidth{ListMedium};
+    int m_messageTextSize{kDefaultMessageText};
+    int m_coloredNames{1};
     QString m_accentPreset{QStringLiteral("blue")};
     QColor m_customAccent{QStringLiteral("#0068FF")};
     bool m_isDarkMode{false};

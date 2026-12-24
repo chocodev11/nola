@@ -24,7 +24,7 @@ Rectangle {
     signal toggled()
 
     height: Theme.dp(44)
-    radius: Theme.dp(6)
+    radius: Theme.corner(6)
     color: mouse.containsMouse && row.interactive ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
     MouseArea {

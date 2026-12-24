@@ -90,7 +90,7 @@ ColumnLayout {
         SettingsToggleRow {
             objectName: "notifyWhileOpenToggle"
             grouped: true
-            title: I18n.t("Báo tin nhắn cả khi đang mở Ríu Rít", "Notify about messages while Ríu Rít is open")
+            title: I18n.t("Báo tin nhắn cả khi đang mở Nola", "Notify about messages while Nola is open")
             checked: ZaloClient.notifyWhileOpen
             onToggled: function(value: bool): void { ZaloClient.notifyWhileOpen = value; }
         }

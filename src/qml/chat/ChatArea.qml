@@ -106,10 +106,10 @@ Rectangle {
     TextMetrics {
         id: composerHintMetrics
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSubtitle
+        font.pixelSize: Theme.fontComposer
         text: ZaloClient.composerSendHint
     }
-    FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSubtitle }
+    FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontComposer }
     property alias searchHits: chatSearchBar.hits
     property alias searchCursor: chatSearchBar.cursor
     readonly property string searchFocusId: chatSearchBar.focusId
@@ -955,7 +955,7 @@ Rectangle {
                 anchors.horizontalCenter: messageList.horizontalCenter
                 width: floatingDateText.implicitWidth + 20
                 height: Theme.dp(22)
-                radius: Theme.dp(10)
+                radius: Theme.corner(10)
                 color: Theme.timestampPill
                 opacity: shown ? 1 : 0
                 visible: opacity > 0 && label !== ""
@@ -1406,7 +1406,7 @@ Rectangle {
                                 wrapMode: TextEdit.Wrap
                                 color: ThemeManager.textColor
                                 font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSubtitle
+                                font.pixelSize: Theme.fontComposer
                                 persistentSelection: true
                                 Component.onCompleted: ZaloClient.composer.attach(msgInput.textDocument, msgInput)
                                 onCursorRectangleChanged: {
@@ -1992,8 +1992,8 @@ Rectangle {
             ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: I18n.t("Nội dung tin bạn chọn dịch sẽ được gửi tới Google. Ríu Rít không gửi tin nào khác. Bạn có thể tắt trong Cài đặt → Trò chuyện.",
-                             "The text of messages you choose to translate is sent to Google. Ríu Rít sends no other messages. You can turn this off in Settings → Chat.")
+                text: I18n.t("Nội dung tin bạn chọn dịch sẽ được gửi tới Google. Nola không gửi tin nào khác. Bạn có thể tắt trong Cài đặt → Trò chuyện.",
+                             "The text of messages you choose to translate is sent to Google. Nola sends no other messages. You can turn this off in Settings → Chat.")
             }
             onAccepted: {
                 ZaloClient.translator.acceptConsent();

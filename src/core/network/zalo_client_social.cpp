@@ -2204,8 +2204,8 @@ bool ZaloClient::currentConversationHasPresence() const {
 
 void ZaloClient::noticeCallUnavailable(const QString& reason) {
     const QString why = reason == QLatin1String("engine_missing")
-        ? L("thiếu thành phần gọi đi kèm Ríu Rít (hãy cài lại Ríu Rít)",
-            "a bundled component needed for calls is missing (reinstall Ríu Rít)")
+        ? L("thiếu thành phần gọi đi kèm Nola (hãy cài lại Nola)",
+            "a bundled component needed for calls is missing (reinstall Nola)")
         : L("không tạo được khóa truyền tin nội bộ cho cuộc gọi", "the local call transport key could not be created");
     emit notice(L("Chưa gọi được: ", "Calls unavailable: ") + why);
 }

@@ -177,7 +177,7 @@ ZPopup {
                 required property var modelData
                 Layout.fillWidth: true
                 height: Math.max(Theme.dp(40), qmRowLayout.implicitHeight + Theme.dp(8))
-                radius: Theme.dp(4)
+                radius: Theme.corner(4)
                 color: qmMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                 MouseArea {

@@ -5,27 +5,27 @@ set -eo pipefail
 
 . /etc/os-release
 zalos_banner
-echo "🧪 Testing RiuRit .deb on clean ${PRETTY_NAME}"
+echo "🧪 Testing Nola .deb on clean ${PRETTY_NAME}"
 zalos_banner
 
-DEB_FILE=$(ls -v /workspace/dist/riurit_*.ubuntu24.04_amd64.deb 2>/dev/null | tail -n 1)
+DEB_FILE=$(ls -v /workspace/dist/nola_*.ubuntu24.04_amd64.deb 2>/dev/null | tail -n 1)
 if [ -z "${DEB_FILE}" ]; then
     echo "❌ No .deb found in dist/. Build it first: podman compose run --rm package-deb"
     exit 1
 fi
-cp "${DEB_FILE}" /tmp/riurit.deb
+cp "${DEB_FILE}" /tmp/nola.deb
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq /tmp/riurit.deb xvfb xauth >/dev/null
-dpkg -s riurit | grep -E '^(Version|Depends)'
-ldd /usr/bin/riurit | grep -i "not found" && { echo "❌ missing libraries"; exit 1; } || true
-grep -aEq "Qt_6\.8_PRIVATE_API|AOTCompiledContext" /usr/bin/riurit || { echo "❌ QML AOT symbols missing!"; exit 1; }
-/usr/bin/riurit --check-deps | grep -Eq "^qt +6\.12\.1.*\(bundled\)" || { echo "❌ Expected bundled Qt 6.12.1 in --check-deps!"; exit 1; }
+apt-get install -y -qq /tmp/nola.deb xvfb xauth >/dev/null
+dpkg -s nola | grep -E '^(Version|Depends)'
+ldd /usr/bin/nola | grep -i "not found" && { echo "❌ missing libraries"; exit 1; } || true
+grep -aEq "Qt_6\.8_PRIVATE_API|AOTCompiledContext" /usr/bin/nola || { echo "❌ QML AOT symbols missing!"; exit 1; }
+/usr/bin/nola --check-deps | grep -Eq "^qt +6\.12\.1.*\(bundled\)" || { echo "❌ Expected bundled Qt 6.12.1 in --check-deps!"; exit 1; }
 
-echo "==> Headless GUI check of /usr/bin/riurit..."
+echo "==> Headless GUI check of /usr/bin/nola..."
 set +e
-OUT=$(HOME=/tmp xvfb-run -a env QT_QPA_PLATFORM=xcb /usr/bin/riurit --test-gui 2>&1)
+OUT=$(HOME=/tmp xvfb-run -a env QT_QPA_PLATFORM=xcb /usr/bin/nola --test-gui 2>&1)
 RC=$?
 set -e
 echo "${OUT}" | grep -v -E "propertyCache|XDG_RUNTIME" | tail -8

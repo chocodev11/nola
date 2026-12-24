@@ -96,7 +96,7 @@ Item {
     }
     Rectangle {
         anchors.fill: parent
-        radius: 8
+        radius: Theme.corner(8)
         color: Theme.mediaHover
         visible: mediaMouse.containsMouse
     }

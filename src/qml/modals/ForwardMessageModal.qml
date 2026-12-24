@@ -109,7 +109,7 @@ Item {
             Layout.fillWidth: true
             id: forwardPreviewCard
             height: Math.min(68, previewCol.implicitHeight + 16)
-            radius: 6
+            radius: Theme.corner(6)
             color: ThemeManager.cardBackgroundColor
             border.color: ThemeManager.borderColor
             border.width: 1
@@ -155,7 +155,7 @@ Item {
             id: picker
             Layout.fillWidth: true
             Layout.fillHeight: true
-            searchCornerRadius: Theme.dp(6)
+            searchCornerRadius: Theme.corner(6)
             searchIconSize: 16
             searchIdleBorderColor: ThemeManager.borderColor
             searchFocusBorderColor: ThemeManager.accentColor
@@ -274,7 +274,7 @@ Item {
             function activate(): void {
                 root.sendTo(rowItem.rowId, rowItem.rowName);
             }
-            radius: 8
+            radius: Theme.corner(8)
             color: (rowHover.containsMouse || (ListView.isCurrentItem && ListView.view.activeFocus)) ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
             visible: !rowItem.rowHidden
             height: visible ? 52 : 0

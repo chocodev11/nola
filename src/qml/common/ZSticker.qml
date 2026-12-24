@@ -27,7 +27,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.dp(8)
+        radius: Theme.corner(8)
         color: Theme.mediaPlaceholder
         opacity: 0.55
         visible: root.status !== Image.Ready

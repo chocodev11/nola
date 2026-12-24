@@ -28,8 +28,8 @@ class TestE2E : public QObject {
 private slots:
     void initTestCase() {
         TestSupport::keepRequestsLocal();
-        QCoreApplication::setOrganizationName("RiuRit");
-        QCoreApplication::setApplicationName("RiuRitTest");
+        QCoreApplication::setOrganizationName("Nola");
+        QCoreApplication::setApplicationName("NolaTest");
         QSettings settings;
         settings.setValue("auth/isLoggedIn", false);
         settings.setValue("auth/userName", "");
@@ -107,6 +107,55 @@ private slots:
         };
         put("appearance/themeMode", savedMode);
         put("appearance/daybreakTone", savedTone);
+    }
+
+    void testPersonalizationPersistsAndResets() {
+        QSettings settings;
+        const QStringList keys{"appearance/cornerStyle", "appearance/avatarShape", "appearance/listDensity",
+                               "appearance/listWidth", "appearance/messageTextSize", "appearance/coloredNames"};
+        for (const QString& key : keys) settings.remove(key);
+        settings.setValue("appearance/listWidth", 7);
+        settings.setValue("appearance/messageTextSize", 90);
+        {
+            ThemeManager theme;
+            QCOMPARE(theme.cornerStyle(), int(ThemeManager::CornersRound));
+            QCOMPARE(theme.avatarShape(), int(ThemeManager::AvatarCircle));
+            QCOMPARE(theme.listDensity(), int(ThemeManager::ListNormal));
+            QCOMPARE(theme.listWidth(), int(ThemeManager::ListMedium));
+            QCOMPARE(theme.messageTextSize(), ThemeManager::kDefaultMessageText);
+            QCOMPARE(theme.coloredNames(), true);
+
+            QSignalSpy changed(&theme, &ThemeManager::personalizationChanged);
+            theme.setCornerStyle(ThemeManager::CornersFull);
+            theme.setAvatarShape(ThemeManager::AvatarRounded);
+            theme.setListDensity(ThemeManager::ListCompact);
+            theme.setListWidth(ThemeManager::ListWide);
+            theme.setMessageTextSize(21);
+            theme.setColoredNames(false);
+            QCOMPARE(changed.count(), 6);
+            theme.setMessageTextSize(ThemeManager::kMaxMessageText + 1);
+            theme.setCornerStyle(-1);
+            QCOMPARE(changed.count(), 6);
+            QCOMPARE(theme.messageScale(), theme.uiScale() * 1.5);
+        }
+        {
+            ThemeManager theme;
+            QCOMPARE(theme.cornerStyle(), int(ThemeManager::CornersFull));
+            QCOMPARE(theme.avatarShape(), int(ThemeManager::AvatarRounded));
+            QCOMPARE(theme.listDensity(), int(ThemeManager::ListCompact));
+            QCOMPARE(theme.listWidth(), int(ThemeManager::ListWide));
+            QCOMPARE(theme.messageTextSize(), 21);
+            QCOMPARE(theme.coloredNames(), false);
+            theme.setAccentPreset("rose");
+            theme.resetAppearance();
+            QCOMPARE(theme.themeMode(), int(ThemeManager::DaybreakTheme));
+            QCOMPARE(theme.accentPreset(), QString("blue"));
+            QCOMPARE(theme.cornerStyle(), int(ThemeManager::CornersRound));
+            QCOMPARE(theme.avatarShape(), int(ThemeManager::AvatarCircle));
+            QCOMPARE(theme.messageTextSize(), ThemeManager::kDefaultMessageText);
+            QCOMPARE(theme.coloredNames(), true);
+        }
+        for (const QString& key : keys) settings.remove(key);
     }
 
     void testThemeVariantsPersistAndStayOutOfSystemTheme() {

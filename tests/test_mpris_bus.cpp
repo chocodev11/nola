@@ -16,7 +16,7 @@ using Zalos::Core::Platform::MediaControls;
 
 namespace {
 
-const QString kService = QStringLiteral("org.mpris.MediaPlayer2.riurit");
+const QString kService = QStringLiteral("org.mpris.MediaPlayer2.nola");
 const QString kObjectPath = QStringLiteral("/org/mpris/MediaPlayer2");
 const QString kPlayerIface = QStringLiteral("org.mpris.MediaPlayer2.Player");
 const QString kPropsIface = QStringLiteral("org.freedesktop.DBus.Properties");

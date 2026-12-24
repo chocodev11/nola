@@ -402,7 +402,7 @@ private slots:
         auto* process = bridge.findChild<QProcess*>();
         QVERIFY(process != nullptr);
         QVERIFY(process->waitForStarted(5000));
-        QCOMPARE(QFileInfo(process->program()).fileName(), QStringLiteral("riurit-call"));
+        QCOMPARE(QFileInfo(process->program()).fileName(), QStringLiteral("nola-call"));
     }
 #endif
 
@@ -410,12 +410,12 @@ private slots:
     void testCallEngineDiscovery() {
         const QString engine = CallBridge::findEngine();
         QVERIFY(!engine.isEmpty());
-        QCOMPARE(QFileInfo(engine).fileName(), QStringLiteral("riurit-call"));
+        QCOMPARE(QFileInfo(engine).fileName(), QStringLiteral("nola-call"));
         const QString audio = CallBridge::audioEngineFor(engine);
         QVERIFY(!audio.isEmpty());
-        QCOMPARE(QFileInfo(audio).fileName(), QStringLiteral("riurit-call-audio"));
+        QCOMPARE(QFileInfo(audio).fileName(), QStringLiteral("nola-call-audio"));
         QVERIFY(CallBridge::audioEngineFor(QString()).isEmpty());
-        QVERIFY(CallBridge::audioEngineFor(QStringLiteral("/nonexistent/riurit-call")).isEmpty());
+        QVERIFY(CallBridge::audioEngineFor(QStringLiteral("/nonexistent/nola-call")).isEmpty());
     }
 #endif
 

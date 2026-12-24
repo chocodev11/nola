@@ -37,7 +37,7 @@ ColumnLayout {
             height: Theme.dp(60)
             ZRoundedImage {
                 anchors.fill: parent
-                radius: Theme.dp(8)
+                radius: Theme.corner(8)
                 source: avatarCell.thumb !== "" ? avatarCell.thumb : avatarCell.url
             }
             MouseArea {

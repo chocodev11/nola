@@ -57,7 +57,7 @@ Item {
             id: fileIconBox
             Layout.preferredWidth: Theme.dp(40)
             Layout.preferredHeight: Theme.dp(48)
-            radius: Theme.dp(6)
+            radius: Theme.corner(6)
             color: Theme.fileTypeColor(fileCard.ext)
             ZText {
                 anchors.centerIn: parent
@@ -117,7 +117,7 @@ Item {
                 Layout.preferredHeight: Theme.dp(32)
                 sourceComponent: Rectangle {
                     objectName: "fileOpenButton"
-                    radius: Theme.dp(4)
+                    radius: Theme.corner(4)
                     color: fileOpenBtnMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZIcon { anchors.centerIn: parent; name: "open_external"; size: 18; color: ThemeManager.secondaryTextColor }
                     MouseArea {
@@ -143,7 +143,7 @@ Item {
                 Layout.preferredHeight: Theme.dp(32)
                 sourceComponent: Rectangle {
                     objectName: "fileRevealButton"
-                    radius: Theme.dp(4)
+                    radius: Theme.corner(4)
                     color: fileRevealMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZIcon { anchors.centerIn: parent; name: "folder"; size: 18; color: ThemeManager.secondaryTextColor }
                     MouseArea {
@@ -168,7 +168,7 @@ Item {
                 Layout.preferredWidth: Theme.dp(32)
                 Layout.preferredHeight: Theme.dp(32)
                 sourceComponent: Rectangle {
-                    radius: Theme.dp(4)
+                    radius: Theme.corner(4)
                     color: filePlayMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZIcon { anchors.centerIn: parent; name: "play"; size: 20; color: ThemeManager.accentColor }
                     MouseArea {
@@ -191,7 +191,7 @@ Item {
                 objectName: "fileDownloadButton"
                 Layout.preferredWidth: Theme.dp(32)
                 Layout.preferredHeight: Theme.dp(32)
-                radius: Theme.dp(4)
+                radius: Theme.corner(4)
                 color: fileDownloadMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                 ZIcon { anchors.centerIn: parent; name: fileCard.fileState.downloading ? "close" : "download"; size: 20; color: ThemeManager.secondaryTextColor }
                 MouseArea {
@@ -210,8 +210,8 @@ Item {
                         text: fileCard.fileState.downloading
                             ? I18n.t("Hủy", "Cancel")
                             : fileCardBox.isVideoFile
-                                ? I18n.t("Tải video về (lưu trong Tải xuống/RiuRit)", "Download video (saved in Downloads/RiuRit)")
-                                : I18n.t("Tải tệp về (lưu trong Tải xuống/RiuRit)", "Download file (saved in Downloads/RiuRit)")
+                                ? I18n.t("Tải video về (lưu trong Tải xuống/Nola)", "Download video (saved in Downloads/Nola)")
+                                : I18n.t("Tải tệp về (lưu trong Tải xuống/Nola)", "Download file (saved in Downloads/Nola)")
                     }
                 }
             }

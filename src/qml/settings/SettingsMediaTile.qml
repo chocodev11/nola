@@ -11,7 +11,7 @@ Rectangle {
     signal toggled(bool checked)
 
     height: tileColumn.implicitHeight + Theme.dp(20)
-    radius: Theme.dp(10)
+    radius: Theme.corner(10)
     color: mediaTile.checked ? Theme.zaloBlueLight : ThemeManager.cardBackgroundColor
     activeFocusOnTab: true
     Keys.onSpacePressed: function(event: KeyEvent): void {

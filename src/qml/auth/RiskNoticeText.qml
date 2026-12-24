@@ -13,7 +13,7 @@ ColumnLayout {
     }
 
     Paragraph {
-        text: "Ríu Rít là ứng dụng không chính thức, không do Zalo phát hành hay hỗ trợ.\n\n"
+        text: "Nola là ứng dụng không chính thức, không do Zalo phát hành hay hỗ trợ.\n\n"
               + "Zalo có thể khóa tài khoản dùng ứng dụng như thế này.\n\n"
               + "Dùng tài khoản phụ sẽ an toàn hơn tài khoản chính."
     }
@@ -26,7 +26,7 @@ ColumnLayout {
     }
 
     Paragraph {
-        text: "Ríu Rít is an unofficial app. Zalo does not publish or support it.\n\n"
+        text: "Nola is an unofficial app. Zalo does not publish or support it.\n\n"
               + "Zalo can lock accounts that use apps like this one.\n\n"
               + "A secondary account is safer than your main one."
         color: ThemeManager.secondaryTextColor

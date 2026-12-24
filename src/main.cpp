@@ -851,7 +851,7 @@ int main(int argc, char* argv[]) {
     Zalos::Core::Platform::WheelZoom wheelZoom;
 
     QCommandLineParser parser;
-    parser.setApplicationDescription("Ríu Rít - Native Qt6 (C++/QML) messaging client for Zalo on Linux and Windows");
+    parser.setApplicationDescription("Nola - Native Qt6 (C++/QML) messaging client for Zalo on Linux and Windows");
     parser.addHelpOption();
     parser.addVersionOption();
     QCommandLineOption testGuiOption("test-gui", "Run headless GUI sanity check and exit automatically.");
@@ -885,7 +885,7 @@ int main(int argc, char* argv[]) {
     const bool diagnosticRun = parser.isSet(testGuiOption) || parser.isSet(screenshotOption);
     if (!diagnosticRun && qEnvironmentVariable("ZALOS_ALLOW_MULTIPLE") != QLatin1String("1")
         && !singleInstance.start(launchUrls)) {
-        std::cout << "Ríu Rít đang chạy: đã chuyển tới cửa sổ hiện có." << std::endl;
+        std::cout << "Nola đang chạy: đã chuyển tới cửa sổ hiện có." << std::endl;
         return 0;
     }
 
@@ -898,11 +898,12 @@ int main(int argc, char* argv[]) {
     QObject::connect(&inputActivity, &Zalos::Core::Platform::InputActivity::activity, zaloClient,
                      &Zalos::Core::Network::ZaloClient::userInputReceived);
     themeManager->setInterfaceScalePercent(zaloClient->interfaceScale());
-    zaloClient->messageModel()->setUiScale(themeManager->uiScale());
-    QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::uiScaleChanged, zaloClient,
-                     [zaloClient, themeManager]() {
-        zaloClient->messageModel()->setUiScale(themeManager->uiScale());
-    });
+    const auto scaleMessages = [zaloClient, themeManager]() {
+        zaloClient->messageModel()->setUiScale(themeManager->messageScale());
+    };
+    scaleMessages();
+    QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::uiScaleChanged, zaloClient, scaleMessages);
+    QObject::connect(themeManager, &Zalos::Core::Platform::ThemeManager::personalizationChanged, zaloClient, scaleMessages);
     auto trayController = new Zalos::Core::Platform::SystemTrayController(&app);
     trayController->seedAvailabilitySync();
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::availabilityChanged, zaloClient,

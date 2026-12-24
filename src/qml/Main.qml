@@ -11,7 +11,7 @@ T.ApplicationWindow {
     height: 680
     minimumWidth: Theme.dp(360)
     minimumHeight: Theme.dp(420)
-    title: "Ríu Rít"
+    title: "Nola"
     color: ThemeManager.backgroundColor
     font.family: Theme.fontFamily
 
@@ -311,7 +311,7 @@ T.ApplicationWindow {
 
             Image {
                 Layout.alignment: Qt.AlignHCenter
-                source: "qrc:/Zalos/assets/icons/riurit.svg"
+                source: "qrc:/Zalos/assets/icons/nola.svg"
                 sourceSize.width: Math.ceil(80 * Screen.devicePixelRatio)
                 sourceSize.height: Math.ceil(80 * Screen.devicePixelRatio)
                 width: 80
@@ -429,10 +429,10 @@ T.ApplicationWindow {
                 onFocusChatRequested: if (chatAreaLoader.item) (chatAreaLoader.item as ChatArea).focusComposer()
                 Layout.preferredWidth: mainWindow.isCompactMode
                                        ? -1
-                                       : Math.max(Theme.dp(260), Math.min(Theme.sidebarWidth, Math.round(mainWindow.width * 0.34)))
+                                       : Theme.sidebarWidthIn(mainWindow.width)
                 Layout.fillWidth: mainWindow.isCompactMode
                 Layout.minimumWidth: mainWindow.isCompactMode ? Theme.dp(200) : Theme.dp(260)
-                Layout.maximumWidth: mainWindow.isCompactMode ? -1 : Theme.dp(390)
+                Layout.maximumWidth: mainWindow.isCompactMode ? -1 : Theme.sidebarMaxWidth
                 Layout.fillHeight: true
             }
 
@@ -693,7 +693,7 @@ T.ApplicationWindow {
         anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset + (noticeBox.visible ? noticeBox.height + Theme.dp(8) : 0)
         width: Math.min(mainWindow.contentItem.width - Theme.dp(32), undoRow.implicitWidth + Theme.dp(24))
         height: Theme.dp(44)
-        radius: Theme.dp(8)
+        radius: Theme.corner(8)
 
         RowLayout {
             id: undoRow
@@ -740,7 +740,7 @@ T.ApplicationWindow {
                               + (noticeBox.visible ? noticeBox.height + Theme.dp(8) : 0)
         width: Math.min(mainWindow.contentItem.width - Theme.dp(32), undoRecallRow.implicitWidth + Theme.dp(24))
         height: Theme.dp(44)
-        radius: Theme.dp(8)
+        radius: Theme.corner(8)
 
         RowLayout {
             id: undoRecallRow
@@ -772,7 +772,7 @@ T.ApplicationWindow {
         anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset
         width: Math.min(mainWindow.contentItem.width - Theme.dp(32), noticeText.implicitWidth + Theme.dp(32))
         height: noticeText.implicitHeight + Theme.dp(20)
-        radius: Theme.dp(8)
+        radius: Theme.corner(8)
 
         ZText {
             id: noticeText
@@ -907,13 +907,13 @@ T.ApplicationWindow {
         objectName: "logoutConfirmDialog"
         maxWidth: 380
         danger: true
-        title: I18n.t("Đăng xuất khỏi Ríu Rít?", "Sign out of Ríu Rít?")
+        title: I18n.t("Đăng xuất khỏi Nola?", "Sign out of Nola?")
         okText: I18n.t("Đăng xuất", "Log out")
         ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: I18n.t("Ríu Rít sẽ xóa lịch sử tin nhắn tạm trên máy. Bạn có thể giữ lại các ảnh, video và tệp đã tự lưu để không bị mất khi đăng nhập lại.",
-                         "Ríu Rít will clear temporary message history on this device. You can keep auto-saved photos, videos and files so nothing is lost when you sign back in.")
+            text: I18n.t("Nola sẽ xóa lịch sử tin nhắn tạm trên máy. Bạn có thể giữ lại các ảnh, video và tệp đã tự lưu để không bị mất khi đăng nhập lại.",
+                         "Nola will clear temporary message history on this device. You can keep auto-saved photos, videos and files so nothing is lost when you sign back in.")
         }
         ZCheckBox {
             id: clearMediaOnLogoutCheck

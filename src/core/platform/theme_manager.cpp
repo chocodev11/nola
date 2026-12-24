@@ -27,6 +27,16 @@ ThemeManager::ThemeManager(QObject* parent)
     m_daybreakTone = normalizeDaybreakTone(settings.value("appearance/daybreakTone", DaybreakAuto).toInt());
     m_lightVariant = normalizeLightVariant(settings.value("appearance/lightVariant", LightStandard).toInt());
     m_darkVariant = normalizeDarkVariant(settings.value("appearance/darkVariant", DarkStandard).toInt());
+    const auto restore = [&settings](int& field, int lowest, int highest, const char* key) {
+        const int stored = settings.value(key, field).toInt();
+        if (stored >= lowest && stored <= highest) field = stored;
+    };
+    restore(m_cornerStyle, CornersSubtle, CornersFull, "appearance/cornerStyle");
+    restore(m_avatarShape, AvatarCircle, AvatarRounded, "appearance/avatarShape");
+    restore(m_listDensity, ListCompact, ListRoomy, "appearance/listDensity");
+    restore(m_listWidth, ListNarrow, ListWide, "appearance/listWidth");
+    restore(m_messageTextSize, kMinMessageText, kMaxMessageText, "appearance/messageTextSize");
+    restore(m_coloredNames, 0, 1, "appearance/coloredNames");
     m_accentPreset = normalizeAccentPreset(settings.value("appearance/accentPreset", QStringLiteral("blue")).toString());
     const QColor storedCustom(settings.value("appearance/customAccent", QStringLiteral("#0068FF")).toString());
     if (storedCustom.isValid()) m_customAccent = QColor(storedCustom.rgb());
@@ -107,6 +117,28 @@ void ThemeManager::setDaybreakTone(int tone) {
     AppSettings::Scope().setValue("appearance/daybreakTone", m_daybreakTone);
     emit themeVariantChanged();
     if (m_themeMode == DaybreakTheme) setThemeMode(DaybreakTheme);
+}
+
+void ThemeManager::personalize(int& field, int value, int lowest, int highest, const char* key) {
+    if (value == field || value < lowest || value > highest) return;
+    field = value;
+    AppSettings::Scope().setValue(key, value);
+    emit personalizationChanged();
+}
+
+void ThemeManager::resetAppearance() {
+    setCornerStyle(CornersRound);
+    setAvatarShape(AvatarCircle);
+    setListDensity(ListNormal);
+    setListWidth(ListMedium);
+    setMessageTextSize(kDefaultMessageText);
+    setColoredNames(true);
+    setFontChoice({});
+    setLightVariant(LightStandard);
+    setDarkVariant(DarkStandard);
+    setAccentPreset(QStringLiteral("blue"));
+    setDaybreakTone(DaybreakAuto);
+    if (m_themeMode != DaybreakTheme) setThemeMode(DaybreakTheme);
 }
 
 int ThemeManager::normalizeVariant(int variant) {

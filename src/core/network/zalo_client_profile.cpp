@@ -1626,7 +1626,7 @@ void ZaloClient::printMedia(const QString& url) {
             });
         }
         if (m_printPortal->busy()) return;
-        m_printPortal->print(image, L("Ảnh từ Ríu Rít", "Picture from Ríu Rít"));
+        m_printPortal->print(image, L("Ảnh từ Nola", "Picture from Nola"));
     });
 }
 

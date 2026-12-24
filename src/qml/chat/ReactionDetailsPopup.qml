@@ -18,7 +18,7 @@ ZDialog {
     width: Math.min(reactionPopup.areaWidth - 32, 360)
     height: Math.min(reactionPopup.areaHeight - 60, 420)
     padding: 14
-    cornerRadius: 12
+    cornerRadius: Theme.corner(12)
     contentSpacing: 10
     titlePixelSize: Theme.fontSubtitle
     title: I18n.t("Cảm xúc", "Reactions")
@@ -64,8 +64,8 @@ ZDialog {
         visible: !reactionPopup.view.known
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        text: I18n.t("Chưa có danh sách người thả cảm xúc cho tin nhắn này (chỉ có với cảm xúc nhận được khi Ríu Rít đang chạy).",
-                     "Who reacted is not known for this message (only reactions received while Ríu Rít is running).")
+        text: I18n.t("Chưa có danh sách người thả cảm xúc cho tin nhắn này (chỉ có với cảm xúc nhận được khi Nola đang chạy).",
+                     "Who reacted is not known for this message (only reactions received while Nola is running).")
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor
     }
@@ -83,7 +83,7 @@ ZDialog {
             required property ReactionPersonView modelData
             width: reactionList.width
             height: Math.max(Theme.dp(46), personRowLayout.implicitHeight + Theme.dp(8))
-            radius: Theme.dp(8)
+            radius: Theme.corner(8)
             color: personHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
             HoverHandler { id: personHover }
             RowLayout {

@@ -598,7 +598,7 @@ Rectangle {
         height: Math.min(reminderDetailDialog.overlayHeight - Theme.dp(24), reminderDetailDialog.fitHeight)
         onImplicitContentHeightChanged: reminderDetailDialog.fitHeight = reminderDetailDialog.implicitContentHeight + Theme.dp(36)
         padding: Theme.dp(18)
-        cornerRadius: Theme.dp(12)
+        cornerRadius: Theme.corner(12)
         contentSpacing: Theme.dp(12)
         title: I18n.t("Nhắc hẹn", "Reminder")
         headerIcon: "reminder"
@@ -1076,7 +1076,7 @@ Rectangle {
                         Layout.alignment: Qt.AlignHCenter
                         implicitWidth: communityBadgeRow.implicitWidth + Theme.dp(16)
                         implicitHeight: communityBadgeRow.implicitHeight + Theme.dp(6)
-                        radius: Theme.dp(10)
+                        radius: Theme.corner(10)
                         color: ThemeManager.inputFillColor
                         border.color: ThemeManager.borderColor
                         border.width: 1
@@ -1303,7 +1303,7 @@ Rectangle {
                             required property string id
                             Layout.fillWidth: true
                             implicitHeight: Math.max(Theme.dp(42), remRowLayout.implicitHeight + Theme.dp(8))
-                            radius: Theme.dp(6)
+                            radius: Theme.corner(6)
                             color: remRowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                             MouseArea {
                                 id: remRowMouse

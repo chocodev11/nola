@@ -136,7 +136,7 @@ ColumnLayout {
         Layout.preferredWidth: root.cardWidth
         implicitWidth: root.cardWidth
         implicitHeight: cardCol.implicitHeight + 28
-        radius: 12
+        radius: Theme.corner(12)
         color: ThemeManager.surfaceColor
         border.color: Theme.zaloBlue
         border.width: cardMouse.containsMouse ? 1 : 0
@@ -208,7 +208,7 @@ ColumnLayout {
                     required property int index
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(36)
-                    radius: Theme.dp(8)
+                    radius: Theme.corner(8)
                     color: ThemeManager.inputFillColor
                 }
             }
@@ -222,7 +222,7 @@ ColumnLayout {
                     readonly property bool picked: draft.revision >= 0 && draft.isSelected(optRow.option.optionId)
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(36)
-                    radius: Theme.dp(8)
+                    radius: Theme.corner(8)
                     color: ThemeManager.inputFillColor
                     border.color: optRow.picked ? Theme.zaloBlue : ThemeManager.inputFillColor
                     border.width: 1
@@ -232,7 +232,7 @@ ColumnLayout {
                         visible: !root.hideResults
                         width: optRow.width * optRow.option.weight
                         height: optRow.height
-                        radius: Theme.dp(8)
+                        radius: Theme.corner(8)
                         color: Theme.zaloBlueLight
                     }
 

@@ -330,7 +330,7 @@ Item {
             anchors.topMargin: -Theme.dp(38)
             width: Theme.dp(76)
             height: Theme.dp(76)
-            radius: width / 2
+            radius: Theme.avatarCorner(width)
             color: ThemeManager.surfaceColor
             border.color: ThemeManager.surfaceColor
             border.width: 3
@@ -515,7 +515,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.topMargin: 4
                         implicitHeight: statusRow.implicitHeight + 16
-                        radius: 8
+                        radius: Theme.corner(8)
                         color: root.isEditing ? ThemeManager.surfaceAlpha90Color : ThemeManager.surfaceAlpha55Color
                         border.width: 1
                         border.color: ThemeManager.textAlpha10Color

@@ -278,7 +278,7 @@ Item {
                                                    + Math.max(Math.ceil(tabMetrics.advanceWidth), Math.ceil(tabMetrics.boundingRect.width))
                                                    + Theme.dp(14)
                                     Layout.preferredHeight: Theme.dp(40)
-                                    radius: Theme.dp(8)
+                                    radius: Theme.corner(8)
                                     color: active ? (ThemeManager.selectedColor)
                                                   : (tabMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor)
 

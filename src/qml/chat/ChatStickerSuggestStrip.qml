@@ -10,7 +10,7 @@ Rectangle {
     signal stickerPicked(var sticker)
     visible: active && stickerSuggestList.count > 0
     height: visible ? Theme.dp(64) : 0
-    radius: Theme.dp(8)
+    radius: Theme.corner(8)
     color: ThemeManager.inputFillColor
 
     ListView {
@@ -27,7 +27,7 @@ Rectangle {
             required property var modelData
             width: Theme.dp(56)
             height: ListView.view.height
-            radius: Theme.dp(8)
+            radius: Theme.corner(8)
             color: suggestMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
             ZSticker {

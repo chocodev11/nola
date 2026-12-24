@@ -4,8 +4,8 @@ FROM docker.io/library/fedora:${FEDORA_VERSION}
 
 ARG TARGETARCH
 
-LABEL maintainer="RiuRit Contributors"
-LABEL description="Containerized Qt 6.12.1 development and packaging environment (Fedora 43 base) for RiuRit"
+LABEL maintainer="Nola Contributors"
+LABEL description="Containerized Qt 6.12.1 development and packaging environment (Fedora 43 base) for Nola"
 
 ENV QT_QPA_PLATFORM=offscreen
 

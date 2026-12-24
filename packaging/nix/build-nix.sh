@@ -5,7 +5,7 @@ WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
 . "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
 
 zalos_banner
-echo "❄️ Building RiuRit for NixOS / Nix"
+echo "❄️ Building Nola for NixOS / Nix"
 zalos_banner
 
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
@@ -73,7 +73,7 @@ connect-timeout = 15
 stalled-download-timeout = 300
 EOF
 
-echo "==> Building RiuRit package via default.nix (${NIX_SYSTEM})..."
+echo "==> Building Nola package via default.nix (${NIX_SYSTEM})..."
 if [ -n "${ZALOS_CCACHE_DIR:-}" ]; then
     mkdir -p "${ZALOS_CCACHE_DIR}"
     export CCACHE_DIR="${ZALOS_CCACHE_DIR}"
@@ -116,7 +116,7 @@ if command -v nix &>/dev/null; then
             value="${value//\"/}"
             printf -v "HOST_${key^^}" '%s' "${value}"
         done
-        HOST_QT_PREFIX=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"x86_64-linux\"; }; in pkgs.symlinkJoin { name = \"riurit-qt-host\"; paths = [ pkgs.qt6.qtbase pkgs.qt6.qtdeclarative ]; }")
+        HOST_QT_PREFIX=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"x86_64-linux\"; }; in pkgs.symlinkJoin { name = \"nola-qt-host\"; paths = [ pkgs.qt6.qtbase pkgs.qt6.qtdeclarative ]; }")
         export PATH="${HOST_CCACHE}/bin:${HOST_CMAKE}/bin:${HOST_NINJA}/bin:${HOST_MOLD}/bin:${HOST_PKGCONFIG}/bin:${HOST_CROSSGCC}/bin:${HOST_QTDECLHOST}/libexec:${HOST_QTHOST}/libexec:${PATH}"
         ROOT_PATHS=""
         PKG_DIRS=""
@@ -179,9 +179,9 @@ TCEOF
             "${CCACHE_FLAGS[@]}"
         cmake --build /tmp/nix-cross-build -j "$(nproc)"
         cmake --install /tmp/nix-cross-build
-        if [ -x /tmp/nix-result/bin/riurit ]; then
-            mv /tmp/nix-result/bin/riurit /tmp/nix-result/bin/.riurit-wrapped
-            cat << WEOF > /tmp/nix-result/bin/riurit
+        if [ -x /tmp/nix-result/bin/nola ]; then
+            mv /tmp/nix-result/bin/nola /tmp/nix-result/bin/.nola-wrapped
+            cat << WEOF > /tmp/nix-result/bin/nola
 #!/bin/sh
 export ZALOS_OPENH264="\${ZALOS_OPENH264:-${OPENH264_LIB}}"
 export QT_PLUGIN_PATH="${QT_PLUGINS}\${QT_PLUGIN_PATH:+:\$QT_PLUGIN_PATH}"
@@ -189,17 +189,17 @@ export QML2_IMPORT_PATH="${QML_IMPORTS}\${QML2_IMPORT_PATH:+:\$QML2_IMPORT_PATH}
 export QML_IMPORT_PATH="${QML_IMPORTS}\${QML_IMPORT_PATH:+:\$QML_IMPORT_PATH}"
 ${PULSE_BIN:+export PATH="${PULSE_BIN}\${PATH:+:\$PATH}"}
 ${PULSE_LIB:+export LD_LIBRARY_PATH="${PULSE_LIB}\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"}
-exec "\$(dirname "\$0")/.riurit-wrapped" "\$@"
+exec "\$(dirname "\$0")/.nola-wrapped" "\$@"
 WEOF
-            chmod +x /tmp/nix-result/bin/riurit
+            chmod +x /tmp/nix-result/bin/nola
         fi
     else
         nix-build -o /tmp/nix-result -E "import ./default.nix { pkgs = import (builtins.fetchTarball {
             url = \"https://github.com/NixOS/nixpkgs/archive/${NIXPKGS_REV}.tar.gz\"; sha256 = \"${NIXPKGS_HASH}\"; }) { ${PKGS_ARGS} }; }"
     fi
     OUT_ARCH="${NIX_SYSTEM%-linux}"
-    tar -czf "${OUTPUT_DIR}/riurit-${VERSION}-${OUT_ARCH}-nixos.tar.gz" -C /tmp/nix-result .
-    echo "✅ Nix package archive saved: dist/riurit-${VERSION}-${OUT_ARCH}-nixos.tar.gz"
+    tar -czf "${OUTPUT_DIR}/nola-${VERSION}-${OUT_ARCH}-nixos.tar.gz" -C /tmp/nix-result .
+    echo "✅ Nix package archive saved: dist/nola-${VERSION}-${OUT_ARCH}-nixos.tar.gz"
 else
     echo "❌ Neither nix-build nor nix command found."
     exit 1

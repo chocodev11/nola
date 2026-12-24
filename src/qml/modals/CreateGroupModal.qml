@@ -138,7 +138,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.dp(40)
-                radius: Theme.dp(8)
+                radius: Theme.corner(8)
                 color: (ThemeManager.hoverColor)
                 border.color: groupNameInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
                 border.width: groupNameInput.activeFocus ? 2 : 1
@@ -181,7 +181,7 @@ Item {
             id: picker
             Layout.fillWidth: true
             Layout.fillHeight: true
-            searchCornerRadius: Theme.dp(8)
+            searchCornerRadius: Theme.corner(8)
             searchFillColor: ThemeManager.hoverColor
             searchIdleBorderColor: ThemeManager.borderColor
             searchFontPixelSize: Theme.fontSmall

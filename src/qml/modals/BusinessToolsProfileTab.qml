@@ -43,7 +43,7 @@ Flickable {
             property string linkUrl: ""
             Layout.fillWidth: true
             implicitHeight: infoInner.implicitHeight + 16
-            radius: 8
+            radius: Theme.corner(8)
             color: ThemeManager.cardBackgroundColor
             border.width: 0
             ColumnLayout {

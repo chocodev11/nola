@@ -909,7 +909,7 @@ Rectangle {
             required property int index
             width: Theme.dp(56)
             height: Theme.dp(56)
-            radius: Theme.dp(6)
+            radius: Theme.corner(6)
             color: "transparent"
             border.width: thumbTile.index === ImageViewerState.index ? 2 : 0
             border.color: "#FFFFFF"

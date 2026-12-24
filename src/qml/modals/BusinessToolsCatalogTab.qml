@@ -188,7 +188,7 @@ Item {
             visible: catalogTab.catalogFormOpen
             Layout.fillWidth: true
             height: catFormRow.implicitHeight + 16
-            radius: 8
+            radius: Theme.corner(8)
             color: ThemeManager.cardBackgroundColor
             border.width: 0
             RowLayout {
@@ -218,7 +218,7 @@ Item {
             visible: catalogTab.productFormOpen
             Layout.fillWidth: true
             height: formCol.implicitHeight + 20
-            radius: 8
+            radius: Theme.corner(8)
             color: ThemeManager.cardBackgroundColor
             border.width: 0
 
@@ -269,12 +269,12 @@ Item {
                             required property int index
                             width: Theme.dp(64)
                             height: Theme.dp(64)
-                            radius: Theme.dp(6)
+                            radius: Theme.corner(6)
                             color: ThemeManager.surfaceColor
                             border.color: ThemeManager.borderColor
                             ZRoundedImage {
                                 anchors.fill: photoThumb
-                                radius: Theme.dp(6)
+                                radius: Theme.corner(6)
                                 source: photoThumb.modelData
                             }
                             Rectangle {
@@ -309,7 +309,7 @@ Item {
                         visible: ZaloClient.business.canAddProductPhoto
                         width: Theme.dp(64)
                         height: Theme.dp(64)
-                        radius: Theme.dp(6)
+                        radius: Theme.corner(6)
                         color: addPhotoMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.surfaceColor
                         border.color: ThemeManager.borderColor
                         ZIcon {
@@ -376,7 +376,7 @@ Item {
             visible: ZaloClient.business.selectedProductCount > 0
             Layout.fillWidth: true
             height: selectionRow.implicitHeight + Theme.dp(12)
-            radius: Theme.dp(8)
+            radius: Theme.corner(8)
             color: ThemeManager.accentTonalColor
             RowLayout {
                 id: selectionRow
@@ -428,7 +428,7 @@ Item {
                     readonly property bool pSelected: prodRow.modelData.selected
                     width: prodList.width
                     height: Theme.dp(74)
-                    radius: Theme.dp(8)
+                    radius: Theme.corner(8)
                     color: ThemeManager.cardBackgroundColor
                     border.color: Theme.zaloBlue
                     border.width: prodRow.pSelected ? 1 : 0
@@ -448,13 +448,13 @@ Item {
                         Rectangle {
                             width: Theme.dp(52)
                             height: Theme.dp(52)
-                            radius: Theme.dp(6)
+                            radius: Theme.corner(6)
                             color: ThemeManager.mediaPlaceholderColor
                             clip: true
                             ZRoundedImage {
                                 visible: prodRow.pImg !== ""
                                 anchors.fill: parent
-                                radius: Theme.dp(6)
+                                radius: Theme.corner(6)
                                 source: prodRow.pImg
                             }
                             ZIcon {

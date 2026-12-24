@@ -95,7 +95,7 @@ Rectangle {
                                                             - Math.max(0, usageBar.usedKinds - 1) * usageBar.segmentGap)
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(12)
-            radius: Theme.dp(4)
+            radius: Theme.corner(4)
             color: usageBar.usedKinds > 0 ? ThemeManager.hoverClearColor : ThemeManager.hoverColor
 
             Row {
@@ -157,7 +157,7 @@ Rectangle {
                         Rectangle {
                             Layout.preferredWidth: Theme.dp(10)
                             Layout.preferredHeight: Theme.dp(10)
-                            radius: Theme.dp(3)
+                            radius: Theme.corner(3)
                             opacity: kindRow.used ? 1 : 0.35
                             color: usageCard.colorFor(kindRow.itemKey, ThemeManager.isDarkMode)
                         }

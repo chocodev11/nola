@@ -26,7 +26,7 @@ Rectangle {
         property bool active: false
         width: Theme.dp(28)
         height: Theme.dp(28)
-        radius: Theme.dp(4)
+        radius: Theme.corner(4)
         color: "transparent"
         pressedScale: 0.94
         iconColor: tool.active ? Theme.zaloBlue : (tool.pressed ? Theme.zaloBlueHover : (tool.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor))

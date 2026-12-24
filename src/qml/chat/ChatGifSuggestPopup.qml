@@ -26,7 +26,7 @@ ZPopup {
     closePolicy: T.Popup.NoAutoClose
     background: ZSurface {
         border.color: ThemeManager.popupBorderColor
-        radius: Theme.dp(8)
+        radius: Theme.corner(8)
     }
     GridView {
         id: gifSuggestGrid
@@ -50,7 +50,7 @@ ZPopup {
             required property int index
             width: GridView.view.cellWidth
             height: GridView.view.cellHeight
-            radius: Theme.dp(6)
+            radius: Theme.corner(6)
             clip: true
             color: gifSugCell.index === gifSuggestPopup.index || gifSugMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
             AnimatedImage {

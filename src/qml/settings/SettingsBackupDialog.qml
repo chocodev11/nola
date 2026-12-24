@@ -111,7 +111,7 @@ ZDialog {
 
         Layout.fillWidth: true
         implicitHeight: targetRow.implicitHeight + Theme.dp(24)
-        radius: Theme.dp(10)
+        radius: Theme.corner(10)
         opacity: targetOption.available ? 1 : 0.5
         color: targetOption.selected ? Theme.zaloBlueLight : ThemeManager.cardBackgroundColor
         border.width: targetOption.selected || targetOption.activeFocus ? 2 : 1
@@ -312,7 +312,7 @@ ZDialog {
                         TargetOption {
                             objectName: "backupTargetZalos"
                             iconName: "archive"
-                            label: "Ríu Rít"
+                            label: "Nola"
                             hint: I18n.t("Đầy đủ nhất, tệp .zbak không mã hóa nên hãy giữ cẩn thận",
                                          "The most complete, the .zbak file is not encrypted so keep it safe")
                             selected: !root.toPc
@@ -345,7 +345,7 @@ ZDialog {
                         SummaryLine {
                             objectName: "backupSummaryTarget"
                             name: I18n.t("Mở bằng", "Opens in")
-                            value: root.toPc ? "Zalo PC (.zl.zip)" : "Ríu Rít (.zbak)"
+                            value: root.toPc ? "Zalo PC (.zl.zip)" : "Nola (.zbak)"
                         }
                         SummaryLine {
                             name: I18n.t("Dung lượng", "Size")
@@ -433,9 +433,9 @@ ZDialog {
     ZFilePicker {
         id: exportBackupPicker
         fileMode: ZFilePicker.SaveFile
-        title: I18n.t("Lưu tệp sao lưu Ríu Rít", "Save Ríu Rít backup")
-        nameFilters: [I18n.t("Tệp sao lưu Ríu Rít (*.zbak)", "Ríu Rít backups (*.zbak)")]
-        currentFile: ZaloClient.downloadFileUrl("riurit-backup.zbak")
+        title: I18n.t("Lưu tệp sao lưu Nola", "Save Nola backup")
+        nameFilters: [I18n.t("Tệp sao lưu Nola (*.zbak)", "Nola backups (*.zbak)")]
+        currentFile: ZaloClient.downloadFileUrl("nola-backup.zbak")
         onAccepted: {
             root.beginTransfer();
             ZaloClient.dataTransfer.startExport(

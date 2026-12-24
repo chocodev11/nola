@@ -7,7 +7,7 @@
 namespace {
 
 struct IsolatedProfile {
-    QTemporaryDir home{QDir::tempPath() + QStringLiteral("/riurit-test-XXXXXX")};
+    QTemporaryDir home{QDir::tempPath() + QStringLiteral("/nola-test-XXXXXX")};
 
     IsolatedProfile() {
         const QString base = home.path();

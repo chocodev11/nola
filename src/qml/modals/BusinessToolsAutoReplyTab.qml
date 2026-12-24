@@ -104,7 +104,7 @@ Item {
             visible: autoReplyTab.formOpen
             Layout.fillWidth: true
             height: autoFormCol.implicitHeight + 20
-            radius: 8
+            radius: Theme.corner(8)
             color: ThemeManager.cardBackgroundColor
             border.width: 0
 
@@ -150,7 +150,7 @@ Item {
                         visible: !autoReplyTab.editingScopeEditable
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: I18n.t("%1 (Ríu Rít chưa hỗ trợ đổi đối tượng này)", "%1 (Ríu Rít can't change this audience yet)").arg(autoReplyTab.editingScopeLabel)
+                        text: I18n.t("%1 (Nola chưa hỗ trợ đổi đối tượng này)", "%1 (Nola can't change this audience yet)").arg(autoReplyTab.editingScopeLabel)
                         font.pixelSize: Theme.fontSmall
                     }
                 }
@@ -248,7 +248,7 @@ Item {
                     readonly property int rEndMinute: ruleRow.modelData.endMinute
                     width: autoList.width
                     height: ruleInner.implicitHeight + 20
-                    radius: 8
+                    radius: Theme.corner(8)
                     color: ThemeManager.cardBackgroundColor
                     border.width: 0
 

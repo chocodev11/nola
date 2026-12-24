@@ -30,7 +30,7 @@ ZPopup {
     }
     background: Rectangle {
         color: ThemeManager.surfaceColor
-        radius: 12
+        radius: Theme.corner(12)
         border.color: ThemeManager.popupBorderColor
     }
     contentItem: ColumnLayout {

@@ -19,7 +19,7 @@ ZSurface {
     readonly property string desc: ecardCard.extra.desc
     implicitWidth: Math.min(340, ecardCard.listWidth - 48)
     implicitHeight: ecardCol.implicitHeight + 24
-    radius: 12
+    radius: Theme.corner(12)
     function prefetch(): void {
         if (ecardCard.suggest) ZaloClient.stickers.loadBirthdayStickers();
         else if (ecardCard.stickerCount > 0) ZaloClient.prefetchStickers(ecardCard.stickers);
@@ -85,7 +85,7 @@ ZSurface {
                 required property StickerEntryView modelData
                 width: Theme.dp(64)
                 height: Theme.dp(64)
-                radius: Theme.dp(8)
+                radius: Theme.corner(8)
                 color: ecardStickerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                 Image {
                     anchors.fill: parent

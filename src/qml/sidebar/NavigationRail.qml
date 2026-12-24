@@ -25,6 +25,8 @@ Rectangle {
     component RailButton: Rectangle {
         id: btn
         property string icon: ""
+        property string activeIcon: btn.icon
+        property bool outline: false
         property string tip: ""
         property bool active: false
         property int badge: 0
@@ -34,7 +36,7 @@ Rectangle {
         Layout.alignment: Qt.AlignHCenter
         Layout.preferredWidth: root.compact ? Theme.dp(40) : Theme.dp(44)
         Layout.preferredHeight: root.compact ? Theme.dp(40) : Theme.dp(44)
-        radius: Theme.dp(14)
+        radius: Theme.corner(14)
         color: "transparent"
         Accessible.role: Accessible.PageTab
         Accessible.name: btn.tip
@@ -64,9 +66,10 @@ Rectangle {
 
         ZIcon {
             anchors.centerIn: parent
-            name: btn.icon
+            name: btn.active ? btn.activeIcon : btn.icon
+            filled: btn.active && !btn.outline
             size: root.iconSize
-            color: btn.active ? (ThemeManager.isDarkMode ? ThemeManager.railForegroundColor : ThemeManager.accentColor) : ThemeManager.railForegroundColor
+            color: ThemeManager.railForegroundColor
             opacity: ThemeManager.isDarkMode && !btn.active && !btnMouse.containsMouse ? 0.75 : 1.0
         }
 
@@ -76,21 +79,21 @@ Rectangle {
             Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
             anchors.top: btn.top
             anchors.right: btn.right
-            anchors.topMargin: 2
-            anchors.rightMargin: 2
+            anchors.topMargin: -Theme.dp(3)
+            anchors.rightMargin: -Theme.dp(4)
             height: Theme.dp(20)
             width: Math.max(Theme.dp(20), badgeText.implicitWidth + Theme.dp(10))
             radius: Theme.dp(10)
             color: Theme.badgeRed
             border.color: root.color
-            border.width: 1.5
+            border.width: 2
 
             ZText {
                 id: badgeText
                 anchors.centerIn: parent
                 text: btn.badge > 99 ? "99+" : btn.badge
                 color: "#FFFFFF"
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: Theme.fontCaption
                 font.weight: Font.DemiBold
             }
         }
@@ -139,7 +142,7 @@ Rectangle {
             anchors.centerIn: parent
             width: root.compact ? Theme.dp(40) : Theme.dp(44)
             height: width
-            radius: root.folderStyle === "squircle" ? Theme.dp(12) : width / 2
+            radius: root.folderStyle === "squircle" ? Theme.corner(12) : width / 2
             color: {
                 if (root.folderStyle === "outline")
                     return folder.active ? ThemeManager.railSurfaceActiveTint : (folderMouse.containsMouse ? ThemeManager.railSurfaceTint : ThemeManager.railHoverClearColor);
@@ -293,7 +296,8 @@ Rectangle {
         }
 
         RailButton {
-            icon: "chat"
+            icon: "rail_chat"
+            activeIcon: "rail_chat_on"
             tip: I18n.t("Tin nhắn", "Messages")
             active: root.currentTab === "messages" && (!root.foldersShown || ZaloClient.conversationModel.labelFilter === 0)
                     && !(ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === ZaloClient.myCloudId)
@@ -305,7 +309,7 @@ Rectangle {
         }
 
         RailButton {
-            icon: "my_docs"
+            icon: "rail_docs"
             tip: I18n.t("Tài liệu của tôi", "My Documents")
             active: root.currentTab === "cloud" || (root.currentTab === "messages" && ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === ZaloClient.myCloudId)
             onClicked: {
@@ -315,7 +319,7 @@ Rectangle {
 
         RailButton {
             objectName: "contactsRailButton"
-            icon: "contacts"
+            icon: "rail_contacts"
             tip: I18n.t("Danh bạ", "Contacts")
             active: root.currentTab === "contacts"
             badge: ZaloClient.unreadFriendRequestCount
@@ -329,7 +333,8 @@ Rectangle {
 
         RailButton {
             id: snipButton
-            icon: "screenshot"
+            icon: "rail_snip"
+            outline: true
             tip: I18n.t("Chụp màn hình", "Capture screenshot") + (ZaloClient.screenshotShortcut.count > 0 ? " (" + ZaloClient.screenshotShortcut.primary + ")" : "")
             active: snipMenu.opened
             onHoveredChanged: {
@@ -391,7 +396,7 @@ Rectangle {
 
         RailButton {
             visible: ZaloClient.showKikiButton
-            icon: "kiki"
+            icon: "rail_kiki"
             tip: I18n.t("Trợ lý Kiki", "Kiki Assistant")
             active: root.currentTab === "kiki"
             badge: 0
@@ -403,7 +408,8 @@ Rectangle {
         RailButton {
             id: bizButton
             visible: ZaloClient.showBusinessButton
-            icon: "biz_tools"
+            icon: "rail_biz"
+            outline: true
             tip: I18n.t("Công cụ zBusiness", "zBusiness Tools")
             active: bizMenu.opened
             onHoveredChanged: {
@@ -661,7 +667,7 @@ Rectangle {
 
                 ZMenuRow {
                     icon: "screenshot"
-                    label: I18n.t("Chụp cửa sổ Ríu Rít", "Capture Ríu Rít window")
+                    label: I18n.t("Chụp cửa sổ Nola", "Capture Nola window")
                     shortcut: ZaloClient.shortcuts.primaryText("app.screenshotWindow")
                     onTriggered: {
                         snipMenu.close();
@@ -681,7 +687,7 @@ Rectangle {
 
                 ZMenuRow {
                     icon: "crop"
-                    label: I18n.t("Chụp màn hình kèm Ríu Rít", "Capture screen with Ríu Rít")
+                    label: I18n.t("Chụp màn hình kèm Nola", "Capture screen with Nola")
                     onTriggered: {
                         snipMenu.close();
                         ZaloClient.screenshot.captureRegion(false);
@@ -690,7 +696,7 @@ Rectangle {
 
                 ZMenuRow {
                     icon: "crop"
-                    label: I18n.t("Chụp màn hình ẩn Ríu Rít", "Capture screen hiding Ríu Rít")
+                    label: I18n.t("Chụp màn hình ẩn Nola", "Capture screen hiding Nola")
                     onTriggered: {
                         snipMenu.close();
                         ZaloClient.screenshot.captureRegion(true);

@@ -14,7 +14,7 @@ Rectangle {
 
     width: Theme.dp(76)
     height: Theme.dp(52)
-    radius: Theme.dp(8)
+    radius: Theme.corner(8)
     color: ThemeManager.chatBackgroundColor
     Accessible.role: Accessible.RadioButton
     Accessible.name: tile.label
@@ -35,7 +35,7 @@ Rectangle {
         y: Theme.dp(12)
         width: Theme.dp(32)
         height: Theme.dp(10)
-        radius: Theme.dp(4)
+        radius: Theme.corner(4)
         color: ThemeManager.chatBubbleTheir
     }
 
@@ -46,7 +46,7 @@ Rectangle {
         y: Theme.dp(29)
         width: Theme.dp(28)
         height: Theme.dp(10)
-        radius: Theme.dp(4)
+        radius: Theme.corner(4)
         color: ThemeManager.chatBubbleMine
     }
 

@@ -36,10 +36,10 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-set(APP_NAME "Ríu Rít")
-set(APP_ASCII_NAME "RiuRit")
-set(APP_SLUG "riurit")
-set(APP_ID "io.github.chocodev11.riurit")
+set(APP_NAME "Nola")
+set(APP_ASCII_NAME "Nola")
+set(APP_SLUG "nola")
+set(APP_ID "io.github.chocodev11.nola")
 configure_file(src/core/app_identity.h.in generated/app_identity.h @ONLY)
 include_directories(${CMAKE_CURRENT_BINARY_DIR}/generated)
 
@@ -695,6 +695,7 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsTileFlow.qml
         src/qml/settings/SettingsRow.qml
         src/qml/settings/SettingsToggleRow.qml
+        src/qml/settings/SettingsCustomizeSection.qml
         src/qml/settings/SettingsGroupCard.qml
         src/qml/settings/SettingsSegmentedOption.qml
         src/qml/settings/SettingsBackgroundTile.qml
@@ -807,8 +808,8 @@ qt_add_qml_module(zalos_app
         src/qml/modals/BusinessToolsAutoReplyTab.qml
         src/qml/modals/BusinessToolsPackageTab.qml
     RESOURCES
-        assets/icons/riurit.svg
-        assets/icons/riurit-symbolic.svg
+        assets/icons/nola.svg
+        assets/icons/nola-symbolic.svg
         assets/brand/cat-asleep.svg
         assets/brand/cat-hello.svg
         assets/brand/wordmark-dark.svg

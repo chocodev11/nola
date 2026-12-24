@@ -16,7 +16,7 @@ Item {
     Rectangle {
         id: plate
         anchors.fill: parent
-        radius: Theme.dp(6)
+        radius: Theme.corner(6)
         color: Theme.logoPlate
         border.color: ThemeManager.borderColor
         border.width: 1

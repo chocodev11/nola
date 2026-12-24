@@ -76,7 +76,7 @@ Rectangle {
                 anchors.centerIn: body
                 width: Math.min(body.width - Theme.dp(40), Theme.dp(640))
                 height: Math.min(body.height - Theme.dp(40), Theme.dp(460))
-                radius: Theme.dp(12)
+                radius: Theme.corner(12)
                 clip: true
 
                 Column {
@@ -98,7 +98,7 @@ Rectangle {
                             x: previewRow.mine ? previewBody.width - previewRow.width : 0
                             width: previewBody.width * previewRow.w
                             height: Theme.dp(previewRow.h)
-                            radius: Theme.dp(12)
+                            radius: Theme.corner(12)
                             color: previewRow.mine ? ThemeManager.accentTonalColor : ThemeManager.inputFillColor
                         }
                     }
@@ -122,7 +122,7 @@ Rectangle {
                     anchors.centerIn: previewFrame
                     width: Math.min(previewFrame.width - Theme.dp(40), Theme.dp(380))
                     height: statusColumn.implicitHeight + Theme.dp(40)
-                    radius: Theme.dp(12)
+                    radius: Theme.corner(12)
                     color: ThemeManager.surfaceAlpha96Color
                     border.color: ThemeManager.borderColor
                     border.width: 1

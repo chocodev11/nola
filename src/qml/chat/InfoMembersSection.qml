@@ -72,7 +72,7 @@ ColumnLayout {
                 && (section.myRole === "owner" || (section.myRole === "admin" && memberRow.memberRole === "member"))
             width: membersList.width
             height: Math.max(Theme.dp(44), memberRowLayout.implicitHeight + Theme.dp(8))
-            radius: Theme.dp(6)
+            radius: Theme.corner(6)
             color: memberHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
             HoverHandler { id: memberHover }
 

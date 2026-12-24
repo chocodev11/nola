@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 FROM docker.io/library/alpine:3.25.1
 
-LABEL maintainer="RiuRit Contributors"
-LABEL description="Alpine 3.25.1 (musl libc) + Qt 6.12.1 build and CTest environment for RiuRit"
+LABEL maintainer="Nola Contributors"
+LABEL description="Alpine 3.25.1 (musl libc) + Qt 6.12.1 build and CTest environment for Nola"
 
 ENV QT_QPA_PLATFORM=offscreen
 

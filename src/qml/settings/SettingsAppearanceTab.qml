@@ -622,7 +622,7 @@ ColumnLayout {
                                     id: svField
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: Theme.dp(140)
-                                    radius: Theme.dp(6)
+                                    radius: Theme.corner(6)
                                     clip: true
                                     color: customAccentPopup.hueHex
 
@@ -752,6 +752,12 @@ ColumnLayout {
         }
     }
 
+    SettingsCustomizeSection {
+        objectName: "customizeSection"
+        Layout.fillWidth: true
+        compact: appearanceTab.compact
+    }
+
     ColumnLayout {
         objectName: "windowFrameSection"
         Layout.fillWidth: true
@@ -759,9 +765,9 @@ ColumnLayout {
 
         SettingsToggleRow {
             objectName: "customWindowFrameRow"
-            title: I18n.t("Dùng khung cửa sổ của Ríu Rít", "Use Ríu Rít window frame")
+            title: I18n.t("Dùng khung cửa sổ của Nola", "Use Nola window frame")
             subtitle: I18n.t("Tự vẽ thanh tiêu đề và nút điều khiển cửa sổ, bật nếu thiếu thanh tiêu đề",
-                             "Draw Ríu Rít's own title bar and window controls; enable if the window lacks one")
+                             "Draw Nola's own title bar and window controls; enable if the window lacks one")
             checked: ZaloClient.customWindowFrame
             onToggled: function(value: bool): void { ZaloClient.customWindowFrame = value; }
         }
@@ -787,8 +793,8 @@ ColumnLayout {
                 ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: I18n.t("Cần khởi động lại Ríu Rít để đổi khung cửa sổ",
-                                 "Restart Ríu Rít to change the window frame")
+                    text: I18n.t("Cần khởi động lại Nola để đổi khung cửa sổ",
+                                 "Restart Nola to change the window frame")
                     font.pixelSize: Theme.fontSmall
                 }
 

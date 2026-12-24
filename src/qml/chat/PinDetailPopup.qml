@@ -47,7 +47,7 @@ ZPopup {
     modal: true
     padding: 16
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-    background: Rectangle { color: ThemeManager.surfaceColor; radius: 12; border.color: ThemeManager.popupBorderColor }
+    background: Rectangle { color: ThemeManager.surfaceColor; radius: Theme.corner(12); border.color: ThemeManager.popupBorderColor }
     contentItem: ColumnLayout {
         id: pinDetailColumn
         spacing: 12
@@ -105,7 +105,7 @@ ZPopup {
             Rectangle {
                 anchors.fill: parent
                 visible: !pinDetailPopup.imageShown
-                radius: 8
+                radius: Theme.corner(8)
                 color: Theme.mediaPlaceholder
                 Column {
                     id: pinImagePlaceholderCol

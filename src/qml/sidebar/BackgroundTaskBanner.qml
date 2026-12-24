@@ -15,7 +15,7 @@ Rectangle {
 
     visible: banner.phoneActive || banner.transferActive
     implicitHeight: bannerCol.implicitHeight + Theme.dp(16)
-    radius: Theme.dp(8)
+    radius: Theme.corner(8)
     color: bannerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.cardBackgroundColor
 
     Accessible.role: Accessible.Button
@@ -78,8 +78,8 @@ Rectangle {
         ZText {
             Layout.fillWidth: true
             elide: Text.ElideRight
-            text: I18n.t("Bạn vẫn dùng Ríu Rít bình thường được. Bấm để xem chi tiết.",
-                         "You can keep using Ríu Rít. Click for details.")
+            text: I18n.t("Bạn vẫn dùng Nola bình thường được. Bấm để xem chi tiết.",
+                         "You can keep using Nola. Click for details.")
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
         }

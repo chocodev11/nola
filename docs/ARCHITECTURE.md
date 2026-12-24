@@ -1,8 +1,8 @@
 # Architecture
 
-Ríu Rít is a native Linux client for Zalo, written in C++20 with Qt 6 and QML. A C++ core talks to Zalo's servers and
-keeps local data, and QML draws the interface on top of it. Calls run in two helper processes, `riurit-call` and
-`riurit-call-audio`, which start with a call and exit when it ends. This page maps the source tree so a contributor
+Nola is a native Linux client for Zalo, written in C++20 with Qt 6 and QML. A C++ core talks to Zalo's servers and
+keeps local data, and QML draws the interface on top of it. Calls run in two helper processes, `nola-call` and
+`nola-call-audio`, which start with a call and exit when it ends. This page maps the source tree so a contributor
 can find the right place for a change. Build and test steps are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Source map
@@ -23,7 +23,7 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 | `src/core/platform/` | Desktop integration: tray icon (StatusNotifierItem), notifications, XDG portals for file dialogs, screen capture and background mode, theme and font detection, printing, and the media-controls bus. |
 | `src/core/views/` | View-model objects that QML binds to, including typed per-row views (`map_views.h`) that read one list row each. |
 | `src/qml/` | Interface: `auth`, `call`, `chat`, `sidebar`, `settings`, `modals`, and `common` (shared controls and the `I18n` helper). |
-| `engines/zcall-cpp/` | Call engine programs `riurit-call` (signalling and media transport) and `riurit-call-audio` (audio), their tests, and vendored Opus. |
+| `engines/zcall-cpp/` | Call engine programs `nola-call` (signalling and media transport) and `nola-call-audio` (audio), their tests, and vendored Opus. |
 | `packaging/` | Per-format build scripts and images: AppImage, `.deb`, `.rpm`, Nix, Flatpak and Snap. |
 | `scripts/` | Release helpers, package test drivers and the version bump script. |
 | `tests/` | Qt Test suites for the app. `engines/zcall-cpp/tests/` holds the call engine tests. |
@@ -42,7 +42,7 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
   crashing the app. Requests to Zalo's own API stay on Qt; without libcurl everything falls back to Qt.
 - **Freedesktop integration.** Tray, notifications, file dialogs, screen capture and background start use the
   standard D-Bus interfaces and XDG portals, so the app follows the desktop's own look and sandbox rules.
-- **Local data only.** Ríu Rít has no servers of its own. The session and the message database stay on the user's
+- **Local data only.** Nola has no servers of its own. The session and the message database stay on the user's
   computer. The app connects to Zalo, to map providers for location previews and, in builds that set one, to the
   update manifest address.
 - **Honest features.** Features that cannot be verified against a live account are labelled as such in the interface

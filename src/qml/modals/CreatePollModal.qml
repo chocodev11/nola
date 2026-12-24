@@ -236,7 +236,7 @@ Item {
                     id: settingsCard
                     Layout.fillWidth: true
                     implicitHeight: settingsColumn.implicitHeight
-                    radius: Theme.dp(8)
+                    radius: Theme.corner(8)
                     color: "transparent"
                     border.color: ThemeManager.borderColor
                     border.width: 1

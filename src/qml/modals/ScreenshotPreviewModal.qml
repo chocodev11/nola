@@ -125,7 +125,7 @@ Item {
             return I18n.t("Bấm vào ảnh để nhập chữ, Enter để xong", "Click the image to type, Enter to finish");
         }
         if (ZaloClient.screenshot.captureMode === "window_region" && !ZaloClient.screenshot.hasCrop) {
-            return I18n.t("Kéo chuột trên ảnh để chọn vùng cửa sổ Ríu Rít cần chụp", "Drag across the image to select a region of the Ríu Rít window");
+            return I18n.t("Kéo chuột trên ảnh để chọn vùng cửa sổ Nola cần chụp", "Drag across the image to select a region of the Nola window");
         }
         return I18n.t("Kéo chuột trên ảnh để cắt vùng mong muốn", "Drag across the image to crop the selected region");
     }
@@ -141,7 +141,7 @@ Item {
     }
 
     function openSaveDialog(): void {
-        savePicker.currentFile = ZaloClient.timestampedDownloadFileUrl("riurit-screenshot.png");
+        savePicker.currentFile = ZaloClient.timestampedDownloadFileUrl("nola-screenshot.png");
         savePicker.open();
     }
 
@@ -229,7 +229,7 @@ Item {
 
             Rectangle {
                 visible: ZaloClient.screenshot.imageWidth > 0 && ZaloClient.screenshot.imageHeight > 0
-                radius: Theme.dp(10)
+                radius: Theme.corner(10)
                 color: ThemeManager.cardBackgroundColor
                 border.color: ThemeManager.borderColor
                 border.width: 1
@@ -400,7 +400,7 @@ Item {
                 y: selectionBox.y > Theme.dp(32) ? selectionBox.y - height - Theme.dp(4) : selectionBox.y + Theme.dp(4)
                 implicitWidth: dragDimText.implicitWidth + Theme.dp(12)
                 implicitHeight: Theme.dp(22)
-                radius: Theme.dp(4)
+                radius: Theme.corner(4)
                 color: "#CC0F172A"
 
                 ZText {

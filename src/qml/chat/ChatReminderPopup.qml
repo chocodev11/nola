@@ -67,7 +67,7 @@ ZPopup {
                 color: ThemeManager.inputFillColor
                 border.color: scheduleContentInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
                 border.width: 1
-                radius: 4
+                radius: Theme.corner(4)
             }
         }
 
@@ -93,7 +93,7 @@ ZPopup {
                     required property int hour
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(28)
-                    radius: Theme.dp(4)
+                    radius: Theme.corner(4)
                     enabled: !TextUtils.isBlank(scheduleContentInput.text)
                     opacity: enabled ? 1 : 0.5
                     color: schedMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
@@ -121,8 +121,8 @@ ZPopup {
         ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: I18n.t("Tin nhắn được gửi từ máy này, nên Ríu Rít cần đang mở và đăng nhập vào thời điểm đó.",
-                         "The message is sent from this computer, so Ríu Rít must be running and signed in at that time.")
+            text: I18n.t("Tin nhắn được gửi từ máy này, nên Nola cần đang mở và đăng nhập vào thời điểm đó.",
+                         "The message is sent from this computer, so Nola must be running and signed in at that time.")
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
         }

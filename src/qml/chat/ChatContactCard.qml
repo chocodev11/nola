@@ -93,7 +93,7 @@ Rectangle {
             anchors.centerIn: cardAvatar
             width: cardAvatar.width + Theme.dp(6)
             height: cardAvatar.height + Theme.dp(6)
-            radius: width / 2
+            radius: Theme.avatarCorner(width)
             color: ThemeManager.surfaceColor
         }
 

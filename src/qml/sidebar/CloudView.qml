@@ -311,7 +311,7 @@ Rectangle {
 
                     width: cloudList.width
                     height: Theme.dp(62)
-                    radius: Theme.dp(10)
+                    radius: Theme.corner(10)
                     color: itemCard.picked ? ThemeManager.accentTonalColor
                            : ((cardHover.hovered || (ListView.isCurrentItem && cloudList.activeFocus))
                               ? ThemeManager.hoverColor : ThemeManager.surfaceColor)
@@ -330,7 +330,7 @@ Rectangle {
                             Layout.minimumWidth: thumbWidth
                             Layout.maximumWidth: thumbWidth
                             height: itemCard.itemType === "file" ? Theme.dp(48) : Theme.dp(42)
-                            radius: Theme.dp(8)
+                            radius: Theme.corner(8)
                             color: itemCard.itemType === "file" || itemCard.itemType === "bank" ? ThemeManager.hoverClearColor : ThemeManager.hoverColor
                             clip: true
 
@@ -362,7 +362,7 @@ Rectangle {
                                 visible: itemCard.itemType === "file"
                                 width: Theme.dp(40)
                                 height: Theme.dp(48)
-                                radius: Theme.dp(6)
+                                radius: Theme.corner(6)
                                 color: Theme.fileTypeColor(TextUtils.fileExtension(itemCard.title))
 
                                 ZText {

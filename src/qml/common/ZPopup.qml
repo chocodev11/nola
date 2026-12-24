@@ -24,6 +24,6 @@ T.Popup {
     onHeightChanged: if (popup.opened) popup.snapEdges()
     background: ZSurface {
         border.color: ThemeManager.popupBorderColor
-        radius: Theme.dp(8)
+        radius: Theme.corner(8)
     }
 }

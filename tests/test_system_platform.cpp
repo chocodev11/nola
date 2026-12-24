@@ -404,7 +404,7 @@ private slots:
         QCOMPARE(MediaUtils::timestampedFileName(QStringLiteral("photo.sample.jpg"), when),
                  QStringLiteral("photo.sample_20260304_050607.jpg"));
         QCOMPARE(MediaUtils::timestampedFileName(QStringLiteral("noext"), when), QStringLiteral("noext_20260304_050607"));
-        QCOMPARE(MediaUtils::timestampedFileName(QStringLiteral("  "), when), QStringLiteral("riurit_20260304_050607"));
+        QCOMPARE(MediaUtils::timestampedFileName(QStringLiteral("  "), when), QStringLiteral("nola_20260304_050607"));
 
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -549,8 +549,8 @@ private slots:
         env.insert("LD_LIBRARY_PATH", "/tmp/.mount_fixture/usr/lib/qt6-fallback/lib:/tmp/.mount_fixture/usr/lib:/usr/local/lib");
         env.insert("PATH", "/tmp/.mount_fixture/usr/bin:/usr/bin");
         env.insert("XDG_DATA_DIRS", "/tmp/.mount_fixture/usr/share:/usr/share");
-        env.insert("QT_PLUGIN_PATH", "/usr/lib/riurit/qt6/plugins");
-        env.insert("QML_IMPORT_PATH", "/usr/lib/riurit/qt6/qml");
+        env.insert("QT_PLUGIN_PATH", "/usr/lib/nola/qt6/plugins");
+        env.insert("QML_IMPORT_PATH", "/usr/lib/nola/qt6/qml");
         env.insert("GLIBC_TUNABLES", "glibc.malloc.arena_max=2");
         env.insert("ZALOS_BUNDLED_QT", "1");
         env.insert("HOME", "/home/fixture");
@@ -563,7 +563,7 @@ private slots:
             QVERIFY2(!out.contains(QString::fromLatin1(key)), key);
 
         QProcessEnvironment deb;
-        deb.insert("LD_LIBRARY_PATH", "/usr/lib/riurit/qt6/lib");
+        deb.insert("LD_LIBRARY_PATH", "/usr/lib/nola/qt6/lib");
         const QProcessEnvironment debOut = Zalos::Core::Fs::FileUtils::launchEnvironment(deb);
         QVERIFY(!debOut.contains("LD_LIBRARY_PATH"));
         QVERIFY(!debOut.value("PATH").isEmpty());

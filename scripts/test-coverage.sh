@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-IMAGE="${ZALOS_TEST_IMAGE:-localhost/riurit-ubuntu:24.04}"
+IMAGE="${ZALOS_TEST_IMAGE:-localhost/nola-ubuntu:24.04}"
 ENGINE="${CONTAINER_ENGINE:-podman}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 MIN_LINE="${ZALOS_COVERAGE_MIN:-0}"

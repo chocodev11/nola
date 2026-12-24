@@ -82,7 +82,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Rectangle {
                     visible: bankCardBox.binBank > 0
-                    radius: 4
+                    radius: Theme.corner(4)
                     color: ThemeManager.hoverColor
                     implicitWidth: binLbl.implicitWidth + 8
                     implicitHeight: binLbl.implicitHeight + 4

@@ -131,7 +131,7 @@ Rectangle {
                         elide: Text.ElideRight
                     }
                     background: Rectangle {
-                        radius: Theme.dp(4)
+                        radius: Theme.corner(4)
                         color: soundDel.highlighted ? ThemeManager.hoverColor
                              : (soundCombo.currentIndex === soundDel.index ? ThemeManager.selectedColor : ThemeManager.hoverClearColor)
                     }

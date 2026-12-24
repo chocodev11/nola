@@ -1832,7 +1832,7 @@ int MessageModel::jumboEmojiSizeFor(const QString& text, qreal uiScale) {
 }
 
 void MessageModel::setUiScale(qreal scale) {
-    const qreal clamped = qBound(0.8, scale, 1.5);
+    const qreal clamped = qBound(0.6, scale, 2.4);
     if (qAbs(clamped - m_uiScale) < 0.001) return;
     m_uiScale = clamped;
     invalidateRichText();

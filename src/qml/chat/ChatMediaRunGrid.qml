@@ -90,13 +90,13 @@ Item {
                 id: stickerPlaceholder
                 anchors.fill: tile
                 visible: tile.sticker && tileSticker.status !== Image.Ready
-                radius: 12
+                radius: Theme.corner(12)
                 color: Theme.mediaPlaceholder
                 ZIcon { anchors.centerIn: stickerPlaceholder; name: "sticker"; size: 28; color: ThemeManager.secondaryTextColor }
             }
             Rectangle {
                 anchors.fill: tile
-                radius: 8
+                radius: Theme.corner(8)
                 color: Theme.mediaHover
                 visible: tileMouse.containsMouse && !tile.sticker
             }

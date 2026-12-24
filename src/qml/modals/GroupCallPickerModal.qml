@@ -77,7 +77,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             maxCount: root.maxOthers
-            searchCornerRadius: Theme.dp(8)
+            searchCornerRadius: Theme.corner(8)
             searchFillColor: ThemeManager.hoverColor
             searchIdleBorderColor: ThemeManager.borderColor
             searchFontPixelSize: Theme.fontSmall

@@ -33,7 +33,7 @@ ColumnLayout {
         visible: card.mediaUrl !== "" && linkPreviewImg.status !== Image.Error
         Layout.fillWidth: true
         Layout.preferredHeight: visible ? 150 : 0
-        radius: Theme.dp(6)
+        radius: Theme.corner(6)
         color: Theme.mediaPlaceholder
         clip: true
         Loader {

@@ -5,7 +5,7 @@ WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
 . "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
 
 zalos_banner
-echo "📦 Building RiuRit .deb (Qt 6.12.1 + QML AOT)"
+echo "📦 Building Nola .deb (Qt 6.12.1 + QML AOT)"
 zalos_banner
 
 BUILD_DIR="${WORKSPACE_DIR}/build-deb"
@@ -19,7 +19,7 @@ case "${ZALOS_TARGET_ARCH:-$(dpkg --print-architecture)}" in
     *) ARCH="$(dpkg --print-architecture)" ;;
 esac
 . /etc/os-release
-DEB_NAME="riurit_${ZALOS_VERSION}-${REVISION}.ubuntu${VERSION_ID}_${ARCH}.deb"
+DEB_NAME="nola_${ZALOS_VERSION}-${REVISION}.ubuntu${VERSION_ID}_${ARCH}.deb"
 QT_ROOT="${QT_ROOT:-/opt/qt6}"
 
 mkdir -p "${OUTPUT_DIR}"
@@ -27,7 +27,7 @@ mkdir -p "${OUTPUT_DIR}"
 zalos_build_jobs
 
 if [ "${ZALOS_DEB_PACK_ONLY:-0}" != "1" ]; then
-    echo "==> Configuring and compiling RiuRit (Qt 6.12.1 + QML AOT)..."
+    echo "==> Configuring and compiling Nola (Qt 6.12.1 + QML AOT)..."
     CMAKE_ARGS=(
         -B "${BUILD_DIR}" -S "${WORKSPACE_DIR}" -G Ninja
         -DCMAKE_BUILD_TYPE=Release
@@ -50,9 +50,9 @@ if [ "${ZALOS_DEB_PACK_ONLY:-0}" != "1" ]; then
     echo "==> Bundling surgical Qt 6.12.1 runtime..."
     bash "${WORKSPACE_DIR}/packaging/common/bundle-qt6.sh" \
         "${QT_ROOT}" \
-        "${PKG_DIR}/usr/lib/riurit/qt6" \
+        "${PKG_DIR}/usr/lib/nola/qt6" \
         "${PKG_DIR}/usr/bin" \
-        "${PKG_DIR}/usr/libexec/riurit" \
+        "${PKG_DIR}/usr/libexec/nola" \
         --build-icu-shim
 
     PKG_DEPENDS="libc6 (>= 2.38), libstdc++6 (>= 13), libgl1, libegl1, libfontconfig1, libfreetype6, \
@@ -64,10 +64,10 @@ libicu76 | libicu74 | libicu72 | libicu71 | libicu70 | libicu78 | libicu77 | lib
     INSTALLED_SIZE=$(du -sk "${PKG_DIR}" | cut -f1)
     mkdir -p "${PKG_DIR}/DEBIAN"
     cat > "${PKG_DIR}/DEBIAN/control" <<CONTROL
-Package: riurit
+Package: nola
 Version: ${ZALOS_VERSION}-${REVISION}.ubuntu${VERSION_ID}
 Architecture: ${ARCH}
-Maintainer: RiuRit Contributors <noreply@riurit.invalid>
+Maintainer: Nola Contributors <noreply@nola.invalid>
 Installed-Size: ${INSTALLED_SIZE}
 Section: net
 Priority: optional
@@ -75,10 +75,10 @@ Depends: ${PKG_DEPENDS}
 Recommends: libopenh264-7 | libopenh264-8
 Suggests: cups-client
 Description: Native Qt6 (C++/QML AOT) messaging client for Zalo on Linux
- Ríu Rít is an unofficial open-source Qt 6 desktop client for Zalo with bundled Qt 6.12
+ Nola is an unofficial open-source Qt 6 desktop client for Zalo with bundled Qt 6.12
  and QML AOT compilation: zero system Qt dependency across distributions.
- Calls run on the bundled C++ call engine (riurit-call and riurit-call-audio in
- /usr/libexec/riurit). OpenH264 video codec is never bundled.
+ Calls run on the bundled C++ call engine (nola-call and nola-call-audio in
+ /usr/libexec/nola). OpenH264 video codec is never bundled.
 CONTROL
 fi
 

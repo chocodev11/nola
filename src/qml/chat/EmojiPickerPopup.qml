@@ -9,7 +9,7 @@ ZSurface {
     readonly property bool searchFocused: emojiSearch.activeFocus || gifSearch.activeFocus || stickerSearch.activeFocus
     width: parent ? Math.min(Theme.dp(380), parent.width - Theme.dp(32)) : Theme.dp(380)
     height: Math.min(parent ? parent.height - Theme.dp(32) : Theme.dp(420), Theme.dp(420))
-    radius: Theme.dp(12)
+    radius: Theme.corner(12)
     clip: true
 
     signal emojiSelected(string emoji)
@@ -246,7 +246,7 @@ ZSurface {
                                 readonly property string icon: emojiCell.modelData.icon
                                 width: emojiListContainer.cellSize
                                 height: Theme.dp(40)
-                                radius: Theme.dp(8)
+                                radius: Theme.corner(8)
                                 color: (emojiMouse.containsMouse || (rowDelegate.index === emojiSectionList.keyRow && emojiCell.index === emojiSectionList.keyCol && emojiSectionList.activeFocus)) ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
                                 Text {
@@ -389,7 +389,7 @@ ZSurface {
                     required property string url
                     width: gifGrid.cellWidth
                     height: gifGrid.cellHeight
-                    radius: 8
+                    radius: Theme.corner(8)
                     color: gifMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     readonly property bool inView: gifCell.y + gifCell.height > gifGrid.contentY
                                                    && gifCell.y < gifGrid.contentY + gifGrid.height
@@ -564,7 +564,7 @@ ZSurface {
                     required property var stickerData
                     width: stickerGrid.cellWidth
                     height: stickerGrid.cellHeight
-                    radius: 8
+                    radius: Theme.corner(8)
                     color: stickerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZSticker {
                         anchors.fill: parent
@@ -633,7 +633,7 @@ ZSurface {
                 readonly property bool active: ZaloClient.stickers.searchQuery === "" && ZaloClient.stickers.currentCategory === pack.packId
                 width: Theme.dp(40)
                 height: Theme.dp(40)
-                radius: Theme.dp(8)
+                radius: Theme.corner(8)
                 color: pack.active ? ThemeManager.selectedColor : (packMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
                 ZIcon {
                     visible: pack.packId === -1

@@ -125,9 +125,9 @@ struct Fixture {
 
     Fixture() { write(appPath(), "old-package"); }
 
-    QString appPath() const { return dir.filePath(QStringLiteral("RiuRit.AppImage")); }
+    QString appPath() const { return dir.filePath(QStringLiteral("Nola.AppImage")); }
     QString updates() const { return dir.filePath(QStringLiteral("updates")); }
-    QString downloaded() const { return updates() + QStringLiteral("/RiuRit-2.0.0.AppImage"); }
+    QString downloaded() const { return updates() + QStringLiteral("/Nola-2.0.0.AppImage"); }
 
     UpdateConfig config() {
         UpdateConfig config;
@@ -145,7 +145,7 @@ struct Fixture {
     QJsonObject entry(const QString& kind = QStringLiteral("appimage")) const {
         return {{"kind", kind},
                 {"arch", arch()},
-                {"url", server.url(QStringLiteral("/RiuRit-2.0.0.AppImage"))},
+                {"url", server.url(QStringLiteral("/Nola-2.0.0.AppImage"))},
                 {"size", package.size()},
                 {"sha256", hashOf(package)}};
     }
@@ -165,7 +165,7 @@ struct Fixture {
     void publishBytes(const QByteArray& body, const QByteArray& signature, const QByteArray& extraHeader = {}) {
         server.routes.insert("/manifest.json", ok(body, true, extraHeader));
         server.routes.insert("/manifest.json.sig", ok(signature));
-        server.routes.insert("/RiuRit-2.0.0.AppImage", ok(package));
+        server.routes.insert("/Nola-2.0.0.AppImage", ok(package));
     }
 
     void publish(const QJsonObject& manifest, const QByteArray& extraHeader = {}) {
@@ -316,12 +316,12 @@ private slots:
     void rejectsATruncatedDownload() {
         Fixture fixture;
         fixture.publish(fixture.manifest());
-        fixture.server.routes.insert("/RiuRit-2.0.0.AppImage", ok(fixture.package.left(100), false));
+        fixture.server.routes.insert("/Nola-2.0.0.AppImage", ok(fixture.package.left(100), false));
         QCOMPARE(installError(fixture), UpdateError::Size);
 
         Response cut = ok(fixture.package);
         cut.raw.chop(100);
-        fixture.server.routes.insert("/RiuRit-2.0.0.AppImage", cut);
+        fixture.server.routes.insert("/Nola-2.0.0.AppImage", cut);
         QCOMPARE(installError(fixture), UpdateError::Network);
         QCOMPARE(read(fixture.appPath()), QByteArray("old-package"));
         QVERIFY(!QFile::exists(fixture.downloaded()));
@@ -344,14 +344,14 @@ private slots:
         fixture.publish(fixture.manifest());
         Response endless = ok(fixture.package + QByteArray(1000, 'x'), false);
         endless.keepOpen = true;
-        fixture.server.routes.insert("/RiuRit-2.0.0.AppImage", endless);
+        fixture.server.routes.insert("/Nola-2.0.0.AppImage", endless);
         QCOMPARE(installError(fixture), UpdateError::Size);
     }
 
     void rejectsAWrongHash() {
         Fixture fixture;
         fixture.publish(fixture.manifest());
-        fixture.server.routes.insert("/RiuRit-2.0.0.AppImage", ok(QByteArray(fixture.package.size(), 'x')));
+        fixture.server.routes.insert("/Nola-2.0.0.AppImage", ok(QByteArray(fixture.package.size(), 'x')));
         QCOMPARE(installError(fixture), UpdateError::Hash);
         QCOMPARE(read(fixture.appPath()), QByteArray("old-package"));
         QVERIFY(!QFile::exists(fixture.downloaded()));
@@ -359,7 +359,7 @@ private slots:
         QJsonObject manifest = fixture.manifest(6);
         manifest["files"] = QJsonArray{fixture.entry(QStringLiteral("deb"))};
         fixture.publish(manifest);
-        fixture.server.routes.insert("/RiuRit-2.0.0.AppImage", ok(QByteArray(fixture.package.size(), 'x')));
+        fixture.server.routes.insert("/Nola-2.0.0.AppImage", ok(QByteArray(fixture.package.size(), 'x')));
         UpdateConfig config = fixture.config();
         config.packageKind = Platform::PackageKind::Deb;
         UpdateController withoutInstaller({}, config);
@@ -367,7 +367,7 @@ private slots:
         install(withoutInstaller);
         QCOMPARE(withoutInstaller.lastError(), UpdateError::Hash);
         const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
-        QVERIFY(!QFile::exists(downloads + QStringLiteral("/RiuRit-2.0.0.AppImage")));
+        QVERIFY(!QFile::exists(downloads + QStringLiteral("/Nola-2.0.0.AppImage")));
     }
 
     void rejectsAFileSwappedBeforeInstallation() {
@@ -456,7 +456,7 @@ private slots:
         QCOMPARE(controller.lastError(), UpdateError::Install);
         QCOMPARE(quit.count(), 0);
         const QString saved = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)
-                              + QStringLiteral("/RiuRit-2.0.0.AppImage");
+                              + QStringLiteral("/Nola-2.0.0.AppImage");
         QCOMPARE(read(saved), fixture.package);
         QVERIFY(QFile::remove(saved));
     }
@@ -522,7 +522,7 @@ private slots:
         QCOMPARE(fixture.server.requests.size(), 0);
 
         QJsonObject entry = fixture.entry();
-        entry["url"] = "http://example.invalid/RiuRit-2.0.0.AppImage";
+        entry["url"] = "http://example.invalid/Nola-2.0.0.AppImage";
         QJsonObject manifest = fixture.manifest();
         manifest["files"] = QJsonArray{entry};
         fixture.publish(manifest);
@@ -550,7 +550,7 @@ private slots:
         const QString localPackage = fixture.dir.filePath(QStringLiteral("package"));
         QVERIFY(write(localPackage, fixture.package));
         fixture.server.routes.insert("/manifest.json", ok(body));
-        fixture.server.routes.insert("/RiuRit-2.0.0.AppImage",
+        fixture.server.routes.insert("/Nola-2.0.0.AppImage",
                                      redirect(QUrl::fromLocalFile(localPackage).toEncoded()));
         QCOMPARE(installError(fixture), UpdateError::Url);
         QCOMPARE(read(fixture.appPath()), QByteArray("old-package"));

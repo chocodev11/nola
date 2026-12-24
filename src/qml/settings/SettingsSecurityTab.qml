@@ -378,7 +378,7 @@ ColumnLayout {
 
                         ZIcon {
                             anchors.centerIn: parent
-                            name: "riurit"
+                            name: "nola"
                             size: 17
                             color: Theme.zaloBlueTonalText
                         }
@@ -390,7 +390,7 @@ ColumnLayout {
 
                         ZText {
                             Layout.fillWidth: true
-                            text: "Ríu Rít"
+                            text: "Nola"
                             font.weight: Font.DemiBold
                         }
 

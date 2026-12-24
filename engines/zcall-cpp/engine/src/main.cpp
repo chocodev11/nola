@@ -63,7 +63,7 @@ int main(int argc, char** argv) {
     }
     const QString keyFile = opt(QStringLiteral("key-file"), QString());
     if (keyFile.isEmpty()) {
-        std::fputs("need --key-file <PATH> (base64 transport key written by riurit)\n", stderr);
+        std::fputs("need --key-file <PATH> (base64 transport key written by nola)\n", stderr);
         return 2;
     }
     const quint16 recvPort = quint16(opt(QStringLiteral("recv"), QStringLiteral("29631")).toUInt());

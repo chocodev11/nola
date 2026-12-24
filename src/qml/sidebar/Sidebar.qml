@@ -9,7 +9,7 @@ Rectangle {
     readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < Theme.dp(720)
     readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < Theme.dp(600)
     readonly property real menuMaxWidth: (Window.window ? Window.window.width : 1000) - Theme.dp(16)
-    readonly property int rowHeight: root.shortWindow ? Theme.dp(60) : Theme.dp(72)
+    readonly property int rowHeight: root.shortWindow ? Math.min(Theme.dp(60), Theme.listRowHeight) : Theme.listRowHeight
     readonly property real unboundedHeight: 1e9
     objectName: "sidebar"
     width: Theme.sidebarWidth
@@ -635,7 +635,7 @@ Rectangle {
             Layout.leftMargin: Theme.dp(10)
             Layout.rightMargin: Theme.dp(10)
             Layout.bottomMargin: Theme.dp(4)
-            radius: Theme.dp(8)
+            radius: Theme.corner(8)
             color: Theme.zaloBlueLight
 
             RowLayout {
@@ -1069,7 +1069,7 @@ Rectangle {
                 id: convRow
                 listWidth: convList.width
                 rowHeight: root.rowHeight
-                shortWindow: root.shortWindow
+                avatarSize: root.shortWindow ? 40 : Theme.listAvatarSize
                 now: convList.initialNow
                 initialNow: convList.initialNow
                 selectionMode: convSelection.selectionMode

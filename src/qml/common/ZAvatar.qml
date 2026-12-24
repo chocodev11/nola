@@ -70,6 +70,11 @@ Item {
         }
     }
 
+    function imageSource(url: string, side: int): string {
+        if (ThemeManager.avatarShape === 0) return "image://avatar/" + TextUtils.urlEncode(url);
+        return "image://cover/rr:" + Theme.avatarCorner(side) + ":0:1:" + side + "x" + side + "/" + TextUtils.urlEncode(url);
+    }
+
     function initials(text: string): string {
         return TextUtils.avatarInitials(text);
     }
@@ -95,13 +100,13 @@ Item {
     Rectangle {
         id: fallbackDisc
         anchors.fill: parent
-        radius: width / 2
+        radius: Theme.avatarCorner(width)
         visible: !root.composite && (root.imagePending ? root.loadSlow : (!root.hasImage || avatarImage.opacity < 1.0))
         color: root.showFallback ? (root.isMyDocs ? "#0068FF" : ((root.unnamed || root.iconName !== "") ? ThemeManager.accentColor : root.paletteColor(root.name))) : root.placeholderColor
 
         Rectangle {
             anchors.fill: parent
-            radius: width / 2
+            radius: fallbackDisc.radius
             visible: root.showFallback
             gradient: Gradient {
                 GradientStop { position: 0; color: "#29FFFFFF" }
@@ -137,7 +142,7 @@ Item {
         fillMode: Image.PreserveAspectFit
         sourceSize.width: root.scaledSize
         sourceSize.height: root.scaledSize
-        source: root.avatarUrl !== "" && !root.reloading ? "image://avatar/" + TextUtils.urlEncode(root.avatarUrl) : ""
+        source: root.avatarUrl !== "" && !root.reloading ? root.imageSource(root.avatarUrl, root.scaledSize) : ""
         visible: root.hasImage
         opacity: root.hasImage ? 1.0 : 0.0
         Behavior on opacity {
@@ -264,7 +269,7 @@ Item {
                 height: compositeBox.cell
                 readonly property bool unnamed: memberCell.modelData.unnamed
                 readonly property bool pending: memberCell.modelData.hasAvatar && (memberImage.status === Image.Loading || memberImage.status === Image.Null)
-                radius: width / 2
+                radius: Theme.avatarCorner(width)
                 color: memberCell.pending ? root.placeholderColor
                        : memberCell.unnamed ? (ThemeManager.isDarkMode ? "#4A5361" : "#B8C1CC")
                                             : root.paletteColor(memberCell.modelData.name)
@@ -296,7 +301,7 @@ Item {
                     sourceSize.width: compositeBox.cell
                     sourceSize.height: compositeBox.cell
                     source: memberCell.modelData.hasAvatar
-                            ? "image://avatar/" + TextUtils.urlEncode(memberCell.modelData.avatar) : ""
+                            ? root.imageSource(memberCell.modelData.avatar, compositeBox.cell) : ""
                     visible: status === Image.Ready
                 }
             }
@@ -307,7 +312,7 @@ Item {
             y: compositeBox.cellY(3)
             width: compositeBox.cell
             height: compositeBox.cell
-            radius: width / 2
+            radius: Theme.avatarCorner(width)
             color: ThemeManager.cardBackgroundColor
             border.color: ThemeManager.surfaceColor
             border.width: 1

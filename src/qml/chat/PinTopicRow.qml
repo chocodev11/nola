@@ -95,7 +95,7 @@ Rectangle {
                     visible: topicRow.thumbCount > 0
                     Layout.preferredWidth: Theme.dp(18)
                     Layout.preferredHeight: Theme.dp(18)
-                    radius: Theme.dp(4)
+                    radius: Theme.corner(4)
                     clip: true
                     color: Theme.mediaPlaceholder
                     ZIcon {

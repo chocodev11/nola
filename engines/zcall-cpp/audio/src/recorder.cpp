@@ -59,7 +59,7 @@ void Recorder::openFile() {
     const std::time_t t = std::time(nullptr);
     std::tm tm{};
     ::localtime_r(&t, &tm);
-    std::strftime(stamp, sizeof stamp, "riurit-call-%Y%m%d-%H%M%S", &tm);
+    std::strftime(stamp, sizeof stamp, "nola-call-%Y%m%d-%H%M%S", &tm);
     m_path = std::string(dir) + "/" + stamp + ".wav";
     m_file = std::fopen(m_path.c_str(), "w+b");
     if (!m_file) {

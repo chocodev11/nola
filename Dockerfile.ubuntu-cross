@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 FROM --platform=linux/amd64 docker.io/library/ubuntu:24.04
 
-LABEL maintainer="RiuRit Contributors"
-LABEL description="Ubuntu 24.04 x86_64->aarch64 cross-compile toolchain + Qt 6.12.1 for RiuRit"
+LABEL maintainer="Nola Contributors"
+LABEL description="Ubuntu 24.04 x86_64->aarch64 cross-compile toolchain + Qt 6.12.1 for Nola"
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV QT_QPA_PLATFORM=offscreen
@@ -121,7 +121,7 @@ RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz -o /tmp/ffmpeg.tar.
     && aarch64-linux-gnu-readelf -d /opt/qt6/plugins/multimedia/libffmpegmediaplugin.so | grep -q 'libavcodec\.so\.63' \
     && rm -rf /tmp/ffmpeg.tar.xz /tmp/ff-src /tmp/ff-out
 
-COPY packaging/common/toolchain-aarch64.cmake /opt/riurit/toolchain-aarch64.cmake
+COPY packaging/common/toolchain-aarch64.cmake /opt/nola/toolchain-aarch64.cmake
 
 RUN pip3 uninstall -y --break-system-packages aqtinstall
 
@@ -132,7 +132,7 @@ RUN curl -fsSL https://github.com/fcitx/fcitx5-qt/archive/refs/tags/5.1.17.tar.g
     && sed -i '/Qt6::Widgets/d' /tmp/fcitx5-qt-5.1.17/qt6/platforminputcontext/CMakeLists.txt \
     && cmake -G Ninja \
         -S /tmp/fcitx5-qt-5.1.17 -B /tmp/fcitx5-build \
-        -DCMAKE_TOOLCHAIN_FILE=/opt/riurit/toolchain-aarch64.cmake \
+        -DCMAKE_TOOLCHAIN_FILE=/opt/nola/toolchain-aarch64.cmake \
         -DECM_DIR=/usr/share/ECM/cmake \
         -DQT_HOST_PATH=/opt/qt6-host \
         -DCMAKE_PREFIX_PATH=/opt/qt6 \
@@ -154,7 +154,7 @@ RUN curl -fsSL https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-
     && echo "5a1133ff103c71eb5120e2cc3de922733e7d8a26a98ae716397e8676adb367bf  /tmp/cmake.tar.gz" | sha256sum -c - \
     && mkdir -p /opt/cmake331 && tar -xzf /tmp/cmake.tar.gz -C /opt/cmake331 --strip-components=1 \
     && rm -f /tmp/cmake.tar.gz
-RUN bash /tmp/build-libjxl.sh /opt/riurit/toolchain-aarch64.cmake \
+RUN bash /tmp/build-libjxl.sh /opt/nola/toolchain-aarch64.cmake \
     && export PATH=/opt/cmake331/bin:$PATH \
     && curl -fsSL https://download.kde.org/stable/frameworks/6.33/extra-cmake-modules-6.33.0.tar.xz -o /tmp/ecm.tar.xz \
     && echo "fac715dbed88a9faa8ca0c43d7c2fc83d748707a5038178c472ed469cef6fd12  /tmp/ecm.tar.xz" | sha256sum -c - \
@@ -165,7 +165,7 @@ RUN bash /tmp/build-libjxl.sh /opt/riurit/toolchain-aarch64.cmake \
     && echo "e6d25e98bf638b709671d1668daf117b6217ea653147f863954edef1f93a1f03  /tmp/kimageformats.tar.xz" | sha256sum -c - \
     && tar -xJf /tmp/kimageformats.tar.xz -C /tmp \
     && patch -d /tmp/kimageformats-6.33.0 -p1 < /tmp/kimageformats-jxl-decode-only.patch \
-    && PKG_CONFIG_PATH=/opt/jxl/lib/pkgconfig:/opt/jxl-deps/lib/pkgconfig cmake -G Ninja -S /tmp/kimageformats-6.33.0 -B /tmp/kif-build -DCMAKE_TOOLCHAIN_FILE=/opt/riurit/toolchain-aarch64.cmake -DCMAKE_MODULE_LINKER_FLAGS="-Wl,--gc-sections -Wl,--as-needed" -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--gc-sections -Wl,--as-needed" -DQT_HOST_PATH=/opt/qt6-host -DECM_DIR=/opt/kde6/share/ECM/cmake -DCMAKE_PREFIX_PATH="/opt/qt6;/opt/kde6" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DKIMAGEFORMATS_JXL=ON \
+    && PKG_CONFIG_PATH=/opt/jxl/lib/pkgconfig:/opt/jxl-deps/lib/pkgconfig cmake -G Ninja -S /tmp/kimageformats-6.33.0 -B /tmp/kif-build -DCMAKE_TOOLCHAIN_FILE=/opt/nola/toolchain-aarch64.cmake -DCMAKE_MODULE_LINKER_FLAGS="-Wl,--gc-sections -Wl,--as-needed" -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--gc-sections -Wl,--as-needed" -DQT_HOST_PATH=/opt/qt6-host -DECM_DIR=/opt/kde6/share/ECM/cmake -DCMAKE_PREFIX_PATH="/opt/qt6;/opt/kde6" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DKIMAGEFORMATS_JXL=ON \
     && cmake --build /tmp/kif-build --target kimg_jxl --parallel "$(nproc)" \
     && JXL_PLUGIN="$(find /tmp/kif-build -name kimg_jxl.so -type f | head -n 1)" \
     && test -n "${JXL_PLUGIN}" \
@@ -177,7 +177,7 @@ RUN bash /tmp/build-libjxl.sh /opt/riurit/toolchain-aarch64.cmake \
 
 COPY engines/zcall-cpp/third_party/opus /tmp/opus-src
 RUN cmake -G Ninja -S /tmp/opus-src -B /tmp/opus-build \
-        -DCMAKE_TOOLCHAIN_FILE=/opt/riurit/toolchain-aarch64.cmake \
+        -DCMAKE_TOOLCHAIN_FILE=/opt/nola/toolchain-aarch64.cmake \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
         -DOPUS_BUILD_SHARED_LIBRARY=OFF \
@@ -213,7 +213,7 @@ ENV CROSS_PREFIX=aarch64-linux-gnu-
 ENV CC=aarch64-linux-gnu-gcc
 ENV HOST_CC=gcc
 ENV TARGET_MULTIARCH=aarch64-linux-gnu
-ENV CMAKE_TOOLCHAIN_FILE=/opt/riurit/toolchain-aarch64.cmake
+ENV CMAKE_TOOLCHAIN_FILE=/opt/nola/toolchain-aarch64.cmake
 ENV ZALOS_OPUS_PREBUILT_LIB=/opt/opus/libopus.a
 
 WORKDIR /workspace

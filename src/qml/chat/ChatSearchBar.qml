@@ -213,7 +213,7 @@ Rectangle {
         padding: 1
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
         background: ZSurface {
-            radius: Theme.dp(8)
+            radius: Theme.corner(8)
             color: ThemeManager.elevatedSurfaceColor
             border.color: ThemeManager.popupBorderColor
         }

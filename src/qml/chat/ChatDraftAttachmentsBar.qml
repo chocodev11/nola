@@ -43,7 +43,7 @@ ZSurface {
                 width: draftChip.isImage ? Theme.dp(56) : Math.min(Theme.dp(180), draftNameText.implicitWidth + Theme.dp(48))
                 height: Theme.dp(56)
                 y: Math.round((draftList.height - draftChip.height) / 2)
-                radius: Theme.dp(6)
+                radius: Theme.corner(6)
                 color: ThemeManager.hoverColor
                 border.color: ThemeManager.borderColor
                 border.width: 1

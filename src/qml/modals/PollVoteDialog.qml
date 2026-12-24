@@ -237,7 +237,7 @@ Item {
                         visible: message.length > 0
                         Layout.fillWidth: true
                         implicitHeight: reasonLbl.implicitHeight + 16
-                        radius: 8
+                        radius: Theme.corner(8)
                         color: ThemeManager.inputFillColor
                         ZText {
                             id: reasonLbl
@@ -262,7 +262,7 @@ Item {
                             readonly property bool chosen: draft.revision >= 0 && draft.isSelected(optRow.optionId)
                             Layout.fillWidth: true
                             Layout.preferredHeight: Theme.dp(42)
-                            radius: Theme.dp(8)
+                            radius: Theme.corner(8)
                             color: ThemeManager.inputFillColor
                             border.color: optRow.chosen ? Theme.zaloBlue : ThemeManager.inputFillColor
                             border.width: 1
@@ -272,7 +272,7 @@ Item {
                                 visible: !root.hideResults
                                 width: optRow.width * optRow.weight
                                 height: optRow.height
-                                radius: Theme.dp(8)
+                                radius: Theme.corner(8)
                                 color: Theme.zaloBlueLight
                             }
 
@@ -343,7 +343,7 @@ Item {
                             readonly property bool voted: draft.revision >= 0 && draft.isAddedVoted(addedRow.index)
                             Layout.fillWidth: true
                             Layout.preferredHeight: Theme.dp(42)
-                            radius: Theme.dp(8)
+                            radius: Theme.corner(8)
                             color: ThemeManager.inputFillColor
                             border.color: addedRow.voted ? Theme.zaloBlue : ThemeManager.borderColor
                             border.width: 1

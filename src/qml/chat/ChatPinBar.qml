@@ -40,7 +40,7 @@ Rectangle {
             visible: ZaloClient.pins.pins.length > 1
             Layout.preferredHeight: 26
             Layout.preferredWidth: pinMoreLabel.implicitWidth + 34
-            radius: 4
+            radius: Theme.corner(4)
             border.color: ThemeManager.borderColor
             color: pinMoreMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
             ZText {

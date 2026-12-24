@@ -29,7 +29,7 @@ ZSurface {
     signal closeRequested()
 
     anchors.centerIn: parent
-    radius: Theme.dp(12)
+    radius: Theme.corner(12)
 
     MouseArea { anchors.fill: card }
 

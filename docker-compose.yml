@@ -1,6 +1,6 @@
 services:
   build:
-    image: localhost/riurit-fedora:43
+    image: localhost/nola-fedora:43
     build:
       context: .
       dockerfile: Dockerfile
@@ -15,7 +15,7 @@ services:
       "
 
   test:
-    image: localhost/riurit-fedora:43
+    image: localhost/nola-fedora:43
     build:
       context: .
       dockerfile: Dockerfile
@@ -34,7 +34,7 @@ services:
       "
 
   package-rpm:
-    image: localhost/riurit-ubuntu:24.04
+    image: localhost/nola-ubuntu:24.04
     build:
       context: .
       dockerfile: Dockerfile.ubuntu
@@ -46,7 +46,7 @@ services:
     command: bash -c "bash /workspace/packaging/deb/build-deb.sh && bash /workspace/packaging/rpm/build-rpm-prebuilt.sh"
 
   package-rpm-source:
-    image: localhost/riurit-fedora:43
+    image: localhost/nola-fedora:43
     build:
       context: .
       dockerfile: Dockerfile
@@ -56,7 +56,7 @@ services:
     command: bash /workspace/packaging/rpm/build-rpm.sh
 
   package-appimage:
-    image: localhost/riurit-ubuntu:24.04
+    image: localhost/nola-ubuntu:24.04
     build:
       context: .
       dockerfile: Dockerfile.ubuntu
@@ -87,7 +87,7 @@ services:
     command: bash /workspace/packaging/nix/build-nix.sh
 
   gui-check:
-    image: localhost/riurit-fedora:43
+    image: localhost/nola-fedora:43
     build:
       context: .
       dockerfile: Dockerfile
@@ -99,11 +99,11 @@ services:
       - QT_QPA_PLATFORM=offscreen
     command: >
       bash -c "
-        if [ ! -f /workspace/build/riurit ]; then
+        if [ ! -f /workspace/build/nola ]; then
           cmake -B /workspace/build -S /workspace -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF &&
           cmake --build /workspace/build --parallel $$(nproc)
         fi &&
-        xvfb-run -a /workspace/build/riurit --test-gui &&
+        xvfb-run -a /workspace/build/nola --test-gui &&
         echo '✅ Headless GUI execution sanity check passed.'
       "
 
@@ -124,7 +124,7 @@ services:
     command: bash /workspace/scripts/test-fedora-rpm.sh
 
   test-fedora-gui:
-    image: localhost/riurit-fedora:43
+    image: localhost/nola-fedora:43
     build:
       context: .
       dockerfile: Dockerfile
@@ -141,15 +141,15 @@ services:
       - XMODIFIERS=${XMODIFIERS:-@im=ibus}
     command: >
       bash -c "
-        if [ ! -f /workspace/build/riurit ]; then
+        if [ ! -f /workspace/build/nola ]; then
           cmake -B /workspace/build -S /workspace -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF &&
           cmake --build /workspace/build --parallel $$(nproc)
         fi &&
-        /workspace/build/riurit
+        /workspace/build/nola
       "
 
   test-appimage:
-    image: localhost/riurit-fedora:43
+    image: localhost/nola-fedora:43
     build:
       context: .
       dockerfile: Dockerfile
@@ -159,7 +159,7 @@ services:
     command: bash /workspace/scripts/test-appimage.sh
 
   test-appimage-gui:
-    image: localhost/riurit-fedora:43
+    image: localhost/nola-fedora:43
     build:
       context: .
       dockerfile: Dockerfile
@@ -176,10 +176,10 @@ services:
       - XMODIFIERS=${XMODIFIERS:-@im=ibus}
     command: >
       bash -c "
-        APPIMAGE_FILE=$$(ls /workspace/dist/RiuRit-*.AppImage 2>/dev/null | head -n 1)
+        APPIMAGE_FILE=$$(ls /workspace/dist/Nola-*.AppImage 2>/dev/null | head -n 1)
         if [ -z \"$${APPIMAGE_FILE}\" ]; then
           bash /workspace/packaging/appimage/build-appimage.sh
-          APPIMAGE_FILE=$$(ls /workspace/dist/RiuRit-*.AppImage 2>/dev/null | head -n 1)
+          APPIMAGE_FILE=$$(ls /workspace/dist/Nola-*.AppImage 2>/dev/null | head -n 1)
         fi
         \"$${APPIMAGE_FILE}\" --appimage-extract-and-run
       "
@@ -203,7 +203,7 @@ services:
     command: nix develop --extra-experimental-features "nix-command flakes"
 
   build-ubuntu:
-    image: localhost/riurit-ubuntu:24.04
+    image: localhost/nola-ubuntu:24.04
     build:
       context: .
       dockerfile: Dockerfile.ubuntu
@@ -220,7 +220,7 @@ services:
       "
 
   build-musl:
-    image: localhost/riurit-alpine:3.25.1
+    image: localhost/nola-alpine:3.25.1
     build:
       context: .
       dockerfile: Dockerfile.musl
@@ -234,7 +234,7 @@ services:
       "
 
   test-musl:
-    image: localhost/riurit-alpine:3.25.1
+    image: localhost/nola-alpine:3.25.1
     build:
       context: .
       dockerfile: Dockerfile.musl
@@ -246,7 +246,7 @@ services:
     command: sh -c "ctest --output-on-failure"
 
   package-deb:
-    image: localhost/riurit-ubuntu:24.04
+    image: localhost/nola-ubuntu:24.04
     build:
       context: .
       dockerfile: Dockerfile.ubuntu
@@ -326,7 +326,7 @@ services:
     command: bash /workspace/scripts/test-deb.sh
 
   package-rpm-arm64:
-    image: localhost/riurit-fedora-arm64:43
+    image: localhost/nola-fedora-arm64:43
     platform: linux/arm64
     build:
       context: .
@@ -339,7 +339,7 @@ services:
     command: bash /workspace/packaging/rpm/build-rpm.sh
 
   package-appimage-arm64:
-    image: localhost/riurit-ubuntu-cross:24.04
+    image: localhost/nola-ubuntu-cross:24.04
     platform: linux/amd64
     build:
       context: .
@@ -352,7 +352,7 @@ services:
     command: bash /workspace/packaging/appimage/build-appimage.sh
 
   package-deb-arm64:
-    image: localhost/riurit-ubuntu-cross:24.04
+    image: localhost/nola-ubuntu-cross:24.04
     platform: linux/amd64
     build:
       context: .

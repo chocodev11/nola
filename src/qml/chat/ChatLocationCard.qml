@@ -46,14 +46,14 @@ ColumnLayout {
         visible: locCard.hasMap
         Layout.fillWidth: true
         Layout.preferredHeight: 156
-        radius: 8
+        radius: Theme.corner(8)
         clip: true
         color: ThemeManager.cardBackgroundColor
 
         ZRoundedImage {
             visible: locCard.thumbOk
             anchors.fill: parent
-            radius: 8
+            radius: Theme.corner(8)
             source: locCard.thumbOk ? locCard.mediaUrl : ""
             onStatusChanged: if (status === Image.Error) locCard.thumbFailed = true
         }
@@ -147,7 +147,7 @@ ColumnLayout {
             anchors.margins: 4
             width: osmAttrText.implicitWidth + 8
             height: osmAttrText.implicitHeight + 4
-            radius: 4
+            radius: Theme.corner(4)
             color: "#8C000000"
             ZText {
                 id: osmAttrText

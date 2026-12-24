@@ -16,7 +16,7 @@ T.ToolTip {
     padding: Theme.dp(8)
     background: ZSurface {
         border.color: ThemeManager.popupBorderColor
-        radius: Theme.dp(6)
+        radius: Theme.corner(6)
     }
     contentItem: ZText {
         text: pop.text

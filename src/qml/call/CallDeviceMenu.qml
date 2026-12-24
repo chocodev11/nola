@@ -13,7 +13,7 @@ ZSurface {
     readonly property list<string> autoCameraOnly: [menu.autoCameraLabel]
     readonly property bool cameraShown: !!(ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
     implicitHeight: devCol.implicitHeight + Theme.dp(24)
-    radius: Theme.dp(8)
+    radius: Theme.corner(8)
     clip: true
 
     component DeviceSection: RowLayout {

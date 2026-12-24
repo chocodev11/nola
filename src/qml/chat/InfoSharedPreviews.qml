@@ -45,7 +45,7 @@ ColumnLayout {
                 Layout.preferredHeight: width
                 Rectangle {
                     anchors.fill: parent
-                    radius: 4
+                    radius: Theme.corner(4)
                     color: Theme.mediaPlaceholder
                     ZIcon {
                         objectName: "sharedMediaGlyph"

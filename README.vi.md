@@ -1,6 +1,6 @@
-<img src="assets/icons/riurit.svg" alt="" width="96">
+<img src="assets/icons/nola.svg" alt="" width="96">
 
-# Ríu Rít
+# Nola
 
 [English](README.md)
 
@@ -29,16 +29,16 @@ docker compose run --rm build
 docker compose run --rm test
 ```
 
-Tệp chạy là `build/riurit`. Xem thêm [CONTRIBUTING.md](CONTRIBUTING.md).
+Tệp chạy là `build/nola`. Xem thêm [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Qt và FFmpeg: thay thế thư viện
 
 Qt 6.12.1 và FFmpeg 9.1 là thư viện LGPL. Đây là các file thư viện dùng chung riêng biệt, nên bạn có thể thay bằng bản tự build của đúng phiên bản (Qt 6.12.x, FFmpeg ABI 9). Mã QML biên dịch AOT phụ thuộc phiên bản minor của Qt, nên bản thay thế phải là Qt 6.12.x.
 
-* `.deb`: thư viện nằm ở `/usr/lib/riurit/qt6/lib/`, plugin ở `/usr/lib/riurit/qt6/plugins/` (cần quyền root để ghi)
-* `.rpm`: thư viện nằm ở `/usr/lib64/riurit/qt6/lib/`
-* `.pkg.tar.zst` (Arch): thư viện nằm ở `/usr/lib/riurit/qt6/lib/`
-* AppImage: chạy `./RiuRit-<phiên-bản>-x86_64.AppImage --appimage-extract`, thay các file trong `squashfs-root/usr/lib/qt6-fallback/lib/`, rồi khởi động bằng `squashfs-root/AppRun`
+* `.deb`: thư viện nằm ở `/usr/lib/nola/qt6/lib/`, plugin ở `/usr/lib/nola/qt6/plugins/` (cần quyền root để ghi)
+* `.rpm`: thư viện nằm ở `/usr/lib64/nola/qt6/lib/`
+* `.pkg.tar.zst` (Arch): thư viện nằm ở `/usr/lib/nola/qt6/lib/`
+* AppImage: chạy `./Nola-<phiên-bản>-x86_64.AppImage --appimage-extract`, thay các file trong `squashfs-root/usr/lib/qt6-fallback/lib/`, rồi khởi động bằng `squashfs-root/AppRun`
 
 Mã nguồn: [Qt 6.12.1](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/) và [FFmpeg 9.1](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz).
 

@@ -54,7 +54,7 @@ std::string envName(const char* entry) {
 bool privateEntry(const std::string& entry, const std::string& appDir) {
     if (entry.empty()) return true;
     if (!appDir.empty() && (entry == appDir || entry.rfind(appDir + "/", 0) == 0)) return true;
-    for (const char* marker : {"/qt6-fallback", "/riurit/qt6", "/riurit/fallback", "/xkb-fallback", "/openssl3-fallback"}) {
+    for (const char* marker : {"/qt6-fallback", "/nola/qt6", "/nola/fallback", "/xkb-fallback", "/openssl3-fallback"}) {
         if (entry.find(marker) != std::string::npos) return true;
     }
     return entry.rfind("/opt/qt6", 0) == 0;

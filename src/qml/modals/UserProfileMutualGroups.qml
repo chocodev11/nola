@@ -80,7 +80,7 @@ ColumnLayout {
             required property int groupMemberCount
             width: mutGrpList.width - (mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3 ? Theme.dp(8) : 0)
             height: Theme.dp(36)
-            radius: Theme.dp(6)
+            radius: Theme.corner(6)
             color: mutGrpMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor
 
             RowLayout {

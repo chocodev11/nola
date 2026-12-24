@@ -8,7 +8,7 @@ ZPopup {
     readonly property bool sheet: InputActivity.touchActive && T.Overlay.overlay !== null && T.Overlay.overlay.width < Theme.dp(600)
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset, implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, implicitContentHeight + topPadding + bottomPadding)
-    property real cornerRadius: Theme.dp(8)
+    property real cornerRadius: Theme.corner(8)
     property real minMenuWidth: Theme.dp(200)
     property real maxMenuWidth: Theme.dp(360)
     property real sideOffset: -1

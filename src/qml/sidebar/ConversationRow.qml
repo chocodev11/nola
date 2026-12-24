@@ -33,7 +33,7 @@ Rectangle {
     required property int labelId
     required property real listWidth
     required property int rowHeight
-    required property bool shortWindow
+    required property int avatarSize
     required property double now
     required property double initialNow
     required property bool selectionMode
@@ -73,7 +73,7 @@ Rectangle {
 
         Rectangle {
             anchors.fill: parent
-            radius: Theme.dp(14)
+            radius: Theme.corner(14)
             color: ThemeManager.hoverColor
             opacity: mouseArea.containsMouse && !rowBackground.selected ? 1 : 0
             visible: opacity > 0
@@ -84,7 +84,7 @@ Rectangle {
         }
         Rectangle {
             anchors.fill: parent
-            radius: Theme.dp(14)
+            radius: Theme.corner(14)
             color: ThemeManager.selectedColor
             opacity: rowBackground.selected ? 1 : 0
             visible: opacity > 0
@@ -303,7 +303,7 @@ Rectangle {
 
         ZAvatar {
             Layout.alignment: Qt.AlignVCenter
-            size: conversationRow.shortWindow ? 40 : 48
+            size: conversationRow.avatarSize
             avatarUrl: conversationRow.avatarUrl
             name: conversationRow.name
             isOnline: conversationRow.isOnline
@@ -392,7 +392,7 @@ Rectangle {
                     Layout.maximumWidth: pillWidth
                     Layout.preferredHeight: Theme.dp(16)
                     Layout.alignment: Qt.AlignVCenter
-                    radius: Theme.dp(3)
+                    radius: Theme.corner(3)
                     color: conversationRow.tagColor !== "" ? conversationRow.tagColor : Theme.zaloBlue
 
                     ZText {

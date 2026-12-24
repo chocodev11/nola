@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest an idea or enhancement for Ríu Rít
+about: Suggest an idea or enhancement for Nola
 title: '[FEAT] '
 labels: enhancement
 assignees: ''

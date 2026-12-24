@@ -282,7 +282,7 @@ Item {
         anchors.fill: parent
         anchors.bottomMargin: msgRow.rowGap
         z: -1
-        radius: 6
+        radius: Theme.corner(6)
         color: Theme.zaloBlueLight
         opacity: 0
         onFlashingChanged: if (flashRect.flashing && !msgRow.reusing) flashBlink.restart()
@@ -391,7 +391,7 @@ Item {
                     anchors.centerIn: parent
                     width: dateText.implicitWidth + 20
                     height: Theme.dp(22)
-                    radius: Theme.dp(10)
+                    radius: Theme.corner(10)
                     color: Theme.timestampPill
                     ZText {
                         id: dateText
@@ -689,7 +689,7 @@ Item {
                     font.pixelSize: Theme.fontSmall
                     font.weight: Font.DemiBold
                     font.underline: senderNameMouse.containsMouse
-                    color: Theme.nameColor(msgRow.senderName)
+                    color: ThemeManager.coloredNames ? Theme.nameColor(msgRow.senderName) : ThemeManager.secondaryTextColor
 
                     MouseArea {
                         id: senderNameMouse
@@ -745,7 +745,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             visible: stickerImage.status !== Image.Ready
-                            radius: 12
+                            radius: Theme.corner(12)
                             color: Theme.mediaPlaceholder
                             Column {
                                 id: stickerFallbackCol
@@ -846,7 +846,7 @@ Item {
                                 id: quoteCard
                                 implicitHeight: quoteCol.implicitHeight + 10
                                 implicitWidth: Math.min(quoteCol.implicitWidth + 18, bubbleRect.innerMax)
-                                radius: Theme.dp(8)
+                                radius: Theme.corner(8)
                                 color: quoteMouse.containsMouse ? ThemeManager.selectedColor : ThemeManager.hoverColor
                                 Rectangle { width: 3; height: quoteCard.height; radius: 1.5; color: Theme.zaloBlue }
                                 ColumnLayout {
@@ -911,7 +911,7 @@ Item {
                                            : msgRow.displayText))
                                      : (msgRow.hasRichMarkup ? (Theme.linkStyle + msgRow.richText) : msgRow.text))
                             font.family: Theme.fontFamily
-                            font.pixelSize: (!msgRow.isRecalled && msgRow.isJumboEmoji) ? msgRow.jumboEmojiSize : Theme.fontBodyLarge
+                            font.pixelSize: (!msgRow.isRecalled && msgRow.isJumboEmoji) ? msgRow.jumboEmojiSize : Theme.fontMessage
                             font.italic: msgRow.isRecalled
                             color: msgRow.isRecalled ? ThemeManager.secondaryTextColor : ThemeManager.textColor
                             onLinkActivated: function(link: string): void {
@@ -967,7 +967,7 @@ Item {
                             wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                             text: msgRow.hasRichMarkup ? (Theme.linkStyle + msgRow.richText) : msgRow.text
                             font.family: Theme.fontFamily
-                            font.pixelSize: msgRow.isJumboEmoji ? msgRow.jumboEmojiSize : Theme.fontBodyLarge
+                            font.pixelSize: msgRow.isJumboEmoji ? msgRow.jumboEmojiSize : Theme.fontMessage
                             color: ThemeManager.textColor
                             selectionColor: ThemeManager.accentColor
                             selectedTextColor: ThemeManager.selectionTextColor
@@ -1101,7 +1101,7 @@ Item {
             objectName: "messageActions"
             width: actionRow.implicitWidth + Theme.dp(8)
             height: Theme.dp(28)
-            radius: Theme.dp(6)
+            radius: Theme.corner(6)
             color: Theme.reactionBackground
             border.color: ThemeManager.borderColor
             border.width: 1
@@ -1126,7 +1126,7 @@ Item {
                         visible: actionBtn.act === "more" || (actionBtn.act === "reply" ? msgRow.canReply : msgRow.canForward)
                         width: Theme.dp(26)
                         height: Theme.dp(24)
-                        radius: Theme.dp(4)
+                        radius: Theme.corner(4)
                         color: actMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                         ZIcon { anchors.centerIn: parent; name: actionBtn.icon; size: 16; color: ThemeManager.secondaryTextColor }
                         MouseArea {

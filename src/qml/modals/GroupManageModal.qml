@@ -198,7 +198,7 @@ Item {
                     visible: ZaloClient.groupAdmin.link.enabled === true && ZaloClient.groupAdmin.link.error !== true
                     Layout.fillWidth: true
                     implicitHeight: linkText.implicitHeight + 16
-                    radius: 6
+                    radius: Theme.corner(6)
                     color: ThemeManager.inputFillColor
                     border.color: ThemeManager.borderColor
                     ZText {

@@ -7,7 +7,7 @@ ColumnLayout {
     id: aboutTab
     spacing: 16
 
-    SettingsSectionTitle { text: I18n.t("Về ứng dụng", "About Ríu Rít") }
+    SettingsSectionTitle { text: I18n.t("Về ứng dụng", "About Nola") }
 
     Rectangle {
         id: aboutHeaderCard
@@ -27,7 +27,7 @@ ColumnLayout {
             Image {
                 Layout.preferredWidth: 48
                 Layout.preferredHeight: 48
-                source: "qrc:/Zalos/assets/icons/riurit.svg"
+                source: "qrc:/Zalos/assets/icons/nola.svg"
                 sourceSize.width: Math.ceil(48 * Screen.devicePixelRatio)
                 sourceSize.height: Math.ceil(48 * Screen.devicePixelRatio)
             }
@@ -37,7 +37,7 @@ ColumnLayout {
                 spacing: 3
 
                 ZText {
-                    text: "Ríu Rít v" + ZaloClient.appVersion
+                    text: "Nola v" + ZaloClient.appVersion
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
                 }
@@ -143,7 +143,7 @@ ColumnLayout {
         ZComboBox {
             id: updateFreqBox
             readonly property list<int> hours: [0, 1, 24, 168]
-            readonly property list<var> labels: [I18n.t("Tắt", "Off"), I18n.t("Mỗi lần mở Ríu Rít", "Every launch"),
+            readonly property list<var> labels: [I18n.t("Tắt", "Off"), I18n.t("Mỗi lần mở Nola", "Every launch"),
                     I18n.t("Hằng ngày", "Daily"), I18n.t("Hằng tuần", "Weekly")]
             model: labels
             currentIndex: Math.max(0, hours.indexOf(ZaloClient.updates.updateCheckHours))
@@ -271,8 +271,8 @@ ColumnLayout {
     ZText {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: I18n.t("Ríu Rít được phát triển từ Zalos, dự án mã nguồn mở theo giấy phép MIT.",
-                     "Ríu Rít is built on Zalos, an open-source project under the MIT license.")
+        text: I18n.t("Nola được phát triển từ Zalos, dự án mã nguồn mở theo giấy phép MIT.",
+                     "Nola is built on Zalos, an open-source project under the MIT license.")
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor
     }

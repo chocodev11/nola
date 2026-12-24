@@ -10,7 +10,7 @@ Rectangle {
 
     readonly property string activeCategory: ZaloClient.contactModel.activeCategory
     readonly property bool compact: width < 620
-    readonly property real listWidth: Math.max(Theme.dp(260), Math.min(Theme.sidebarWidth, Math.round((Window.window ? Window.window.width : 1000) * 0.34)))
+    readonly property real listWidth: Theme.sidebarWidthIn(Window.window ? Window.window.width : 1000)
     readonly property bool showSections: root.activeCategory !== "invites" && root.activeCategory !== "deleted"
     property string invitesTab: "received"
     property string inviteUserId: ""
@@ -80,7 +80,7 @@ Rectangle {
             anchors.fill: parent
             anchors.leftMargin: Theme.dp(8)
             anchors.rightMargin: Theme.dp(8)
-            radius: Theme.dp(14)
+            radius: Theme.corner(14)
             color: root.hoverColor()
             opacity: catMouse.containsMouse && !cat.selected ? 1 : 0
             visible: opacity > 0
@@ -90,7 +90,7 @@ Rectangle {
             anchors.fill: parent
             anchors.leftMargin: Theme.dp(8)
             anchors.rightMargin: Theme.dp(8)
-            radius: Theme.dp(14)
+            radius: Theme.corner(14)
             color: ThemeManager.selectedColor
             opacity: cat.selected ? 1 : 0
             visible: opacity > 0
@@ -168,7 +168,7 @@ Rectangle {
             visible: !root.compact
             Layout.preferredWidth: root.listWidth
             Layout.minimumWidth: Theme.dp(260)
-            Layout.maximumWidth: Theme.dp(390)
+            Layout.maximumWidth: Theme.sidebarMaxWidth
             Layout.fillHeight: true
             color: ThemeManager.surfaceColor
 
@@ -609,7 +609,7 @@ Rectangle {
                                 Rectangle {
                                     Layout.preferredWidth: cancelReqText.implicitWidth + 20
                                     Layout.preferredHeight: 30
-                                    radius: 6
+                                    radius: Theme.corner(6)
                                     color: "transparent"
                                     border.color: ThemeManager.borderColor
                                     border.width: 1

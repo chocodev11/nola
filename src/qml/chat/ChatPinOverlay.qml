@@ -45,7 +45,7 @@ Rectangle {
                     id: pinCollapseButton
                     Layout.preferredHeight: 26
                     Layout.preferredWidth: pinCollapseLabel.implicitWidth + 34
-                    radius: 4
+                    radius: Theme.corner(4)
                     border.color: ThemeManager.borderColor
                     color: pinCollapseMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
                     ZText {

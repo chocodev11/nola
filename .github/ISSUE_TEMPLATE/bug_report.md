@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report a problem with Ríu Rít
+about: Report a problem with Nola
 title: '[BUG] '
 labels: bug
 assignees: ''
@@ -10,13 +10,13 @@ assignees: ''
 - Search the open and closed issues for the same problem.
 - Do not report a security vulnerability here. See `SECURITY.md`.
 - Do not paste or attach your session file, phone number, passwords or private messages.
-- Ríu Rít is an unofficial fork of Zalos. Report problems with this app here, not to Zalos or Zalo.
+- Nola is an unofficial fork of Zalos. Report problems with this app here, not to Zalos or Zalo.
 
 **Describe the bug**
 What went wrong, in one or two sentences.
 
 **Environment**
-- Ríu Rít version: run `riurit --version` [e.g. 1.7.1]
+- Nola version: run `nola --version` [e.g. 1.7.1]
 - Package type: AppImage / `.deb` / `.rpm` / Arch / built from source
 - OS and version: e.g. Ubuntu 24.04, Fedora 43, Windows 11
 - Desktop environment and display server, on Linux: e.g. GNOME 48 on Wayland
@@ -37,7 +37,7 @@ What should have happened.
 What happened instead. Include the exact message shown in the app.
 
 **Logs**
-Quit the app, start it from a terminal with `riurit --debug`, reproduce the problem and paste the last 100 lines here. Remove anything private before posting.
+Quit the app, start it from a terminal with `nola --debug`, reproduce the problem and paste the last 100 lines here. Remove anything private before posting.
 
 **Screenshots or recordings**
 Attach them if they help. Hide chat content and contact names first.

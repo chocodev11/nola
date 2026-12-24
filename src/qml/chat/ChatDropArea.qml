@@ -23,7 +23,7 @@ DropArea {
         visible: dropArea.containsDrag
         anchors.fill: parent
         anchors.margins: 8
-        radius: 8
+        radius: Theme.corner(8)
         color: Theme.dropOverlay
         opacity: 0.95
         border.width: 2

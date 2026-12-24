@@ -53,7 +53,7 @@ ColumnLayout {
     property real listPreferredHeight: -1
     property real rowHeight: Theme.dp(52)
     property int avatarSize: 36
-    property real rowRadius: Theme.dp(8)
+    property real rowRadius: Theme.corner(8)
     property real rowHorizontalInset: Theme.dp(8)
     property real rowItemSpacing: Theme.dp(12)
 

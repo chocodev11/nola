@@ -26,7 +26,7 @@ ZPopup {
     closePolicy: T.Popup.NoAutoClose
     background: ZSurface {
         border.color: ThemeManager.popupBorderColor
-        radius: Theme.dp(8)
+        radius: Theme.corner(8)
     }
     ListView {
         id: suggestList
@@ -49,7 +49,7 @@ ZPopup {
             width: suggestList.width
             height: Theme.dp(44)
             clip: true
-            radius: Theme.dp(6)
+            radius: Theme.corner(6)
             color: sugRow.index === suggestPopup.index || sugMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
             RowLayout {
                 anchors.fill: parent

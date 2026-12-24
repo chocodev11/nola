@@ -403,8 +403,9 @@ void ThemeManager::refreshThemeTokens() {
     } else {
         m_railButtonHoverColor = railSurfaceTint();
         m_railButtonPressedColor = railSurfaceActiveTint();
-        m_railActiveButtonColor = QColor(255, 255, 255, 0xF2);
-        m_railActiveHoverColor = QColor(255, 255, 255);
+        const bool light = railIsLight();
+        m_railActiveButtonColor = QColor(0, 16, 56, light ? 30 : 86);
+        m_railActiveHoverColor = QColor(0, 16, 56, light ? 42 : 104);
     }
     QColor warning(0xF5, 0x9E, 0x0B);
     warning.setAlphaF(0.2f);

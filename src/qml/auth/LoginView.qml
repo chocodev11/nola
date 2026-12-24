@@ -55,9 +55,8 @@ Rectangle {
         }
     }
 
-    readonly property int requiredContentHeight: Math.ceil(mainContainer.implicitHeight + 48)
+    readonly property int requiredContentHeight: Math.ceil(languageSwitch.height + mainContainer.implicitHeight + 48)
     readonly property bool compact: root.width < 480 || root.height < 600
-    readonly property real mascotWidth: Math.max(72, Math.min(root.compact ? 130 : 184, mainContainer.width - brandColumn.implicitWidth - 46))
     readonly property real qrSide: Math.min(Theme.dp(320), loginCard.width - Theme.dp(60))
 
     component LinkText: ZText {
@@ -80,6 +79,44 @@ Rectangle {
         }
     }
 
+    component LanguageOption: Rectangle {
+        id: languageOption
+        required property string code
+        required property string label
+        readonly property bool chosen: I18n.currentLanguage === languageOption.code
+        implicitWidth: languageLabel.implicitWidth + Theme.dp(22)
+        implicitHeight: Theme.dp(26)
+        radius: height / 2
+        color: languageOption.chosen ? Theme.zaloBlue : (languageMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
+        Accessible.role: Accessible.RadioButton
+        Accessible.name: languageOption.label
+        Accessible.checkable: true
+        Accessible.checked: languageOption.chosen
+        Accessible.onPressAction: languageOption.choose()
+
+        function choose(): void {
+            ZaloClient.setAppLanguage(languageOption.code);
+            I18n.setLanguage(languageOption.code);
+        }
+
+        ZText {
+            id: languageLabel
+            anchors.centerIn: parent
+            text: languageOption.label
+            font.pixelSize: Theme.fontSmall
+            font.weight: languageOption.chosen ? Font.DemiBold : Font.Normal
+            color: languageOption.chosen ? Theme.textOnColor : ThemeManager.secondaryTextColor
+        }
+
+        MouseArea {
+            id: languageMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: languageOption.choose()
+        }
+    }
+
     ZScrollView {
         id: scroll
         anchors.fill: parent
@@ -92,82 +129,55 @@ Rectangle {
             id: scrollContent
             implicitWidth: root.width
             width: scroll.availableWidth
-            implicitHeight: Math.max(root.height, mainContainer.implicitHeight + 48)
+            implicitHeight: Math.max(root.height, root.requiredContentHeight)
             height: implicitHeight
+
+            Rectangle {
+                id: languageSwitch
+                objectName: "loginLanguage"
+                anchors.top: scrollContent.top
+                anchors.right: scrollContent.right
+                anchors.margins: 12
+                width: languageRow.implicitWidth + Theme.dp(6)
+                height: languageRow.implicitHeight + Theme.dp(6)
+                radius: height / 2
+                color: ThemeManager.surfaceColor
+
+                Row {
+                    id: languageRow
+                    anchors.centerIn: parent
+
+                    LanguageOption { code: "vi"; label: "Tiếng Việt" }
+                    LanguageOption { code: "en"; label: "English" }
+                }
+            }
 
             ColumnLayout {
                 id: mainContainer
                 width: Math.max(0, Math.min(scrollContent.width - 32, 420))
                 x: Math.floor((scrollContent.width - width) / 2)
-                y: Math.max(24, Math.floor((scrollContent.height - implicitHeight) / 2))
+                y: Math.max(languageSwitch.height + 24, Math.floor((scrollContent.height - implicitHeight) / 2))
                 spacing: 12
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.bottomMargin: -mainContainer.spacing
-                    spacing: 12
-
-                    ColumnLayout {
-                        id: brandColumn
-                        Layout.alignment: Qt.AlignBottom
-                        Layout.bottomMargin: 14
-                        spacing: 12
-
-                        ZWordmark {
-                            size: root.compact ? 34 : 46
-                        }
-
-                        RowLayout {
-                            spacing: 12
-
-                            ZText {
-                                text: "Tiếng Việt"
-                                font.pixelSize: Theme.fontSmall
-                                font.weight: (I18n.currentLanguage === "vi") ? Font.DemiBold : Font.Normal
-                                color: I18n.currentLanguage === "vi" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: { ZaloClient.setAppLanguage("vi"); I18n.setLanguage("vi"); }
-                                }
-                            }
-
-                            ZText {
-                                text: "English"
-                                font.pixelSize: Theme.fontSmall
-                                font.weight: (I18n.currentLanguage === "en") ? Font.DemiBold : Font.Normal
-                                color: I18n.currentLanguage === "en" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: { ZaloClient.setAppLanguage("en"); I18n.setLanguage("en"); }
-                                }
-                            }
-                        }
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    Image {
-                        objectName: "loginLogo"
-                        source: "qrc:/Zalos/assets/brand/cat-hello.svg"
-                        sourceSize.width: Math.ceil(184 * Screen.devicePixelRatio)
-                        sourceSize.height: Math.ceil(92 * Screen.devicePixelRatio)
-                        Layout.alignment: Qt.AlignBottom
-                        Layout.rightMargin: root.compact ? 8 : 22
-                        Layout.preferredWidth: root.mascotWidth
-                        Layout.preferredHeight: root.mascotWidth / 2
-                        mipmap: true
-                        Accessible.ignored: true
-                    }
+                Image {
+                    objectName: "loginLogo"
+                    readonly property int logoWidth: root.compact ? 156 : 208
+                    source: "qrc:/Zalos/assets/brand/cat-hello.svg"
+                    sourceSize.width: Math.ceil(208 * Screen.devicePixelRatio)
+                    sourceSize.height: Math.ceil(104 * Screen.devicePixelRatio)
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.bottomMargin: -mainContainer.spacing - 1
+                    Layout.preferredWidth: logoWidth
+                    Layout.preferredHeight: logoWidth / 2
+                    z: 1
+                    mipmap: true
+                    Accessible.ignored: true
                 }
 
                 ZSurface {
                     Layout.fillWidth: true
                     Layout.preferredHeight: cardContent.implicitHeight + 40
-                    radius: 16
+                    radius: Theme.corner(20)
                     id: loginCard
 
                     ColumnLayout {
@@ -187,6 +197,11 @@ Rectangle {
                                 Layout.fillWidth: true
                                 Layout.alignment: Qt.AlignTop
                                 spacing: 12
+
+                                ZWordmark {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    size: root.compact ? 34 : 44
+                                }
 
                                 ZText {
                                     Layout.fillWidth: true
@@ -208,7 +223,7 @@ Rectangle {
                                         Layout.preferredWidth: root.qrSide + Theme.dp(20)
                                         id: qrCardFrame
                                         Layout.preferredHeight: qrCardColumn.implicitHeight + Theme.dp(20)
-                                        radius: 12
+                                        radius: Theme.corner(12)
                                         color: "#FFFFFF"
                                         border.color: ThemeManager.borderColor
                                         border.width: 1
@@ -253,7 +268,7 @@ Rectangle {
                                                     objectName: "qrLoadingShimmer"
                                                     anchors.fill: parent
                                                     anchors.margins: 8
-                                                    radius: 10
+                                                    radius: Theme.corner(10)
                                                     color: ThemeManager.inputFillColor
                                                     clip: true
                                                     visible: !qrServerImage.visible && ZaloClient.qrSize <= 0 && ZaloClient.qrSecondsRemaining > 0
@@ -308,7 +323,7 @@ Rectangle {
                                                     anchors.fill: parent
                                                     visible: ZaloClient.qrSecondsRemaining <= 0
                                                     color: "#E5FFFFFF"
-                                                    radius: 8
+                                                    radius: Theme.corner(8)
 
                                                     ColumnLayout {
                                                         anchors.centerIn: parent
@@ -336,7 +351,7 @@ Rectangle {
                                                             Layout.alignment: Qt.AlignHCenter
                                                             Layout.preferredWidth: refreshLabel.implicitWidth + 28
                                                             Layout.preferredHeight: 30
-                                                            radius: 6
+                                                            radius: Theme.corner(6)
                                                             color: refreshMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
 
                                                             ZText {
@@ -385,7 +400,7 @@ Rectangle {
                                         Layout.preferredWidth: root.qrSide + Theme.dp(20)
                                         id: scannedCard
                                         Layout.preferredHeight: scannedColumn.implicitHeight + 36
-                                        radius: 12
+                                        radius: Theme.corner(12)
                                         color: ThemeManager.surfaceColor
                                         border.color: Theme.zaloBlue
                                         border.width: 1
@@ -450,7 +465,7 @@ Rectangle {
                     objectName: "loginVersion"
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 4
-                    text: "Ríu Rít v" + ZaloClient.appVersion
+                    text: "Nola v" + ZaloClient.appVersion
                     font.pixelSize: Theme.fontCaption
                     color: ThemeManager.secondaryTextColor
                 }
@@ -466,7 +481,7 @@ Rectangle {
         anchors.bottomMargin: 20
         width: Math.min(root.width - 32, Math.max(260, statusRow.implicitWidth + 28))
         height: statusRow.implicitHeight + 16
-        radius: 10
+        radius: Theme.corner(10)
         z: 50
         color: ZaloClient.hasLoginError ? ThemeManager.errorBackgroundColor : Theme.zaloBlueLight
         border.color: ZaloClient.hasLoginError ? Theme.badgeRed : Theme.zaloBlue

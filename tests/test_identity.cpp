@@ -80,30 +80,30 @@ private slots:
     void runtimeLockAndSocketAreDisjoint() {
         const SingleInstance instance(SingleInstance::defaultId(), m_home.path());
 #ifdef _WIN32
-        QVERIFY(instance.lockPath().startsWith(m_home.path() + QStringLiteral("/riurit-S-1-")));
-        QVERIFY(instance.socketPath().startsWith(QStringLiteral("riurit-S-1-")));
+        QVERIFY(instance.lockPath().startsWith(m_home.path() + QStringLiteral("/nola-S-1-")));
+        QVERIFY(instance.socketPath().startsWith(QStringLiteral("nola-S-1-")));
 #else
         const QString upstreamPrefix = m_home.path() + QStringLiteral("/zalos-%1-").arg(getuid());
         QVERIFY(!instance.lockPath().startsWith(upstreamPrefix));
         QVERIFY(!instance.socketPath().startsWith(upstreamPrefix));
-        QVERIFY(instance.lockPath().startsWith(m_home.path() + QStringLiteral("/riurit-%1-").arg(getuid())));
+        QVERIFY(instance.lockPath().startsWith(m_home.path() + QStringLiteral("/nola-%1-").arg(getuid())));
 #endif
     }
 
     void keyringAttributesAreDisjoint() {
         const auto attributes = Zalos::Core::Network::SessionVault::keyAttributes();
-        QCOMPARE(attributes.value(QStringLiteral("application")), QStringLiteral("riurit"));
+        QCOMPARE(attributes.value(QStringLiteral("application")), QStringLiteral("nola"));
     }
 
     void autostartAndDesktopIdsAreDisjoint() {
 #ifndef _WIN32
         using Zalos::Core::Network::ZaloClient;
         using Zalos::Core::Platform::SystemTrayController;
-        QCOMPARE(ZaloClient::autostartFilePath(), m_home.path() + "/config/autostart/riurit.desktop");
+        QCOMPARE(ZaloClient::autostartFilePath(), m_home.path() + "/config/autostart/nola.desktop");
         QVERIFY(!SystemTrayController::launcherDesktopFiles().contains(QStringLiteral("zalos.desktop")));
 #endif
-        QCOMPARE(Zalos::Core::desktopFileId(false), QStringLiteral("riurit"));
-        QCOMPARE(Zalos::Core::desktopFileId(true), QStringLiteral("io.github.chocodev11.riurit"));
+        QCOMPARE(Zalos::Core::desktopFileId(false), QStringLiteral("nola"));
+        QCOMPARE(Zalos::Core::desktopFileId(true), QStringLiteral("io.github.chocodev11.nola"));
     }
 };
 

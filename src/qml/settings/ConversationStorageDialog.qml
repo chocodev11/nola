@@ -92,7 +92,7 @@ ZDialog {
             readonly property bool chosen: root.pickedSet.count > 0 && root.pickedSet.contains(usageRow.convId)
             width: usageList.width
             height: Theme.dp(48)
-            radius: Theme.dp(6)
+            radius: Theme.corner(6)
             color: usageMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
 
             function flip(): void {

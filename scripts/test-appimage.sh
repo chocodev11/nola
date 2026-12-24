@@ -4,10 +4,10 @@ set -eo pipefail
 . /workspace/packaging/common/shell-lib.sh
 
 zalos_banner
-echo "🧪 Testing RiuRit AppImage"
+echo "🧪 Testing Nola AppImage"
 zalos_banner
 
-APPIMAGE_FILE=$(ls -v /workspace/dist/RiuRit-*-x86_64.AppImage 2>/dev/null | tail -n 1)
+APPIMAGE_FILE=$(ls -v /workspace/dist/Nola-*-x86_64.AppImage 2>/dev/null | tail -n 1)
 if [ -z "${APPIMAGE_FILE}" ]; then
     echo "❌ No AppImage found in dist/. Please build it first: podman compose run --rm package-appimage"
     exit 1
@@ -27,22 +27,22 @@ cd "${EXTRACT_DIR}"
 
 echo "==> Verifying AppDir structure..."
 test -f squashfs-root/AppRun || { echo "❌ Missing AppRun!"; exit 1; }
-test -f squashfs-root/riurit.desktop || { echo "❌ Missing riurit.desktop!"; exit 1; }
-test -f squashfs-root/usr/bin/riurit || { echo "❌ Missing /usr/bin/riurit!"; exit 1; }
+test -f squashfs-root/nola.desktop || { echo "❌ Missing nola.desktop!"; exit 1; }
+test -f squashfs-root/usr/bin/nola || { echo "❌ Missing /usr/bin/nola!"; exit 1; }
 test -f squashfs-root/usr/lib/qt6-fallback/plugins/platforminputcontexts/libfcitx5platforminputcontextplugin.so || { echo "❌ Missing fcitx5 input-context plugin!"; exit 1; }
 test -f squashfs-root/usr/lib/openssl3-fallback/libcrypto.so.3 || { echo "❌ Missing OpenSSL 3 libcrypto fallback!"; exit 1; }
 test -f squashfs-root/usr/lib/openssl3-fallback/libssl.so.3 || { echo "❌ Missing OpenSSL 3 libssl fallback!"; exit 1; }
 test -f squashfs-root/usr/lib/qt6-fallback/plugins/wayland-decoration-client/libadwaita.so || { echo "❌ Missing wayland-decoration-client/libadwaita.so!"; exit 1; }
 test -f squashfs-root/usr/lib/qt6-fallback/plugins/wayland-decoration-client/libbradient.so || { echo "❌ Missing wayland-decoration-client/libbradient.so!"; exit 1; }
 ls -la squashfs-root/AppRun
-ls -la squashfs-root/usr/bin/riurit
+ls -la squashfs-root/usr/bin/nola
 
 echo "==> Checking dynamic library linking & QML AOT symbols..."
-ldd_clean="$(env -u LD_LIBRARY_PATH ldd squashfs-root/usr/bin/riurit squashfs-root/usr/lib/qt6-fallback/plugins/wayland-decoration-client/*.so)"
+ldd_clean="$(env -u LD_LIBRARY_PATH ldd squashfs-root/usr/bin/nola squashfs-root/usr/lib/qt6-fallback/plugins/wayland-decoration-client/*.so)"
 printf '%s\n' "${ldd_clean}" | grep -q "qt6-fallback/lib/libQt6Core.so.6" || { echo "❌ Missing bundled Qt 6.12.1 linking!"; exit 1; }
 printf '%s\n' "${ldd_clean}" | grep -q "not found" && { echo "❌ Missing shared library in AppImage!"; exit 1; } || true
-env LD_LIBRARY_PATH="$(pwd)/squashfs-root/usr/lib/openssl3-fallback" ldd squashfs-root/usr/bin/riurit | grep -q "openssl3-fallback/libcrypto.so.3" || { echo "❌ Bundled libcrypto.so.3 does not resolve from the OpenSSL 3 fallback!"; exit 1; }
-grep -aEq "Qt_6\.8_PRIVATE_API|AOTCompiledContext" squashfs-root/usr/bin/riurit || { echo "❌ QML AOT compiled symbols missing!"; exit 1; }
+env LD_LIBRARY_PATH="$(pwd)/squashfs-root/usr/lib/openssl3-fallback" ldd squashfs-root/usr/bin/nola | grep -q "openssl3-fallback/libcrypto.so.3" || { echo "❌ Bundled libcrypto.so.3 does not resolve from the OpenSSL 3 fallback!"; exit 1; }
+grep -aEq "Qt_6\.8_PRIVATE_API|AOTCompiledContext" squashfs-root/usr/bin/nola || { echo "❌ QML AOT compiled symbols missing!"; exit 1; }
 ./squashfs-root/AppRun --check-deps | grep -Eq "^qt +6\.12\.1.*\(bundled\)" || { echo "❌ Expected bundled Qt 6.12.1 in --check-deps!"; exit 1; }
 
 echo "==> Running Headless GUI sanity test via virtual display (Xvfb)..."

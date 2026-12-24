@@ -1196,8 +1196,8 @@ void MobileHistorySync::handleControl(const QJsonObject& content) {
             const bool en = m_lang == QLatin1String("en");
             const bool unmapped = Network::ErrorCatalog::phoneSyncName(phoneCode) == QLatin1String("UNMAPPED");
             fail(Network::ErrorCatalog::pick(Network::ErrorCatalog::phoneSyncError(phoneCode), en)
-                 + (unmapped ? L(" Nếu bạn dùng iPhone, Ríu Rít có thể chưa hỗ trợ cách đồng bộ của Zalo trên iPhone.",
-                                 " If you use an iPhone, Ríu Rít may not support the way Zalo on iPhone syncs yet.")
+                 + (unmapped ? L(" Nếu bạn dùng iPhone, Nola có thể chưa hỗ trợ cách đồng bộ của Zalo trên iPhone.",
+                                 " If you use an iPhone, Nola may not support the way Zalo on iPhone syncs yet.")
                              : QString()));
             break;
         }
@@ -1241,8 +1241,8 @@ void MobileHistorySync::onBackupReady(const QJsonObject& data) {
         return;
     }
     if (m_format != 1) {
-        fail(L("Bản sao lưu dùng định dạng cũ (0) mà Ríu Rít chưa hỗ trợ.",
-               "The backup uses the old format (0), which Ríu Rít doesn't support yet."));
+        fail(L("Bản sao lưu dùng định dạng cũ (0) mà Nola chưa hỗ trợ.",
+               "The backup uses the old format (0), which Nola doesn't support yet."));
         return;
     }
     if (m_url.isEmpty() || m_encryptedKey.isEmpty()) {

@@ -16,14 +16,14 @@ Item {
 
     Rectangle {
         anchors.fill: bankChipBar
-        radius: Theme.dp(10)
+        radius: Theme.corner(10)
         color: Theme.zaloBlueLight
         visible: !ThemeManager.isDarkMode
     }
 
     Rectangle {
         anchors.fill: bankChipBar
-        radius: Theme.dp(10)
+        radius: Theme.corner(10)
         color: Theme.zaloBlue
         opacity: 0.16
         visible: ThemeManager.isDarkMode
@@ -31,7 +31,7 @@ Item {
 
     Rectangle {
         anchors.fill: bankChipBar
-        radius: Theme.dp(10)
+        radius: Theme.corner(10)
         color: "transparent"
         border.color: ThemeManager.controlBorderColor
         border.width: 1

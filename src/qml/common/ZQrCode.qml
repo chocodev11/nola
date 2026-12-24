@@ -14,7 +14,7 @@ Rectangle {
     implicitWidth: Theme.dp(96)
     implicitHeight: implicitWidth
     color: "#FFFFFF"
-    radius: Theme.dp(4)
+    radius: Theme.corner(4)
 
     Image {
         anchors.fill: parent
@@ -48,7 +48,7 @@ Rectangle {
 
                 background: ZSurface {
                     border.color: ThemeManager.popupBorderColor
-                    radius: Theme.dp(16)
+                    radius: Theme.corner(16)
                 }
 
                 contentItem: ColumnLayout {

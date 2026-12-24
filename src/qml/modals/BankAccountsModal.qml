@@ -242,7 +242,7 @@ Item {
                     visible: root.selectedBin > 0 || root.numberText.length > 0
                     Layout.fillWidth: true
                     implicitHeight: previewRow.implicitHeight + Theme.dp(20)
-                    radius: Theme.dp(10)
+                    radius: Theme.corner(10)
                     color: ThemeManager.inputFillColor
                     border.color: ThemeManager.borderColor
                     border.width: 1
@@ -632,7 +632,7 @@ Item {
 
                 background: ZSurface {
                     border.color: ThemeManager.popupBorderColor
-                    radius: Theme.dp(16)
+                    radius: Theme.corner(16)
                 }
 
                 contentItem: ColumnLayout {

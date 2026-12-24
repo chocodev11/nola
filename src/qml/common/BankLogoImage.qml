@@ -15,7 +15,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.dp(4)
+        radius: Theme.corner(4)
         color: Theme.logoPlate
     }
 

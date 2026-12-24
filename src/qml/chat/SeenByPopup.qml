@@ -15,7 +15,7 @@ ZDialog {
     width: Math.min(seenPopup.areaWidth - 32, 340)
     height: Math.min(seenPopup.areaHeight - 60, 400)
     padding: 14
-    cornerRadius: 12
+    cornerRadius: Theme.corner(12)
     contentSpacing: 10
     titlePixelSize: Theme.fontSubtitle
     title: I18n.t("Người đã xem (%1)", "Seen by (%1)").arg(seenPopup.uids.length)
@@ -37,7 +37,7 @@ ZDialog {
             readonly property string avatar: ZaloClient.avatarOf(seenPersonRow.uid)
             width: seenList.width
             height: Math.max(Theme.dp(46), seenRowLayout.implicitHeight + Theme.dp(8))
-            radius: Theme.dp(8)
+            radius: Theme.corner(8)
             color: seenPersonHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
             HoverHandler { id: seenPersonHover }
             RowLayout {

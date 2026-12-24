@@ -64,7 +64,7 @@ Rectangle {
                                            : fmtView.isOn(fmtButton.st)
                 Layout.preferredWidth: Theme.dp(26)
                 Layout.preferredHeight: Theme.dp(26)
-                radius: Theme.dp(4)
+                radius: Theme.corner(4)
                 color: fmtButton.on ? ThemeManager.selectedColor
                        : fmtMouse.pressed ? ThemeManager.selectedColor
                        : fmtMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
