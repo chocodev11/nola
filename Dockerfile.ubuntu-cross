@@ -76,6 +76,7 @@ RUN --mount=type=cache,id=apt-cache-cross-amd64,target=/var/cache/apt,sharing=lo
     liblzma-dev:arm64 \
     zlib1g-dev:arm64 \
     libzstd-dev:arm64 \
+    libsodium-dev:arm64 \
     libopenh264-dev:arm64 \
     && printf '#!/bin/sh\nexport PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig\nexec /usr/bin/pkg-config "$@"\n' \
        > /usr/local/bin/aarch64-linux-gnu-pkg-config \
