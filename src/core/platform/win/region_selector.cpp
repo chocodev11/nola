@@ -70,6 +70,8 @@ protected:
         if (event->key() == Qt::Key_Escape) m_done({});
     }
 
+    void closeEvent(QCloseEvent*) override { m_done({}); }
+
 private:
     QRectF selectionRect() const { return QRectF(m_start, m_end).normalized(); }
 

@@ -96,13 +96,16 @@ void ShellIcon::showBalloon(const QString& title, const QString& body, const QIm
     m_balloonTitle = title;
     m_balloonBody = body;
     m_balloonPicture = picture;
-    replaceIcon(m_balloonIcon, picture);
+    const int side = GetSystemMetrics(SM_CXICON);
+    replaceIcon(m_balloonIcon,
+                picture.isNull() ? picture : picture.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     if (!m_added) return;
     NOTIFYICONDATAW icon = data(NIF_INFO | NIF_SHOWTIP);
     copyText(icon.szInfoTitle, title);
     copyText(icon.szInfo, body.isEmpty() ? QStringLiteral(" ") : body);
-    icon.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
-    icon.hBalloonIcon = m_balloonIcon ? m_balloonIcon : m_icon;
+    icon.dwInfoFlags = NIIF_USER | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
+    if (m_balloonIcon) icon.dwInfoFlags |= NIIF_LARGE_ICON;
+    icon.hBalloonIcon = m_balloonIcon;
     Shell_NotifyIconW(NIM_MODIFY, &icon);
 }
 

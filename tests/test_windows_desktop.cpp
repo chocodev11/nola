@@ -12,6 +12,7 @@
 #include "core/platform/win/shell_icon.h"
 
 #include <QColor>
+#include <QDesktopServices>
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -85,6 +86,16 @@ void drag(QWindow* window, const QPointF& from, const QPointF& to) {
 }
 
 }
+
+class OpenedUrls : public QObject {
+    Q_OBJECT
+
+public:
+    QList<QUrl> urls;
+
+public slots:
+    void open(const QUrl& url) { urls << url; }
+};
 
 class TestWindowsDesktop : public QObject {
     Q_OBJECT
@@ -283,6 +294,11 @@ private slots:
         QSignalSpy cancelled(&selector, &RegionSelector::cancelled);
         QTest::keyClick(selector.windows().first(), Qt::Key_Escape);
         QCOMPARE(cancelled.count(), 1);
+
+        RegionSelector closed({{nullptr, QRect(0, 0, 200, 100), screen}});
+        QSignalSpy closedSpy(&closed, &RegionSelector::cancelled);
+        closed.windows().first()->close();
+        QCOMPARE(closedSpy.count(), 1);
     }
 
     void autostartFollowsRunAndStartupApproved() {
@@ -360,6 +376,29 @@ private slots:
         portal.print(wide, QStringLiteral("Fixture"));
         QCOMPARE(finished.count(), 1);
         QVERIFY(!portal.busy());
+    }
+
+    void filesThatCanRunOpenTheirFolder_data() {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<bool>("risky");
+        for (const char* name : {"a.exe", "a.PS1", "a.lnk", "a.hta", "a.js", "a.reg", "a.search-ms", "a.msix", "a.exe.",
+                                 "a.exe . ."})
+            QTest::newRow(name) << QString::fromLatin1(name) << true;
+        for (const char* name : {"a.pdf", "a.jpg", "a.docx"}) QTest::newRow(name) << QString::fromLatin1(name) << false;
+    }
+
+    void filesThatCanRunOpenTheirFolder() {
+        QFETCH(QString, name);
+        QFETCH(bool, risky);
+        OpenedUrls opened;
+        QDesktopServices::setUrlHandler(QStringLiteral("file"), &opened, "open");
+        const auto restore = qScopeGuard([] { QDesktopServices::unsetUrlHandler(QStringLiteral("file")); });
+        ZaloClient client;
+        const QString folder = QDir::tempPath();
+        const QString path = folder + QLatin1Char('/') + name;
+        QVERIFY(client.openExternalUrl(QUrl::fromLocalFile(path).toString()));
+        QCOMPARE(opened.urls.size(), 1);
+        QCOMPARE(opened.urls.first().toLocalFile(), risky ? folder : path);
     }
 
     void frameHitTest() {

@@ -10,6 +10,7 @@
 
 #include <windows.h>
 #include <commdlg.h>
+#include <objbase.h>
 #include <winspool.h>
 
 namespace Zalos::Core::Platform {
@@ -63,7 +64,11 @@ void PrintPortal::print(const QImage& image, const QString& title) {
     QWindow* window = QGuiApplication::focusWindow();
     const HWND owner = window ? reinterpret_cast<HWND>(window->winId()) : nullptr;
     const auto result = std::make_shared<Result>(Result::Failed);
-    QThread* thread = QThread::create([result, owner, image, title]() { *result = sendToPrinter(owner, image, title); });
+    QThread* thread = QThread::create([result, owner, image, title]() {
+        if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) return;
+        *result = sendToPrinter(owner, image, title);
+        CoUninitialize();
+    });
     connect(thread, &QThread::finished, this, [this, result]() { finish(*result); });
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     thread->start();
