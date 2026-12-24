@@ -292,6 +292,9 @@ QStringList ThemeManager::availableFontFamilies() {
                              || systems.contains(QFontDatabase::Japanese) || systems.contains(QFontDatabase::Korean);
             if (cjk || !isUsableUiFamily(name)) continue;
         }
+#ifdef Q_OS_WIN
+        if (!isUsableUiFamily(name)) continue;
+#endif
         out << name;
     }
     std::sort(out.begin(), out.end(), [](const QString& a, const QString& b) {

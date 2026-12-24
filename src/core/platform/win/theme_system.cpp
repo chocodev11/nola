@@ -2,6 +2,7 @@
 #include "theme_manager_p.h"
 #include "app_settings.h"
 
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QStyleHints>
 
@@ -16,12 +17,15 @@ const QByteArray& ThemeManager::kdeGlobals() { return m_kdeGlobals; }
 void ThemeManager::initSystemThemeDetection() {
     detectGnomeOrPortalTheme();
     detectSystemAccentColor();
+    detectSystemFont();
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this,
             &ThemeManager::detectGnomeOrPortalTheme);
 }
 
 void ThemeManager::detectGnomeOrPortalTheme() {
-    applyPortalDarkMode(QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark);
+    const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
+    const bool fromPalette = m_hasExplicitSystemPalette || scheme == Qt::ColorScheme::Unknown;
+    applyPortalDarkMode(fromPalette ? paletteIsDark(m_systemPalette) : scheme == Qt::ColorScheme::Dark);
 }
 
 void ThemeManager::applyPortalDarkMode(bool dark) {
@@ -42,7 +46,10 @@ void ThemeManager::applySystemAccentColor(const QColor& accent) {
     if (m_themeMode == 2) notifyThemeColorsChanged();
 }
 
-void ThemeManager::detectSystemFont() {}
+void ThemeManager::detectSystemFont() {
+    const QString family = QFontDatabase::systemFont(QFontDatabase::GeneralFont).family();
+    applyDetectedFont(chooseUiFont({family}, &ThemeManager::isUsableUiFamily, fallbackUiFamily()));
+}
 void ThemeManager::detectWindowButtonLayout() {}
 void ThemeManager::detectKdeTheme() {}
 void ThemeManager::onPortalSettingChanged(const QString&, const QString&) {}

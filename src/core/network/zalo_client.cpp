@@ -2405,7 +2405,7 @@ QString ZaloClient::forwardableLocalPath(const QString& mediaUrl) {
     const QString t = mediaUrl.trimmed();
     if (t.isEmpty()) return {};
     const QUrl u(t);
-    const QString path = u.isLocalFile() ? u.toLocalFile() : (u.scheme().isEmpty() ? t : QString());
+    const QString path = u.isLocalFile() ? u.toLocalFile() : (u.scheme().size() <= 1 ? t : QString());
     if (path.isEmpty() || !QFileInfo(path).isAbsolute()) return {};
     const QFileInfo fi(path);
     return fi.isFile() && fi.isReadable() ? fi.absoluteFilePath() : QString();
