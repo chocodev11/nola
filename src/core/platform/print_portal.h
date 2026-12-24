@@ -6,6 +6,9 @@
 #include <QVariantMap>
 
 class QProcess;
+#ifdef Q_OS_WIN
+struct HDC__;
+#endif
 
 namespace Zalos::Core::Platform {
 
@@ -24,6 +27,10 @@ public:
 
     static bool writePdf(const QImage& image, const QString& path, const QString& title, const QVariantMap& pageSetup);
     static Result classifyLpFailure(const QString& stderrText);
+#ifdef Q_OS_WIN
+    static QRect fitOnPage(const QSize& image, const QSize& page);
+    static bool drawOnPage(HDC__* dc, const QImage& image, const QSize& page, const QSize& dpi);
+#endif
 
 signals:
     void finished(Zalos::Core::Platform::PrintPortal::Result result);
