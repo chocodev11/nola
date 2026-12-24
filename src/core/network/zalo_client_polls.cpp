@@ -390,12 +390,7 @@ QString ZaloClient::pollDraftError(const QString& question, const QStringList& o
 }
 
 QString ZaloClient::pollTemplateText(const QString& raw) {
-    QString t = raw;
-    t.remove(QStringLiteral("%1$s"));
-    t.remove(QStringLiteral("%2$s"));
-    t.remove(QStringLiteral("\"\""));
-    t.remove(QStringLiteral("“”"));
-    return t.simplified();
+    return Detail::pollTemplateText(raw);
 }
 
 QString ZaloClient::pollErrorText(const QString& prefix, const QString& err, int code) const {

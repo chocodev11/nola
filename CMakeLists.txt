@@ -450,9 +450,9 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client.h
     src/core/network/zalo_client.cpp
     src/core/network/zalo_client_messages.cpp
-    src/core/network/zalo_client_message_parser.cpp
+    src/core/network/message_decoder.h
+    src/core/network/message_decoder.cpp
     src/core/network/zalo_client_files.cpp
-    src/core/network/zalo_client_message_helpers.cpp
     src/core/network/zalo_client_threads.cpp
     src/core/network/zalo_client_sync.cpp
     src/core/network/zalo_client_cache.cpp

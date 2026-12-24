@@ -25,6 +25,7 @@ class QJSEngine;
 
 class QNetworkAccessManager;
 
+#include "epoch_time.h"
 #include "models/conversation_model.h"
 #include "models/message_model.h"
 #include "models/contact_model.h"
@@ -1236,7 +1237,6 @@ private Q_SLOTS:
     void onPrepareForSleep(bool sleeping);
 
 private:
-    friend class MessageParser;
     friend class Views::NotificationCenterModel;
 
     struct Profile {
@@ -1337,7 +1337,6 @@ private:
     void loadAliases(int page = 1, QHash<QString, QString> collected = {});
     void applyAliases(const QHash<QString, QString>& complete);
     void applyGroupInfo(const QJsonObject& gridInfoMap);
-    void callLogItem(const QJsonObject& obj, bool missed, Models::MessageItem* item, QString* label) const;
     void resolveGroupMembers(const QString& groupId);
     QHash<QString, QJsonArray> deliveredCandidates(const QJsonArray& msgs, bool isGroup) const;
     void sendDeliveredReceipts(const QJsonArray& msgs, bool isGroup);
@@ -1432,8 +1431,6 @@ private:
     QSet<QString> ingestMiniProfiles(const QJsonValue& data);
     void handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld);
     Models::MessageItem toMessageItem(const QJsonObject& msg, bool isGroup, QString* threadId, QString* preview) const;
-    QString quotePreviewText(const QJsonObject& quote) const;
-    QString fillHighlights(const QString& text, const QJsonArray& highlights) const;
     static bool isQuietMessageType(const QString& msgType);
     void ensureConversation(const QString& threadId, bool isGroup);
     void applyProfileToConversation(const QString& id);
@@ -1518,7 +1515,6 @@ private:
     void runPhoneCardLookup();
     void setPhoneCard(const QVariantMap& card);
     void runStickerSuggestions();
-    static constexpr qint64 kMinPlausibleEpochMs = 946684800000LL;
     QSet<QString> m_seenSent;
     QSet<QString> m_seenInFlight;
     QHash<QString, qint64> m_typingUntil;
