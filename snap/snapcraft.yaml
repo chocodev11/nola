@@ -72,6 +72,7 @@ parts:
       - liblzma-dev
       - zlib1g-dev
       - libzstd-dev
+      - libsodium-dev
       - libopenh264-dev
     stage-packages:
       - libqt6core6t64
@@ -102,6 +103,7 @@ parts:
       - libopenh264-8
       - libpulse0
       - libzstd1
+      - libsodium23
       - libcurl4t64
     parse-info:
       - usr/share/metainfo/io.github.chocodev11.tinnhan.metainfo.xml

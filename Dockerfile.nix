@@ -16,14 +16,14 @@ RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.qt6.qtbase
 RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.qt6.qtdeclarative
 RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.qt6.qtmultimedia
 RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.qt6.qtsvg pkgs.qt6.qtimageformats pkgs.qt6.qtwayland
-RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.zlib pkgs.openssl pkgs.xz pkgs.zstd pkgs.openh264 pkgs.libopus pkgs.ccache
+RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.zlib pkgs.openssl pkgs.xz pkgs.zstd pkgs.libsodium pkgs.openh264 pkgs.libopus pkgs.ccache
 RUN bash /tmp/prewarm-nix.sh x86_64-linux pkgs.pkgsCross.aarch64-multiplatform.buildPackages.gcc
 
 RUN bash /tmp/prewarm-nix.sh aarch64-linux pkgs.qt6.qtbase
 RUN bash /tmp/prewarm-nix.sh aarch64-linux pkgs.qt6.qtdeclarative
 RUN bash /tmp/prewarm-nix.sh aarch64-linux pkgs.qt6.qtmultimedia
 RUN bash /tmp/prewarm-nix.sh aarch64-linux pkgs.qt6.qtsvg pkgs.qt6.qtimageformats pkgs.qt6.qtwayland
-RUN bash /tmp/prewarm-nix.sh aarch64-linux pkgs.zlib pkgs.openssl pkgs.xz pkgs.zstd pkgs.openh264 pkgs.libopus \
+RUN bash /tmp/prewarm-nix.sh aarch64-linux pkgs.zlib pkgs.openssl pkgs.xz pkgs.zstd pkgs.libsodium pkgs.openh264 pkgs.libopus \
     && rm -rf /tmp/tinnhan-nix /tmp/prewarm-nix.sh
 
 WORKDIR /workspace

@@ -99,6 +99,7 @@ find_package(ZLIB REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LZMA REQUIRED liblzma)
 pkg_check_modules(ZSTD REQUIRED IMPORTED_TARGET libzstd)
+pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
 
 include(CheckIncludeFileCXX)
 check_include_file_cxx(wels/codec_api.h ZALOS_HAVE_OPENH264)
@@ -281,6 +282,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/notification_icon.cpp
     src/core/offline/pc_backup.h
     src/core/offline/pc_backup.cpp
+    src/core/backup/seal.h
+    src/core/backup/seal.cpp
 )
 
 if(ZALOS_LINUX)
@@ -292,6 +295,8 @@ if(ZALOS_LINUX)
         src/core/platform/media_controls.cpp
         src/core/platform/system_tray_dbus_p.h
         src/core/platform/system_tray.cpp
+        src/core/network/secret_store.h
+        src/core/network/secret_store.cpp
     )
     set(ZALOS_PLATFORM_APP_SOURCES
         src/core/platform/theme_system.cpp
@@ -394,6 +399,7 @@ target_link_libraries(zalos_core_common PUBLIC
     ZLIB::ZLIB
     ${LZMA_LIBRARIES}
     PkgConfig::ZSTD
+    PkgConfig::SODIUM
     ${ZALOS_YYJSON_TARGET}
     ${CMAKE_DL_LIBS}
 )
@@ -889,6 +895,14 @@ if(BUILD_TESTING)
         LIBS OpenSSL::Crypto ${LZMA_LIBRARIES} PkgConfig::ZSTD ${CMAKE_DL_LIBS})
 
     zalos_add_unit_test(test_qr_encoder APP_DEFINES)
+    add_executable(test_seal tests/test_seal.cpp)
+    target_include_directories(test_seal PRIVATE src)
+    target_link_libraries(test_seal PRIVATE zalos_app Qt6::Test)
+    if(ZALOS_LINUX)
+        add_test(NAME test_seal COMMAND dbus-run-session -- $<TARGET_FILE:test_seal>)
+    else()
+        add_test(NAME test_seal COMMAND test_seal)
+    endif()
     zalos_add_unit_test(test_models APP_DEFINES LIBS Qt6::Qml)
     zalos_add_unit_test(test_chat_scroll_policy)
 

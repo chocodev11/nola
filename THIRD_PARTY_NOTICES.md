@@ -9,6 +9,7 @@ Tin Nhạn is released under the MIT License (see `LICENSE`). The packages (`.de
 | Qt (QtBase, QtDeclarative, QtMultimedia, QtImageFormats, QtSvg, QtWayland, QtShaderTools) | 6.12.1 | LGPL-3.0-only | `usr/lib/tinnhan/qt6/` (`LICENSE.Qt-LGPLv3`) | Copyright (C) The Qt Company Ltd. and other contributors. Source: https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ |
 | FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale; slim LGPL build) | 9.1 | LGPL-2.1-or-later | `usr/lib/tinnhan/qt6/lib/` | Copyright (c) the FFmpeg developers. Source: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz |
 | ICU (libicuuc, libicui18n, libicudata) | 73 (as shipped in Qt 6.12.1) | ICU License / Unicode-3.0 | `usr/lib/tinnhan/qt6/lib/` | Copyright (c) 2016 and later Unicode, Inc. and others |
+| libsodium (`libsodium.so`) | 1.0.18 (Ubuntu 24.04 builder); 1.0.20 in the Flatpak | ISC | `usr/lib/tinnhan/qt6/lib/` | Copyright (c) 2013-2024 Frank Denis. Source: https://github.com/jedisct1/libsodium |
 | libva, libva-drm | 2.20.0 | MIT | `usr/lib/tinnhan/qt6/lib/` | Copyright (c) the libva project authors |
 | libxcb, xcb-util modules (cursor, icccm, image, keysyms, randr, render, render-util, shape, shm, sync, util, xfixes) and libXext | 1.15 (Ubuntu 24.04 builder) | MIT | `usr/lib/tinnhan/qt6/lib/` | Copyright (C) the X Consortium and the XCB project authors |
 | GLib 2.90.3 (libglib-2.0, libgobject-2.0, libgio-2.0, libgmodule-2.0, libgthread-2.0; x86_64 packages only) | 2.90.3 | LGPL-2.1-or-later | `usr/lib/tinnhan/qt6/lib/` | Copyright (C) the GLib team and contributors. Source: https://download.gnome.org/sources/glib/2.90/glib-2.90.3.tar.xz |
@@ -60,6 +61,6 @@ The license texts used above are installed in `/usr/share/licenses/tinnhan/licen
 
 - `LGPL-3.0-only.txt`, `LGPL-2.1-or-later.txt`
 - `Apache-2.0.txt`, `MIT.txt`, `BSD-2-Clause.txt`, `BSD-3-Clause.txt`
-- `OFL-1.1.txt`, `Unicode-3.0.txt`, `PCRE2-exception.txt`, `opus-COPYING.txt`
+- `ISC.txt`, `OFL-1.1.txt`, `Unicode-3.0.txt`, `PCRE2-exception.txt`, `opus-COPYING.txt`
 
 The copyright lines in the tables above come from each upstream project. Refer to the license file in each upstream source tree for the complete notice.
