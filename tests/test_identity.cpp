@@ -1,9 +1,12 @@
+#include <QDir>
 #include <QTest>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 
+#ifndef _WIN32
 #include <unistd.h>
+#endif
 
 #include "app_identity.h"
 #include "core/network/session_vault.h"
@@ -51,8 +54,12 @@ private slots:
         QCoreApplication::setOrganizationName(QStringLiteral("Zalos"));
         QCoreApplication::setApplicationName(QStringLiteral("Zalos"));
         m_upstream = currentLocations();
+#ifdef _WIN32
+        QVERIFY(m_upstream.data.startsWith(QDir::tempPath()));
+#endif
         for (const auto* app : {"Zalos", "ZalosApp"}) {
-            QSettings settings(QStringLiteral("Zalos"), QString::fromLatin1(app));
+            QSettings settings(QSettings::defaultFormat(), QSettings::UserScope, QStringLiteral("Zalos"),
+                               QString::fromLatin1(app));
             settings.setValue(QStringLiteral("fixture/upstream"), true);
         }
         Zalos::Core::applyAppIdentity();
@@ -72,10 +79,15 @@ private slots:
 
     void runtimeLockAndSocketAreDisjoint() {
         const SingleInstance instance(SingleInstance::defaultId(), m_home.path());
+#ifdef _WIN32
+        QVERIFY(instance.lockPath().startsWith(m_home.path() + QStringLiteral("/tinnhan-S-1-")));
+        QVERIFY(instance.socketPath().startsWith(QStringLiteral("tinnhan-S-1-")));
+#else
         const QString upstreamPrefix = m_home.path() + QStringLiteral("/zalos-%1-").arg(getuid());
         QVERIFY(!instance.lockPath().startsWith(upstreamPrefix));
         QVERIFY(!instance.socketPath().startsWith(upstreamPrefix));
         QVERIFY(instance.lockPath().startsWith(m_home.path() + QStringLiteral("/tinnhan-%1-").arg(getuid())));
+#endif
     }
 
     void keyringAttributesAreDisjoint() {
@@ -84,12 +96,14 @@ private slots:
     }
 
     void autostartAndDesktopIdsAreDisjoint() {
+#ifndef _WIN32
         using Zalos::Core::Network::ZaloClient;
         using Zalos::Core::Platform::SystemTrayController;
         QCOMPARE(ZaloClient::autostartFilePath(), m_home.path() + "/config/autostart/tinnhan.desktop");
+        QVERIFY(!SystemTrayController::launcherDesktopFiles().contains(QStringLiteral("zalos.desktop")));
+#endif
         QCOMPARE(Zalos::Core::desktopFileId(false), QStringLiteral("tinnhan"));
         QCOMPARE(Zalos::Core::desktopFileId(true), QStringLiteral("io.github.chocodev11.tinnhan"));
-        QVERIFY(!SystemTrayController::launcherDesktopFiles().contains(QStringLiteral("zalos.desktop")));
     }
 };
 

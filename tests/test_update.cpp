@@ -386,6 +386,82 @@ private slots:
         QCOMPARE(read(fixture.appPath()), QByteArray("old-package"));
     }
 
+    void findsTheWindowsSetupByItsUninstaller() {
+        QTemporaryDir dir;
+        QCOMPARE(Platform::windowsPackageKind(dir.path()), Platform::PackageKind::Unknown);
+        QVERIFY(write(dir.filePath(QStringLiteral("uninstall.exe")), "x"));
+        QCOMPARE(Platform::windowsPackageKind(dir.path()), Platform::PackageKind::WindowsSetup);
+    }
+
+    void startsTheWindowsInstallerOnlyWhenAsked() {
+        Fixture fixture;
+        QJsonObject manifest = fixture.manifest();
+        manifest["files"] = QJsonArray{fixture.entry(QStringLiteral("windows"))};
+        fixture.publish(manifest);
+        QStringList started;
+        UpdateConfig config = fixture.config();
+        config.packageKind = Platform::PackageKind::WindowsSetup;
+        config.launch = [&](const QString& program, const QStringList& arguments) {
+            started = QStringList{program} + arguments;
+            return true;
+        };
+        UpdateController controller({}, config);
+        QSignalSpy quit(&controller, &UpdateController::installerStarted);
+        check(controller);
+        install(controller);
+        QVERIFY(controller.updateReadyToInstall());
+        controller.installAvailableUpdate();
+        controller.checkForUpdates();
+        QVERIFY(controller.updateReadyToInstall());
+        QVERIFY(started.isEmpty());
+
+        controller.installAndRestart();
+        QCOMPARE(started, (QStringList{fixture.downloaded(), QStringLiteral("/UPDATE"),
+                                       QStringLiteral("/WAITPID=%1").arg(QCoreApplication::applicationPid())}));
+        QCOMPARE(quit.count(), 1);
+    }
+
+    void neverStartsAChangedInstaller() {
+        Fixture fixture;
+        QJsonObject manifest = fixture.manifest();
+        manifest["files"] = QJsonArray{fixture.entry(QStringLiteral("windows"))};
+        fixture.publish(manifest);
+        int starts = 0;
+        UpdateConfig config = fixture.config();
+        config.packageKind = Platform::PackageKind::WindowsSetup;
+        config.launch = [&](const QString&, const QStringList&) { return ++starts > 0; };
+        UpdateController controller({}, config);
+        check(controller);
+        install(controller);
+        QVERIFY(write(fixture.downloaded(), QByteArray(fixture.package.size(), 'x')));
+        controller.installAndRestart();
+        QCOMPARE(starts, 0);
+        QCOMPARE(controller.lastError(), UpdateError::Hash);
+        QVERIFY(!QFile::exists(fixture.downloaded()));
+    }
+
+    void keepsTheDownloadWhenTheInstallerDoesNotStart() {
+        Fixture fixture;
+        QJsonObject manifest = fixture.manifest();
+        manifest["files"] = QJsonArray{fixture.entry(QStringLiteral("windows"))};
+        fixture.publish(manifest);
+        UpdateConfig config = fixture.config();
+        config.packageKind = Platform::PackageKind::WindowsSetup;
+        config.launch = [](const QString&, const QStringList&) { return false; };
+        UpdateController controller({}, config);
+        QSignalSpy quit(&controller, &UpdateController::installerStarted);
+        check(controller);
+        install(controller);
+        controller.installAndRestart();
+        QCOMPARE(controller.lastError(), UpdateError::Install);
+        QCOMPARE(quit.count(), 0);
+        const QString saved = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)
+                              + QStringLiteral("/TinNhan-2.0.0.AppImage");
+        QCOMPARE(read(saved), fixture.package);
+        QVERIFY(QFile::remove(saved));
+    }
+
+#ifndef _WIN32
     void rootInstallChecksItsOwnCopy() {
         QTemporaryDir dir;
         const QString source = dir.filePath(QStringLiteral("download.deb"));
@@ -422,6 +498,7 @@ private slots:
             QCOMPARE(controller.lastError(), code == 0 ? UpdateError::None : UpdateError::Hash);
         }
     }
+#endif
 
     void allowsOnlyHttps() {
         QVERIFY(isAllowedUpdateUrl(QUrl("https://example.invalid/a"), false));
@@ -664,7 +741,11 @@ private slots:
     }
 
     void acceptsWhatTheSigningScriptProduces() {
+#ifdef _WIN32
+        const QString python = QStandardPaths::findExecutable(QStringLiteral("python"));
+#else
         const QString python = QStandardPaths::findExecutable(QStringLiteral("python3"));
+#endif
         if (python.isEmpty() || QStandardPaths::findExecutable(QStringLiteral("openssl")).isEmpty())
             QSKIP("python3 and openssl are needed");
         QTemporaryDir dir;
@@ -684,7 +765,9 @@ private slots:
         QByteArray publicKey;
         QVERIFY(run({"keygen", "--out", key}, &publicKey));
         QVERIFY(!publicKey.contains("PRIVATE"));
+#ifndef _WIN32
         QCOMPARE(QFile::permissions(key) & (QFile::ReadGroup | QFile::ReadOther), QFile::Permissions());
+#endif
         QVERIFY(run({"create", "--out", manifest, "--sequence", "1", "--version", "2.0.0", "--minimum-version",
                      "1.0.0", "--page", "https://example.invalid/release", "--notes-vi", "Sửa lỗi", "--file",
                      "deb:x86_64:" + package + ":https://example.invalid/package.deb", "--disable",

@@ -171,6 +171,7 @@ ColumnLayout {
 
             ZButton {
                 visible: ZaloClient.updates.canInAppUpdate && !ZaloClient.updates.updateInstalledRestartRequired
+                         && !ZaloClient.updates.updateReadyToInstall
                 enabled: !ZaloClient.updates.updatingApp
                 variant: "tonal"
                 iconName: "download"
@@ -180,6 +181,15 @@ ColumnLayout {
                          ? I18n.t("Tải & cài đặt (.rpm)", "Download & install (.rpm)")
                          : I18n.t("Tải & cập nhật", "Download & update"))
                 onClicked: ZaloClient.updates.installAvailableUpdate()
+            }
+
+            ZButton {
+                objectName: "updateInstallButton"
+                visible: ZaloClient.updates.updateReadyToInstall
+                variant: "primary"
+                iconName: "refresh"
+                text: I18n.t("Cài đặt và mở lại", "Install and reopen")
+                onClicked: ZaloClient.updates.installAndRestart()
             }
 
             ZButton {
