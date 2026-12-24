@@ -1639,6 +1639,35 @@ private slots:
         QCOMPARE(api.count(QStringLiteral("/api/alias/update")), 1);
     }
 
+    void testLogoutKeepsAPendingRecallForTheBackup() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return TestSupport::jsonEnvelope(1); });
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.offlineStore()->bindOwner(QStringLiteral("u-me"));
+        client.setLoggedInForTesting(true);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.selectConversation(QStringLiteral("u-rc-peer"), QStringLiteral("Fixture"), QString());
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{QJsonObject{
+            {"msgId", "71101"}, {"cliMsgId", "71101"}, {"uidFrom", "0"}, {"idTo", "u-rc-peer"}, {"msgType", "webchat"},
+            {"content", "Fixture recalled line"}, {"ts", QString::number(1700000700000LL)}}}, false, false);
+        QVERIFY(client.offlineStore()->enableBackupTracking(QStringLiteral("u-me")));
+
+        QStringList kept;
+        QString text;
+        connect(client.offlineStore(), &ZaloOfflineStore::cacheClearing, &client, [&]() {
+            for (const QJsonValue& row : client.offlineStore()->unsentBackupTombstones()) kept << row[1].toString();
+            text = client.offlineStore()->messageText(QStringLiteral("71101"));
+        });
+        QVERIFY(client.canRecall(QStringLiteral("71101")));
+        client.recallMessage(QStringLiteral("71101"));
+        QCOMPARE(client.pendingRecallMessage(), QStringLiteral("71101"));
+        QCOMPARE(api.count(QStringLiteral("/api/message/undo")), 0);
+        client.logout();
+        QCOMPARE(kept, QStringList{QStringLiteral("71101")});
+        QVERIFY(!text.contains(QStringLiteral("Fixture recalled line")));
+        QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/message/undo")), 1, 3000);
+    }
+
     void testStickerRequestsStayWithinSessionLimit() {
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
             if (r.target.contains(QStringLiteral("sticker_detail"))) return QByteArray();

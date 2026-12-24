@@ -93,6 +93,7 @@ public:
 
     RunResult execute() {
         m_result.status = steps();
+        m_result.damaged = static_cast<int>(m_state.damaged.size());
         return m_result;
     }
 
@@ -114,6 +115,8 @@ private:
         if (!status.ok()) return status;
 
         LocalView local;
+        const QJsonArray kept = keptTombstones(m_input.directory);
+        if (!kept.isEmpty() && !addTombstones(m_input.dbPath, m_input.ownerUid, kept)) return {Cause::Database, {}};
         applyHidden(m_state, m_input.dbPath, m_input.hidden);
         m_result.marks = dirtyMarks(m_input.dbPath);
         if (!readLocal(m_input.dbPath, m_input.ownerUid, &local)) return {Cause::Database, {}};
@@ -135,16 +138,25 @@ private:
 
         status = uploadMonths(exports);
         if (!status.ok()) return status;
-        status = uploadAux(aux, held);
+        status = uploadAux(aux, held, !kept.isEmpty());
         if (!status.ok()) return status;
         status = rewriteStale();
         if (!status.ok()) return status;
+        status = dropCoveredBases();
+        if (!status.ok()) return status;
         status = publish();
         if (!status.ok()) return status;
+        if (m_auxUploaded && !kept.isEmpty() && !dropTombstones(m_input.directory, kept)) return {Cause::Local, {}};
         settle(exports, aux);
+        m_state.damaged &= objectsOf(m_manifest);
+        status = save();
+        if (!status.ok()) return status;
         status = collect();
         m_index.keepOnly(objectsOf(m_manifest));
-        if (!status.ok()) return status;
+        if (!status.ok()) {
+            save();
+            return status;
+        }
 
         m_state.messages = m_index.messageCount();
         m_state.nextExpiry = m_index.nextExpiry();
@@ -179,15 +191,15 @@ private:
         if (!m_index.keepOnly(objects)) return {Cause::Local, {}};
         const QString path = temp("indexing");
         for (const QString& object : objects) {
-            if (m_index.contains(object)) continue;
+            if (m_index.contains(object) || m_state.damaged.contains(object)) continue;
             const Status status =
                 downloadSealed(m_vault, ObjectKind::Segment, machinePrefix(m_state.machine) + object, path);
             if (status.cause == Cause::Damaged || status.cause == Cause::NothingFound) {
-                ++m_result.damaged;
+                m_state.damaged.insert(object);
                 continue;
             }
             if (!status.ok()) return status;
-            if (!m_index.add(object, path, {})) ++m_result.damaged;
+            if (!m_index.add(object, path, {})) return {Cause::Local, {}};
         }
         return {};
     }
@@ -226,7 +238,11 @@ private:
     }
 
     Status exportMonths(const LocalView& local, const QSet<QString>& held, QVector<Export>* exports) {
-        const QStringList months = monthsToExport(m_manifest, m_result.marks, local.months, held);
+        QVector<DirtyMark> marks = m_result.marks;
+        for (auto it = m_manifest.months.cbegin(); it != m_manifest.months.cend(); ++it) {
+            if (needsRepair(*it)) marks.append({it.key()});
+        }
+        const QStringList months = monthsToExport(m_manifest, marks, local.months, held);
         for (const QString& month : months) {
             if (m_vault.cancelled()) return {Cause::Cancelled, {}};
             Export item{month, temp(QStringLiteral("export-") + month), {}};
@@ -274,11 +290,17 @@ private:
         return {};
     }
 
-    Status uploadAux(const ExportResult& aux, const QSet<QString>& held) {
+    bool needsRepair(const MonthEntry& entry) const {
+        return entry.current && entry.current->epoch == m_epoch && m_state.damaged.contains(entry.current->object);
+    }
+
+    Status uploadAux(const ExportResult& aux, const QSet<QString>& held, bool recovered) {
         const bool marked = std::any_of(m_result.marks.begin(), m_result.marks.end(),
                                         [](const DirtyMark& mark) { return mark.month == kAux; });
         const bool missing = !m_manifest.months.value(kAux).current;
-        if (held.contains(kAux) || (!marked && !missing)) return {};
+        if (held.contains(kAux)
+            || (!marked && !missing && !recovered && !needsRepair(m_manifest.months.value(kAux))))
+            return {};
         QString object;
         const Status status = upload(m_auxPath, &object);
         if (!status.ok()) return status;
@@ -290,13 +312,14 @@ private:
     }
 
     Status rewrite(const QString& month, ObjectRef& ref, const QSet<QString>& excluded, bool* empty) {
+        if (m_state.damaged.contains(ref.object)) return {};
         const QString base = temp("base");
         const QString stubs = temp("stubs");
         const QString out = temp("rewritten");
         Status status =
             downloadSealed(m_vault, ObjectKind::Segment, machinePrefix(m_state.machine) + ref.object, base);
         if (status.cause == Cause::Damaged || status.cause == Cause::NothingFound) {
-            ++m_result.damaged;
+            m_state.damaged.insert(ref.object);
             return {};
         }
         if (!status.ok()) return status;
@@ -308,10 +331,7 @@ private:
             stubIds = messageIds(stubs);
             inputs << stubs << m_auxPath;
         }
-        if (!assemble(inputs, excluded, out).ok) {
-            ++m_result.damaged;
-            return {};
-        }
+        if (!assemble(inputs, excluded, out).ok) return {Cause::Local, {}};
         int rows = 0;
         if (!finishAssembled(out, stubIds, isMonth, &rows)) return {Cause::Local, {}};
         m_changed = true;
@@ -352,6 +372,36 @@ private:
         return {};
     }
 
+    bool usable(const QString& object) const {
+        return !m_state.damaged.contains(object) && m_index.contains(object);
+    }
+
+    Status dropCoveredBases() {
+        for (auto it = m_manifest.months.begin(); it != m_manifest.months.end(); ++it) {
+            if (it.key() == kAux || !it->current || it->current->epoch != m_epoch) continue;
+            const QString current = it->current->object;
+            if (!usable(current)) continue;
+            QList<qsizetype> covered;
+            for (qsizetype i = it->bases.size() - 1; i >= 0; --i) {
+                const QString& base = it->bases[i].object;
+                if (usable(base) && m_index.covers(current, base)) covered << i;
+            }
+            if (covered.isEmpty()) continue;
+            if (!m_journal.contains(current)) {
+                const Status status = downloadSealed(m_vault, ObjectKind::Segment,
+                                                     machinePrefix(m_state.machine) + current, temp("current"));
+                if (status.cause == Cause::Damaged || status.cause == Cause::NothingFound) {
+                    m_state.damaged.insert(current);
+                    continue;
+                }
+                if (!status.ok()) return status;
+            }
+            for (const qsizetype i : std::as_const(covered)) it->bases.removeAt(i);
+            m_changed = true;
+        }
+        return {};
+    }
+
     Status publish() {
         if (!m_changed) return {};
         m_manifest.seq = m_state.writer.lastSeq + 1;
@@ -382,26 +432,24 @@ private:
         m_state.collectPending = true;
         QStringList listing;
         const StoreResult listed = m_vault.store.list(machinePrefix(m_state.machine), &listing);
-        if (!listed.ok) return failedCollect(storeStatus(listed));
+        if (!listed.ok) return storeStatus(listed);
+        for (const QString& object : objectsOf(m_manifest)) {
+            if (!listing.contains(machinePrefix(m_state.machine) + object)) m_state.damaged.insert(object);
+        }
         const QStringList unused = garbage(listing, m_manifest, m_journal);
         if (!unused.isEmpty()) {
             std::optional<Manifest> remote;
             const Status status = readManifest(m_vault, m_state.machine, &remote);
-            if (!status.ok()) return failedCollect(status);
-            if (!remote || remote->nonce != m_state.writer.lastNonce) return failedCollect({Cause::Conflict, {}});
+            if (!status.ok()) return status;
+            if (!remote || remote->nonce != m_state.writer.lastNonce) return {Cause::Conflict, {}};
         }
         for (const QString& name : unused) {
             if (m_vault.cancelled()) return {Cause::Cancelled, {}};
             const StoreResult removed = m_vault.store.remove(name);
-            if (!removed.ok) return failedCollect(storeStatus(removed));
+            if (!removed.ok) return storeStatus(removed);
         }
         m_state.collectPending = false;
         return {};
-    }
-
-    Status failedCollect(const Status& status) const {
-        save();
-        return status;
     }
 
     const Vault& m_vault;

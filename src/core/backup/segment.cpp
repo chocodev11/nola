@@ -463,6 +463,23 @@ bool markThreads(const QString& dbPath, const QSet<QString>& convIds, bool nowHi
     return ok;
 }
 
+bool addTombstones(const QString& dbPath, const QString& ownerUid, const QJsonArray& rows) {
+    Db::Database db = openLive(dbPath, true);
+    if (!db.isOpen() || !run(db, QStringLiteral("BEGIN IMMEDIATE;"))) return false;
+    bool ok = true;
+    for (const QJsonValue& value : rows) {
+        const QJsonArray row = value.toArray();
+        ok = ok && run(db, QStringLiteral("INSERT OR IGNORE INTO message_tombstones (conv_id, msg_id, kind, actor, text, ts) "
+                                          "SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS "
+                                          "(SELECT 1 FROM meta WHERE key = 'owner_uid' AND value = ?);"),
+                       {row.at(0).toString(), row.at(1).toString(), row.at(2).toString(), row.at(3).toString(),
+                        row.at(4).toString(), row.at(5).toInteger(), ownerUid});
+    }
+    if (ok && db.commit()) return true;
+    db.rollback();
+    return false;
+}
+
 QStringList deletedChats(const QString& dbPath) {
     QStringList ids;
     const Db::Database db = openLive(dbPath, false);

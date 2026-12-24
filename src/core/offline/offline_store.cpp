@@ -1435,6 +1435,20 @@ bool ZaloOfflineStore::backupTrackingEnabled() const {
     return !owner.isEmpty() && owner == ownerUid();
 }
 
+QJsonArray ZaloOfflineStore::unsentBackupTombstones() const {
+    QJsonArray rows;
+    if (!m_db.isOpen()) return rows;
+    Db::Query q(m_db);
+    if (!q.exec(QStringLiteral("SELECT conv_id, msg_id, kind, actor, text, ts FROM message_tombstones "
+                               "WHERE EXISTS (SELECT 1 FROM backup_dirty WHERE month = '%1');")
+                    .arg(QLatin1String(kBackupAuxMonth))))
+        return rows;
+    while (q.next()) {
+        rows.append(QJsonArray{q.textAt(0), q.textAt(1), q.textAt(2), q.textAt(3), q.textAt(4), q.int64At(5)});
+    }
+    return rows;
+}
+
 bool ZaloOfflineStore::clearCache() {
     if (!m_db.isOpen()) return false;
     emit cacheClearing();

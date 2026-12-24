@@ -667,6 +667,134 @@ private slots:
     }
 
 
+    void coveredBasesAreDropped_data() {
+        QTest::addColumn<bool>("oneMissing");
+        QTest::newRow("everything restored") << false;
+        QTest::newRow("one message missing") << true;
+    }
+
+    void coveredBasesAreDropped() {
+        QFETCH(bool, oneMissing);
+        Machine machine;
+        fill(machine);
+        BACKUP_OK(machine);
+        const QStringList everything = ids(machine.path());
+        startOver(machine);
+        BACKUP_OK(machine);
+        const Restored all = restored();
+        const Restored source = restore(m_bucket, m_master);
+        for (const QString& slice : source.result.slices) QVERIFY(machine.db->mergeFromSnapshot(slice).ok);
+        QCOMPARE(ids(machine.path()), everything);
+        if (oneMissing) QVERIFY(sql(machine.path(), "DELETE FROM messages WHERE id = '201';"));
+        BACKUP_OK(machine);
+
+        const Backup::Manifest manifest = manifestOf(m_bucket, m_master, machine.state.machine);
+        for (const QString& month : {"2026-01", "2026-02", "2026-03"}) {
+            QVERIFY(manifest.months.value(month).current.has_value());
+            QCOMPARE(manifest.months.value(month).bases.size(), oneMissing && month == "2026-02" ? 1 : 0);
+        }
+        QVERIFY(!manifest.months.value("aux").bases.isEmpty());
+        QCOMPARE(objectNames(m_bucket).size(), Backup::objectsOf(manifest).size());
+        QCOMPARE(ids(restored().path()), everything);
+    }
+
+    void aDamagedCurrentObjectIsExportedAgain_data() {
+        QTest::addColumn<bool>("removed");
+        QTest::newRow("corrupted") << false;
+        QTest::newRow("removed") << true;
+    }
+
+    void aDamagedCurrentObjectIsExportedAgain() {
+        QFETCH(bool, removed);
+        Machine machine;
+        fill(machine);
+        BACKUP_OK(machine);
+        const QString victim = "d/" + machine.state.machine + "/"
+            + manifestOf(m_bucket, m_master, machine.state.machine).months.value("2026-02").current->object;
+        if (removed) {
+            m_bucket->objects.remove(victim);
+            save(*machine.db, message("999", at(2026, 3, 28), "thêm"));
+            BACKUP_OK(machine);
+            QCOMPARE(machine.state.damaged.size(), 1);
+        } else {
+            m_bucket->objects[victim][40] ^= 1;
+            QVERIFY(QFile::remove(QDir(machine.account()).filePath("index.db")));
+        }
+        const Backup::RunResult repaired = machine.backup(m_bucket, m_master);
+        QVERIFY2(repaired.status.ok(), qPrintable(status(repaired)));
+        QCOMPARE(repaired.damaged, 0);
+        const Restored copy = restored();
+        QCOMPARE(copy.result.damaged, 0);
+        QCOMPARE(ids(copy.path()), ids(machine.path()));
+    }
+
+    void aDamagedBaseIsFetchedOnce() {
+        Machine machine;
+        fill(machine);
+        BACKUP_OK(machine);
+        startOver(machine);
+        BACKUP_OK(machine);
+        const QString object = manifestOf(m_bucket, m_master, machine.state.machine).months.value("2026-02").bases.first().object;
+        const QString victim = "d/" + machine.state.machine + "/" + object;
+        m_bucket->objects[victim][40] ^= 1;
+        QVERIFY(QFile::remove(QDir(machine.account()).filePath("index.db")));
+        m_bucket->log.clear();
+        for (int run = 0; run < 2; ++run) {
+            const Backup::RunResult result = machine.backup(m_bucket, m_master);
+            QVERIFY2(result.status.ok(), qPrintable(status(result)));
+            QCOMPARE(result.damaged, 1);
+        }
+        QCOMPARE(m_bucket->log.count("get " + victim), 1);
+        QVERIFY(m_bucket->objects.contains(victim));
+        QCOMPARE(manifestOf(m_bucket, m_master, machine.state.machine).months.value("2026-02").bases.size(), 1);
+    }
+
+    void aCancelledRunStillForgetsThePurge_data() {
+        QTest::addColumn<QString>("cancelAt");
+        QTest::newRow("while collecting") << QStringLiteral("list d/");
+        QTest::newRow("after the manifest was stored") << QStringLiteral("manifest");
+    }
+
+    void aCancelledRunStillForgetsThePurge() {
+        QFETCH(QString, cancelAt);
+        Machine machine;
+        fill(machine);
+        save(*machine.db, message("5500", at(2026, 2, 20), "cũ"), "55");
+        BACKUP_OK(machine);
+        QVERIFY(sql(machine.path(), "DELETE FROM messages WHERE conv_id = '55';"));
+        machine.state.purge = {"55"};
+        save(*machine.db, message("5501", at(2026, 2, 21), "mới"), "55");
+        bool cancelled = false;
+        m_bucket->hook = [&](const QString& call) {
+            const bool hit = cancelAt == "manifest" ? call.startsWith("put ") && call.endsWith("manifest")
+                                                    : call.startsWith(cancelAt);
+            cancelled = cancelled || hit;
+        };
+        QCOMPARE(machine.backup(m_bucket, m_master, [&cancelled] { return cancelled; }).status.cause, Cause::Cancelled);
+        m_bucket->hook = {};
+        machine.state = Backup::loadState(machine.account());
+
+        BACKUP_OK(machine);
+        QVERIFY(machine.state.purge.isEmpty());
+        QVERIFY(ids(restored().path()).contains("5501"));
+        QVERIFY(!ids(restored().path()).contains("5500"));
+    }
+
+    void aHeldMasterThatOpensNothingMakesNoKey() {
+        Machine machine;
+        fill(machine);
+        BACKUP_OK(machine);
+        m_bucket->objects.remove("key");
+        QTemporaryDir dir;
+        FakeStore store(m_bucket);
+        Backup::PendingKey pending;
+        Backup::SecretKey wrong = Backup::SecretKey::generate();
+        QString recovery;
+        QCOMPARE(Backup::createKey(store, dir.path(), kPassphrase, kCheapCost, pending, &wrong, &recovery).cause,
+                 Cause::KeyLost);
+        QVERIFY(!m_bucket->objects.contains("key"));
+    }
+
 private:
     static bool sql(const QString& path, const QString& statement) {
         Db::Database db = Db::Database::open(path, Db::OpenMode::ReadWrite);

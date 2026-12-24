@@ -2,6 +2,8 @@
 
 #include "backup_plan.h"
 
+#include <QJsonArray>
+
 namespace Zalos::Core::Backup {
 
 struct StoreSettings {
@@ -22,6 +24,7 @@ struct AccountState {
     QSet<QString> hidden;
     QSet<QString> purge;
     QSet<QString> keep;
+    QSet<QString> damaged;
     qint64 lastSuccess{0};
     qint64 nextExpiry{0};
     int messages{0};
@@ -31,6 +34,9 @@ struct AccountState {
 AccountState loadState(const QString& directory);
 bool saveState(const QString& directory, const AccountState& state);
 void takeNewMachine(AccountState& state);
+QJsonArray keptTombstones(const QString& directory);
+bool keepTombstones(const QString& directory, const QJsonArray& rows);
+bool dropTombstones(const QString& directory, const QJsonArray& rows);
 bool makePrivateDir(const QString& path);
 bool emptyPrivateDir(const QString& path);
 

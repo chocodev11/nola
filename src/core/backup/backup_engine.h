@@ -31,6 +31,8 @@ class BackupEngine : public QObject {
     Q_PROPERTY(QString lastError READ lastError NOTIFY changed FINAL)
     Q_PROPERTY(int messageCount READ messageCount NOTIFY changed FINAL)
     Q_PROPERTY(int damagedCount READ damagedCount NOTIFY changed FINAL)
+    Q_PROPERTY(bool pendingChanges READ pendingChanges NOTIFY changed FINAL)
+    Q_PROPERTY(int machineCount READ machineCount NOTIFY changed FINAL)
     Q_PROPERTY(int waitingDeletedChats READ waitingDeletedChats NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList suspiciousMonths READ suspiciousMonths NOTIFY changed FINAL)
     Q_PROPERTY(bool keyringAvailable READ keyringAvailable NOTIFY changed FINAL)
@@ -91,6 +93,8 @@ public:
     int messageCount() const { return m_info.messages; }
     int damagedCount() const { return m_damaged; }
     int waitingDeletedChats() const { return m_waiting; }
+    bool pendingChanges() const { return m_pendingChanges; }
+    int machineCount() const { return m_machines; }
     QVariantList suspiciousMonths() const;
     bool keyringAvailable() const { return m_keyring; }
     bool versioningEnabled() const { return m_versioning; }
@@ -181,7 +185,7 @@ private:
     void mergeNextSlice();
     void finishRestore(const Status& status);
     void cleanTemp();
-    QString message(const Status& status) const;
+    QString message(const Status& status, bool retried = false) const;
     QString localized(const char* vi, const char* en) const;
     QString baseDirectory() const;
     qint64 currentTime() const;
@@ -204,6 +208,9 @@ private:
     Lock m_lock{Lock::Locked};
     AccountState m_info;
     Status m_error;
+    bool m_errorRetried{false};
+    bool m_pendingChanges{false};
+    int m_machines{0};
     Schedule m_schedule;
     int m_failures{0};
     qint64 m_notBefore{0};

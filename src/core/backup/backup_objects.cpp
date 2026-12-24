@@ -3,6 +3,8 @@
 #include <QDir>
 #include <QFile>
 
+#include <cstring>
+
 namespace Zalos::Core::Backup {
 
 namespace {
@@ -29,6 +31,39 @@ Status sealStatus(SealResult result) {
     case SealResult::WrongKey: return {Cause::WrongSecret, {}};
     default: return {Cause::Local, {}};
     }
+}
+
+SecretKey copyOf(const SecretKey& key) {
+    SecretKey copy = SecretKey::allocate();
+    if (copy) std::memcpy(copy.data(), key.data(), SecretKey::kSize);
+    return copy;
+}
+
+Status reusableMaster(BlobStore& store, const QString& temp, const SecretKey& master, SecretKey* chosen) {
+    QStringList existing;
+    const StoreResult listed = store.list(QStringLiteral("d/"), &existing);
+    if (!listed.ok) return storeStatus(listed);
+    if (existing.isEmpty()) {
+        *chosen = SecretKey::generate();
+        return {};
+    }
+    if (!master) return {Cause::KeyLost, {}};
+    bool manifests = false;
+    for (const QString& name : std::as_const(existing)) {
+        if (machineOfManifest(name).isEmpty()) continue;
+        manifests = true;
+        const Status status = downloadSealed({store, master, temp, [] { return false; }}, ObjectKind::Manifest, name,
+                                             scratch(temp, "manifest"));
+        if (status.ok()) {
+            manifests = false;
+            break;
+        }
+        if (status.cause != Cause::Damaged && status.cause != Cause::NothingFound && status.cause != Cause::NewerFormat)
+            return status;
+    }
+    if (manifests) return {Cause::KeyLost, {}};
+    *chosen = copyOf(master);
+    return {};
 }
 
 Status existingKey(BlobStore& store, const QString& temp, QByteArray* object) {
@@ -119,7 +154,10 @@ Status createKey(BlobStore& store, const QString& temp, const QString& passphras
     StoreResult put;
     put.ok = true;
     if (stored.isEmpty()) {
-        pending = {{}, SecretKey::generate(), SecretKey::generate()};
+        SecretKey chosen;
+        status = reusableMaster(store, temp, *master, &chosen);
+        if (!status.ok()) return status;
+        pending = {{}, std::move(chosen), SecretKey::generate()};
         QByteArray object;
         if (createKeyObject(pending.master, passphrase, pending.recovery, &object, cost) != SealResult::Ok)
             return {Cause::Local, {}};

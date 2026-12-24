@@ -11,6 +11,9 @@ struct RestoreResult {
     QStringList slices;
     int messages{0};
     int damaged{0};
+    int machines{0};
+    QSet<QString> damagedObjects;
+    QSet<QString> intactObjects;
 };
 
 inline constexpr int kRestoreSliceRows = 1000;

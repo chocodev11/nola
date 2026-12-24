@@ -143,6 +143,15 @@ QSet<QString> BackupIndex::objectsWith(const QString& convId) const {
     return objects;
 }
 
+bool BackupIndex::covers(const QString& object, const QString& other) const {
+    Db::Query q(m_db);
+    q.prepare(QStringLiteral("SELECT 1 FROM refs o WHERE o.object = ?1 AND o.own = 1 AND NOT EXISTS (SELECT 1 FROM refs r "
+                             "WHERE r.object = ?2 AND r.own = 1 AND r.conv = o.conv AND r.msg = o.msg) LIMIT 1;"));
+    q.bindText(1, other);
+    q.bindText(2, object);
+    return q.exec() && !q.next() && q.lastErrorText().isEmpty();
+}
+
 bool BackupIndex::keepOnly(const QSet<QString>& objects) {
     QSet<QString> gone;
     {

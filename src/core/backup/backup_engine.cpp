@@ -75,6 +75,12 @@ BackupEngine::~BackupEngine() {
 void BackupEngine::setHost(Host host) {
     m_host = std::move(host);
     if (m_host.store) connect(m_host.store, &Offline::ZaloOfflineStore::cacheClearing, this, [this]() {
+        const QJsonArray unsent = m_host.store->unsentBackupTombstones();
+        if (!unsent.isEmpty()) {
+            const QString account = Offline::MediaArchive::accountHashOf(m_host.store->ownerUid());
+            if (!keepTombstones(QDir(baseDirectory()).filePath(account), unsent))
+                qWarning() << "backup: recalled messages not kept for the next backup";
+        }
         if (!m_account) return;
         m_clearedUid = m_account->uid;
         detach();
@@ -166,7 +172,8 @@ void BackupEngine::adopt(const Outcome& outcome) {
 
 void BackupEngine::report(const QString& operation, const Status& status) {
     m_error = status.cause == Cause::Cancelled ? Status{} : status;
-    emit operationFinished(operation, status.ok(), message(status));
+    m_errorRetried = operation == QLatin1String("backup");
+    emit operationFinished(operation, status.ok(), message(status, m_errorRetried));
 }
 
 bool BackupEngine::available(const QString& operation, bool unlocked) {
@@ -217,6 +224,7 @@ void BackupEngine::attach(const QString& uid) {
         outcome.lock = outcome.status.ok() && key.isEmpty() ? Lock::NeedsPassphrase : Lock::Locked;
     }, [this](const Outcome& outcome) {
         m_error = outcome.status;
+        m_errorRetried = false;
         ensureTracking();
     });
 }
@@ -234,6 +242,8 @@ void BackupEngine::detach() {
     m_notBefore = 0;
     m_damaged = 0;
     m_waiting = 0;
+    m_pendingChanges = false;
+    m_machines = 0;
     m_losses.clear();
     m_confirmed.clear();
     m_slices.clear();
@@ -293,8 +303,10 @@ void BackupEngine::tick() {
         adopt(outcome);
         const qint64 now = currentTime();
         m_schedule.observe(outcome.poll.marks, now);
-        if (m_waiting != outcome.poll.waitingChats) {
+        const bool pending = !outcome.poll.marks.isEmpty();
+        if (m_waiting != outcome.poll.waitingChats || m_pendingChanges != pending) {
             m_waiting = outcome.poll.waitingChats;
+            m_pendingChanges = pending;
             emit changed();
         }
         const qint64 due = m_schedule.dueAt();
@@ -344,6 +356,7 @@ void BackupEngine::runFinished(const Outcome& outcome) {
         m_notBefore = 0;
         m_confirmed.clear();
         m_schedule.finished(outcome.run.marks);
+        m_pendingChanges = !dirtyMarks(m_account->dbPath).isEmpty();
         m_progress = 1;
         emit progressChanged();
     }
@@ -409,6 +422,7 @@ void BackupEngine::setupStore(const QVariantMap& config) {
             account.state.messages = 0;
         }
         account.state.configured = true;
+        account.state.damaged.clear();
         account.state.store = settings;
         account.secret = used;
         outcome.keyring = saveSecret(account.id, used) == SecretStore::Status::Ok;
@@ -416,7 +430,7 @@ void BackupEngine::setupStore(const QVariantMap& config) {
         if (account.master && !key.isEmpty() && checkKeyMaster(key, account.master) == SealResult::Ok) {
             outcome.lock = Lock::Unlocked;
         } else {
-            account.master = {};
+            if (!key.isEmpty()) account.master = {};
             outcome.lock = key.isEmpty() ? Lock::NeedsPassphrase : Lock::Locked;
         }
         if (!saveState(account.directory, account.state)) outcome.status = {Cause::Local, {}};
@@ -425,6 +439,7 @@ void BackupEngine::setupStore(const QVariantMap& config) {
             m_losses.clear();
             m_failures = 0;
             m_notBefore = 0;
+            m_machines = 0;
             if (!m_info.lastSuccess && m_host.store && m_host.store->backupTrackingEnabled())
                 m_host.store->disableBackupTracking();
             ensureTracking();
@@ -438,6 +453,7 @@ void BackupEngine::createPassphrase(const QString& passphrase) {
     start(QStringLiteral("passphrase"), m_info.store.endpoint, [passphrase, cost = m_cost](const Job& job, Outcome& outcome) {
         Account& account = job.account;
         const auto store = job.open(account.state.store, account.secret);
+        if (!account.master) loadDeviceKey(account.id, &account.master);
         outcome.status = createKey(*store, account.temp, passphrase, cost, account.pending, &account.master,
                                    &outcome.recovery);
         if (outcome.status.cause == Cause::KeyExists) outcome.lock = Lock::Locked;
@@ -564,11 +580,20 @@ void BackupEngine::restore() {
     post(m_info.store.endpoint, [hidden, progress, rows = m_sliceRows](const Job& job, Outcome& outcome) {
         Account& account = job.account;
         const auto store = job.open(account.state.store, account.secret);
+        const QJsonArray kept = keptTombstones(account.directory);
+        if (!kept.isEmpty() && !addTombstones(account.dbPath, account.uid, kept)) {
+            outcome.status = {Cause::Database, {}};
+            return;
+        }
         outcome.restored = prepareRestore({*store, account.master, account.temp, job.cancelled}, hidden, progress, rows);
         outcome.status = outcome.restored.status;
+        account.state.damaged -= outcome.restored.intactObjects;
+        account.state.damaged += outcome.restored.damagedObjects;
+        saveState(account.directory, account.state);
     }, [this](const Outcome& outcome) {
         adopt(outcome);
         m_damaged = outcome.restored.damaged;
+        m_machines = outcome.restored.machines;
         m_slices = outcome.restored.slices;
         m_sliceCount = static_cast<int>(m_slices.size());
         m_restoreAdded = 0;
@@ -608,6 +633,7 @@ void BackupEngine::finishRestore(const Status& status) {
     cleanTemp();
     if (mergedSome && m_host.refreshViews) m_host.refreshViews();
     m_error = status.cause == Cause::Cancelled ? Status{} : status;
+    m_errorRetried = false;
     emit changed();
     emit restoreFinished(status.ok(), m_restoreAdded, m_damaged, message(status));
 }
@@ -657,6 +683,8 @@ void BackupEngine::forgetStore(const QString& operation, bool deleteRemote) {
             if (m_host.store && m_host.store->isDatabaseOpen()) m_host.store->disableBackupTracking();
             m_losses.clear();
             m_waiting = 0;
+            m_pendingChanges = false;
+            m_machines = 0;
             m_schedule = {};
         }
         report(operation, outcome.status);
@@ -668,10 +696,10 @@ QString BackupEngine::localized(const char* vi, const char* en) const {
 }
 
 QString BackupEngine::lastError() const {
-    return m_error.ok() ? QString() : message(m_error);
+    return m_error.ok() ? QString() : message(m_error, m_errorRetried);
 }
 
-QString BackupEngine::message(const Status& status) const {
+QString BackupEngine::message(const Status& status, bool retried) const {
     switch (status.cause) {
     case Cause::None: return {};
     case Cause::Cancelled: return localized("Đã hủy.", "Cancelled.");
@@ -683,7 +711,9 @@ QString BackupEngine::message(const Status& status) const {
                                             "This computer's clock is wrong. Correct the date and time.");
     case Cause::Quota: return localized("Kho lưu trữ đã đầy.", "The storage is full.");
     case Cause::NoBucket: return localized("Không tìm thấy bucket.", "The bucket does not exist.");
-    case Cause::Store: return localized("Kho lưu trữ báo lỗi. Sẽ thử lại sau.", "The storage reported an error. It will be retried.");
+    case Cause::Store:
+        return retried ? localized("Kho lưu trữ báo lỗi. Sẽ thử lại sau.", "The storage reported an error. It will be retried.")
+                       : localized("Kho lưu trữ báo lỗi.", "The storage reported an error.");
     case Cause::Local: return localized("Không ghi được tệp trên máy. Hãy kiểm tra dung lượng đĩa.",
                                         "Cannot write files on this computer. Check the free disk space.");
     case Cause::Database: return localized("Không đọc được tin nhắn trên máy.", "Cannot read the messages on this computer.");
@@ -693,6 +723,9 @@ QString BackupEngine::message(const Status& status) const {
                                              "The key in the storage has changed. Unlock again.");
     case Cause::KeyExists: return localized("Kho đã có bản sao lưu. Hãy nhập cụm mật khẩu đã dùng để mở.",
                                             "The storage already has a backup. Unlock it with the passphrase used for it.");
+    case Cause::KeyLost:
+        return localized("Bản sao lưu ở đó không còn mở được nữa. Hãy chọn thư mục khác.",
+                         "The backup there cannot be opened any more. Choose another folder.");
     case Cause::WrongSecret: return localized("Sai cụm mật khẩu hoặc khóa khôi phục.", "Wrong passphrase or recovery key.");
     case Cause::Damaged: return localized("Bản sao lưu bị hỏng.", "The backup is damaged.");
     case Cause::ManifestUnreadable:

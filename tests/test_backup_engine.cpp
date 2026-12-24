@@ -48,8 +48,9 @@ struct App {
         engine = std::make_unique<BackupEngine>();
         engine->setDirectoryForTesting(dir->filePath("backup"));
         engine->setPassphraseCostForTesting(kCheapCost);
-        engine->setStoreFactoryForTesting([bucket = bucket](const Backup::S3Config&, const QString& account, auto) {
-            return std::make_unique<FakeStore>(bucket, account + "/");
+        engine->setStoreFactoryForTesting([bucket = bucket](const Backup::S3Config& config, const QString& account, auto) {
+            const QString prefix = config.prefix.isEmpty() ? QString() : config.prefix + "/";
+            return std::make_unique<FakeStore>(bucket, prefix + account + "/");
         });
         engine->setHost({db.get(), [this] { return online; }, [this] { return hidden; }, [this] { return hiddenLoaded; },
                          [] { return QStringLiteral("en"); }, [this] { ++refreshed; }});
@@ -144,6 +145,15 @@ struct Heartbeat {
         return std::exchange(longest, 0);
     }
 };
+
+std::shared_ptr<Bucket> accountBucket(const std::shared_ptr<Bucket>& bucket) {
+    auto out = std::make_shared<Bucket>();
+    QMutexLocker lock(&bucket->mutex);
+    for (auto it = bucket->objects.cbegin(); it != bucket->objects.cend(); ++it) {
+        if (it.key().startsWith(prefixOf(kOwner))) out->objects.insert(it.key().mid(prefixOf(kOwner).size()), it.value());
+    }
+    return out;
+}
 
 bool anyFileContains(const QString& root, const QByteArray& needle) {
     QDirIterator it(root, QDir::Files, QDirIterator::Subdirectories);
@@ -431,6 +441,138 @@ private slots:
         QVERIFY(m_bucket->objects.contains(prefixOf(kOwner) + "key"));
         QCOMPARE(app.engine->state(), State::NotConfigured);
     }
+    void aRecallIsNotLostAtLogout_data() {
+        QTest::addColumn<bool>("inBase");
+        QTest::addColumn<bool>("failedRun");
+        QTest::newRow("current month") << false << false;
+        QTest::newRow("current month, one failed run") << false << true;
+        QTest::newRow("base") << true << false;
+        QTest::newRow("base, one failed run") << true << true;
+    }
+
+    void aRecallIsNotLostAtLogout() {
+        QFETCH(bool, inBase);
+        QFETCH(bool, failedRun);
+        const QString secret = QStringLiteral("noi dung se thu hoi 5521");
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        QVERIFY(save(*app.db, message("555", at(2026, 2, 9), secret)));
+        QVERIFY2(app.backUp(), qPrintable(app.lastMessage));
+        const auto logOut = [&app] {
+            QVERIFY(app.db->clearCache());
+            app.engine->sessionChanged(false, {});
+        };
+        if (inBase) {
+            logOut();
+            QVERIFY2(app.join(), qPrintable(app.lastMessage));
+            QVERIFY2(app.backUp(), qPrintable(app.lastMessage));
+        }
+
+        QVERIFY(app.db->recordRecall("2", "555", "undo", "2", "Tin nhắn đã thu hồi", at(2026, 3, 1)));
+        logOut();
+        const QString file = app.dir->filePath("backup/" + Offline::MediaArchive::accountHashOf(kOwner) + "/tombstones.json");
+        QVERIFY(QFile::exists(file));
+        QCOMPARE(QFile::permissions(file) & (QFile::ReadGroup | QFile::ReadOther), QFile::Permissions());
+        QVERIFY(!anyFileContains(app.dir->filePath("backup"), secret.toUtf8()));
+        app.engine.reset();
+        app.start();
+        QVERIFY2(app.join(), qPrintable(app.lastMessage));
+        if (failedRun) {
+            m_bucket->down = true;
+            QVERIFY(!app.backUp());
+            m_bucket->down = false;
+            QVERIFY(QFile::exists(file));
+        }
+        QVERIFY2(app.backUp(), qPrintable(app.lastMessage));
+        QVERIFY(!QFile::exists(file));
+
+        const auto stored = accountBucket(m_bucket);
+        FakeStore store(stored);
+        Backup::SecretKey master;
+        QTemporaryDir temp;
+        QVERIFY(Backup::unlockKey(store, temp.path(), kPassphrase, &master).ok());
+        QCOMPARE(leaks(stored, master, secret), QStringList());
+        QVERIFY(app.restore());
+        QVERIFY(texts(app.db->databasePath()).contains("555=Tin nhắn đã thu hồi"));
+    }
+
+    void aLostKeyObjectIsWrittenAgain() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        QVERIFY(app.backUp());
+        m_bucket->objects.remove(prefixOf(kOwner) + "key");
+        save(*app.db, message("700", at(2026, 1, 20), "sau khi mat khoa"));
+        QVERIFY(!app.backUp());
+        QCOMPARE(app.engine->state(), State::NeedsPassphrase);
+        app.engine->createPassphrase("cum moi");
+        QVERIFY2(app.wait("passphrase"), qPrintable(app.lastMessage));
+        QVERIFY2(app.backUp(), qPrintable(app.lastMessage));
+
+        App other(m_bucket);
+        other.login();
+        other.engine->setupStore(config());
+        QVERIFY(other.wait("setup"));
+        other.engine->unlock("cum moi");
+        QVERIFY2(other.wait("unlock"), qPrintable(other.lastMessage));
+        QCOMPARE(other.engine->machineCount(), 0);
+        QVERIFY(other.restore());
+        QCOMPARE(other.engine->machineCount(), 1);
+        QCOMPARE(ids(other.db->databasePath()).size(), 13);
+    }
+
+    void withoutTheMasterKeyAnotherFolderIsTheWayOn() {
+        App first(m_bucket);
+        QVERIFY(first.setUp());
+        first.fill();
+        QVERIFY(first.backUp());
+        m_bucket->objects.remove(prefixOf(kOwner) + "key");
+        const auto before = m_bucket->objects;
+
+        App app(m_bucket);
+        app.login();
+        app.engine->setupStore(config());
+        QVERIFY(app.wait("setup"));
+        QCOMPARE(app.engine->state(), State::NeedsPassphrase);
+        app.engine->createPassphrase(kPassphrase);
+        QVERIFY(!app.wait("passphrase"));
+        QCOMPARE(app.lastMessage, "The backup there cannot be opened any more. Choose another folder.");
+        QCOMPARE(app.recovery->size(), 0);
+        QCOMPARE(m_bucket->objects, before);
+
+        QVariantMap elsewhere = config();
+        elsewhere.insert("prefix", "khac");
+        app.engine->setupStore(elsewhere);
+        QVERIFY2(app.wait("setup"), qPrintable(app.lastMessage));
+        app.engine->createPassphrase(kPassphrase);
+        QVERIFY2(app.wait("passphrase"), qPrintable(app.lastMessage));
+        app.fill();
+        QVERIFY2(app.backUp(), qPrintable(app.lastMessage));
+        for (auto it = before.cbegin(); it != before.cend(); ++it) QCOMPARE(m_bucket->objects.value(it.key()), it.value());
+    }
+
+    void pendingChangesAndStorageErrors() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        app.engine->refresh();
+        QTRY_VERIFY(app.engine->pendingChanges());
+        QVERIFY(app.backUp());
+        QVERIFY(!app.engine->pendingChanges());
+
+        m_bucket->failure = StoreError::Other;
+        m_bucket->failureCode = "InternalError";
+        m_bucket->down = true;
+        app.engine->testConnection(config());
+        QVERIFY(!app.wait("test"));
+        QCOMPARE(app.lastMessage, "The storage reported an error.");
+        QCOMPARE(app.engine->lastError(), app.lastMessage);
+        QVERIFY(!app.backUp());
+        QCOMPARE(app.lastMessage, "The storage reported an error. It will be retried.");
+        QCOMPARE(app.engine->lastError(), app.lastMessage);
+    }
+
     void longestMainThreadStall() {
         const int total = qEnvironmentVariableIntValue("ZALOS_BACKUP_MEASURE");
         if (total <= 0) QSKIP("set ZALOS_BACKUP_MEASURE to a message count, for example 500000");

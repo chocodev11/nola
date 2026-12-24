@@ -14,6 +14,9 @@ constexpr int kManifestReads = 3;
 struct Collected {
     QStringList segments;
     int damaged{0};
+    int machines{0};
+    QSet<QString> damagedObjects;
+    QSet<QString> intactObjects;
 };
 
 Status downloadMachine(const Vault& vault, const QString& machine, Collected* collected,
@@ -28,6 +31,8 @@ Status downloadMachine(const Vault& vault, const QString& machine, Collected* co
         if (!status.ok() || !manifest) return status;
         QStringList segments;
         int damaged = 0;
+        QSet<QString> broken;
+        QSet<QString> intact;
         bool replaced = false;
         const QStringList objects = objectsOf(*manifest).values();
         for (qsizetype i = 0; i < objects.size(); ++i) {
@@ -43,10 +48,12 @@ Status downloadMachine(const Vault& vault, const QString& machine, Collected* co
             if (status.cause == Cause::Damaged || status.cause == Cause::NothingFound
                 || status.cause == Cause::NewerFormat) {
                 ++damaged;
+                if (status.cause != Cause::NewerFormat) broken.insert(objects[i]);
             } else if (!status.ok()) {
                 return status;
             } else if (assemble({path}, {}, QDir(vault.temp).filePath(QStringLiteral("check"))).ok) {
                 segments << path;
+                intact.insert(objects[i]);
             } else {
                 ++damaged;
             }
@@ -55,6 +62,9 @@ Status downloadMachine(const Vault& vault, const QString& machine, Collected* co
         if (replaced) continue;
         collected->segments << segments;
         collected->damaged += damaged;
+        collected->damagedObjects += broken;
+        collected->intactObjects += intact;
+        ++collected->machines;
         return {};
     }
 }
@@ -124,6 +134,9 @@ RestoreResult prepareRestore(const Vault& vault, const QSet<QString>& hidden, co
         if (!result.status.ok()) return result;
     }
     result.damaged = collected.damaged;
+    result.machines = collected.machines;
+    result.damagedObjects = collected.damagedObjects;
+    result.intactObjects = collected.intactObjects;
     if (collected.segments.isEmpty()) {
         result.status = {collected.damaged ? Cause::Damaged : Cause::NothingFound, {}};
         return result;
