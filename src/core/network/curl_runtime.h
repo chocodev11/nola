@@ -16,12 +16,20 @@ struct Transfer {
     QList<QByteArray> headers;
     int connectTimeoutMs{60000};
     int stallTimeoutMs{0};
+    QByteArray method;
+    qint64 uploadSize{-1};
+    QByteArray userPassword;
+    QByteArray awsSigV4;
+    bool direct{false};
 };
 
 struct Callbacks {
     std::function<void(const QByteArray& line)> headerLine;
     std::function<bool(const char* data, qsizetype size)> data;
     std::function<bool()> cancelled;
+    std::function<qint64(char* data, qint64 capacity)> read;
+    std::function<bool(qint64 offset)> seek;
+    std::function<void(qint64 sent, qint64 total)> uploadProgress;
 };
 
 struct Result {
@@ -34,6 +42,7 @@ enum Code : int {
     Ok = 0,
     UnsupportedProtocol = 1,
     UrlMalformat = 3,
+    NotBuiltIn = 4,
     CouldntResolveProxy = 5,
     CouldntResolveHost = 6,
     CouldntConnect = 7,
@@ -65,6 +74,7 @@ enum Code : int {
 bool available();
 QString version();
 QString unavailableReason();
+bool supportsSigning(const QString& versionText);
 Result perform(const Transfer& transfer, const Callbacks& callbacks);
 void setDisabledForTesting(bool disabled);
 
