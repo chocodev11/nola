@@ -2,6 +2,10 @@
 
 #include <QByteArray>
 #include <QString>
+#ifdef Q_OS_WIN
+#include <QRect>
+class QWindow;
+#endif
 
 namespace Zalos::Core::Platform::WindowFrame {
 
@@ -12,5 +16,9 @@ QByteArray waylandDecorationFor(const QByteArray& userDecoration, bool waylandSe
 void applyPlatform();
 bool customFrameEnabled();
 void setCustomFrameEnabled(bool on);
+#ifdef Q_OS_WIN
+int hitTest(const QPoint& pos, const QSize& size, int border, const QRect& maximizeButton, bool maximized);
+void attachNativeFrame(QWindow* window);
+#endif
 
 }

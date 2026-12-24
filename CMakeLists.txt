@@ -319,6 +319,7 @@ elseif(WIN32)
         src/core/platform/system_tray.cpp
         src/core/platform/win/shell_icon.h
         src/core/platform/win/system_tray.cpp
+        src/core/platform/win/window_frame.cpp
         src/core/platform/win/browser_session_reader.cpp
         src/core/platform/win/vulkan_probe.cpp
         src/core/network/secret_store.h
@@ -438,7 +439,7 @@ target_link_libraries(zalos_core_common PUBLIC
 if(ZALOS_LINUX)
     target_link_libraries(zalos_core_common PUBLIC Qt6::DBus)
 elseif(WIN32)
-    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32 shell32 ole32 uuid)
+    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32 shell32 ole32 uuid dwmapi)
     target_include_directories(zalos_core_common BEFORE PRIVATE src/core/platform/win/include)
     set_source_files_properties(src/core/platform/app_updater.cpp PROPERTIES
         COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/core/platform/win/include/posix_compat.h"
