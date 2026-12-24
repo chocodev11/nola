@@ -2662,7 +2662,7 @@ private slots:
 
         client.lookupSidebarUser(QStringLiteral("901234567"));
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/friend/profile/get")), 2, 3000);
-        QCOMPARE(client.sidebarLookupHasResult(), true);
+        QTRY_COMPARE_WITH_TIMEOUT(client.sidebarLookupHasResult(), true, 3000);
         QCOMPARE(client.sidebarLookupUser()->uid(), QStringLiteral("u-phone-99"));
 
         client.clearSidebarLookup();
