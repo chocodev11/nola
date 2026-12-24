@@ -51,6 +51,7 @@ RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
     xz-devel \
     zlib-ng-compat-devel \
     libzstd-devel \
+    libsodium-devel \
     pulseaudio-libs \
     libva \
     libXrandr \
