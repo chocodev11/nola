@@ -65,7 +65,7 @@ struct App {
     }
 
     bool wait(const QString& operation) {
-        for (QElapsedTimer clock; clock.elapsed() < 20000; QTest::qWait(5)) {
+        for (QElapsedTimer clock; clock.elapsed() < timeout; QTest::qWait(5)) {
             for (int i = 0; i < finished->size(); ++i) {
                 const QList<QVariant> args = finished->at(i);
                 if (args.at(0).toString() != operation) continue;
@@ -80,6 +80,7 @@ struct App {
     }
 
     QString lastMessage;
+    int timeout{20000};
 
     bool setUp() {
         login();
@@ -104,7 +105,7 @@ struct App {
 
     bool restore() {
         engine->restore();
-        for (QElapsedTimer clock; restored->isEmpty() && clock.elapsed() < 20000;) QTest::qWait(5);
+        for (QElapsedTimer clock; restored->isEmpty() && clock.elapsed() < timeout;) QTest::qWait(5);
         return !restored->isEmpty() && restored->takeFirst().at(0).toBool();
     }
 
@@ -123,6 +124,24 @@ struct App {
     int uploads() const {
         QMutexLocker lock(&bucket->mutex);
         return int(bucket->log.filter(QRegularExpression("^put ")).size());
+    }
+};
+
+struct Heartbeat {
+    QTimer timer;
+    QElapsedTimer gap;
+    qint64 longest{0};
+
+    Heartbeat() {
+        timer.setTimerType(Qt::PreciseTimer);
+        QObject::connect(&timer, &QTimer::timeout, &timer, [this] { longest = qMax(longest, gap.restart()); });
+        gap.start();
+        timer.start(1);
+    }
+
+    qint64 take() {
+        QTest::qWait(20);
+        return std::exchange(longest, 0);
     }
 };
 
@@ -412,6 +431,64 @@ private slots:
         QVERIFY(m_bucket->objects.contains(prefixOf(kOwner) + "key"));
         QCOMPARE(app.engine->state(), State::NotConfigured);
     }
+    void longestMainThreadStall() {
+        const int total = qEnvironmentVariableIntValue("ZALOS_BACKUP_MEASURE");
+        if (total <= 0) QSKIP("set ZALOS_BACKUP_MEASURE to a message count, for example 500000");
+
+        App first(m_bucket);
+        first.timeout = 600000;
+        {
+            Db::Database db = Db::Database::open(first.db->databasePath(), Db::OpenMode::ReadWrite);
+            Db::Query q(db);
+            QVERIFY(q.prepare(QStringLiteral(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1) "
+                "INSERT INTO messages (id, conv_id, sender_id, sender_name, text, ts, cli_msg_id, message_type, is_mine, status) "
+                "SELECT CAST(1000000 + i AS TEXT), CAST(i % 200 AS TEXT), '2', 'Người 2', "
+                "'tin nhắn thử nghiệm số ' || i || ' ' || lower(hex(randomblob(24))), "
+                "?2 + i * (63072000000 / ?1), 'c' || i, 'text', i % 2, 'sent' FROM n;")));
+            q.bindInt64(1, total);
+            q.bindInt64(2, at(2024, 1, 1));
+            QVERIFY2(q.exec(), qPrintable(q.lastErrorText()));
+        }
+        first.login();
+        Heartbeat heartbeat;
+        QElapsedTimer clock;
+        const auto measure = [&](const char* step) {
+            const qint64 took = clock.restart();
+            qInfo("%s: longest main-thread stall %lld ms, took %lld ms", step, heartbeat.take(), took);
+            clock.restart();
+        };
+        clock.start();
+        first.engine->setupStore(config());
+        QVERIFY2(first.wait("setup"), qPrintable(first.lastMessage));
+        measure("setup (first tracking)");
+        first.engine->createPassphrase(kPassphrase);
+        QVERIFY2(first.wait("passphrase"), qPrintable(first.lastMessage));
+        measure("passphrase");
+        QVERIFY2(first.backUp(), qPrintable(first.lastMessage));
+        measure("first backup");
+        QCOMPARE(first.engine->messageCount(), total);
+        save(*first.db, message("2000000", at(2025, 12, 30), "tin moi"));
+        heartbeat.take();
+        clock.restart();
+        QVERIFY2(first.backUp(), qPrintable(first.lastMessage));
+        measure("second backup");
+
+        App second(m_bucket);
+        second.timeout = 600000;
+        QVERIFY(second.join());
+        heartbeat.take();
+        clock.restart();
+        QVERIFY(second.restore());
+        measure("restore into an empty database");
+        qInfo("longest single merge call: %lld ms", second.engine->longestMergeMsForTesting());
+        QVERIFY(second.restore());
+        measure("restore again over the same messages");
+        qInfo("longest single merge call: %lld ms", second.engine->longestMergeMsForTesting());
+        QCOMPARE(query(second.db->databasePath(), QStringLiteral("SELECT count(*) FROM messages;")),
+                 QStringList{QString::number(total + 1)});
+    }
+
 };
 
 QTEST_GUILESS_MAIN(TestBackupEngine)

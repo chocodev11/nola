@@ -22,6 +22,8 @@ namespace {
 constexpr int kTickMs = 10000;
 constexpr int kSecretSlot = 512;
 constexpr qreal kMergeShare = 0.4;
+constexpr int kSliceGapMs = 10;
+constexpr int kBusyRetryMs = 200;
 
 QString secretName(const QString& account) {
     return QStringLiteral("backup-s3/") + account;
@@ -593,7 +595,7 @@ void BackupEngine::mergeNextSlice() {
         m_progress = 1 - kMergeShare * double(m_slices.size()) / double(m_sliceCount);
         emit progressChanged();
     }
-    QTimer::singleShot(merged.busy ? 200 : 0, this, [this, account = m_account]() {
+    QTimer::singleShot(merged.busy ? kBusyRetryMs : kSliceGapMs, this, [this, account = m_account]() {
         if (account == m_account) mergeNextSlice();
     });
 }
