@@ -75,6 +75,12 @@ BackupEngine::~BackupEngine() {
 void BackupEngine::setHost(Host host) {
     m_host = std::move(host);
     if (m_host.store) connect(m_host.store, &Offline::ZaloOfflineStore::cacheClearing, this, [this]() {
+        const QJsonArray unsent = m_host.store->unsentBackupTombstones();
+        if (!unsent.isEmpty()) {
+            const QString account = Offline::MediaArchive::accountHashOf(m_host.store->ownerUid());
+            if (!keepTombstones(QDir(baseDirectory()).filePath(account), unsent))
+                qWarning() << "backup: recalled messages not kept for the next backup";
+        }
         if (!m_account) return;
         m_clearedUid = m_account->uid;
         detach();
@@ -409,6 +415,7 @@ void BackupEngine::setupStore(const QVariantMap& config) {
             account.state.messages = 0;
         }
         account.state.configured = true;
+        account.state.damaged.clear();
         account.state.store = settings;
         account.secret = used;
         outcome.keyring = saveSecret(account.id, used) == SecretStore::Status::Ok;
@@ -564,8 +571,16 @@ void BackupEngine::restore() {
     post(m_info.store.endpoint, [hidden, progress, rows = m_sliceRows](const Job& job, Outcome& outcome) {
         Account& account = job.account;
         const auto store = job.open(account.state.store, account.secret);
+        const QJsonArray kept = keptTombstones(account.directory);
+        if (!kept.isEmpty() && !addTombstones(account.dbPath, account.uid, kept)) {
+            outcome.status = {Cause::Database, {}};
+            return;
+        }
         outcome.restored = prepareRestore({*store, account.master, account.temp, job.cancelled}, hidden, progress, rows);
         outcome.status = outcome.restored.status;
+        account.state.damaged -= outcome.restored.intactObjects;
+        account.state.damaged += outcome.restored.damagedObjects;
+        saveState(account.directory, account.state);
     }, [this](const Outcome& outcome) {
         adopt(outcome);
         m_damaged = outcome.restored.damaged;

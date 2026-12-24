@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QStringList>
 #include <QSet>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QPair>
 #include <QVariantList>
@@ -115,6 +116,7 @@ public:
     bool enableBackupTracking(const QString& ownerUid);
     bool disableBackupTracking();
     bool backupTrackingEnabled() const;
+    QJsonArray unsentBackupTombstones() const;
     bool saveConversation(const Models::ConversationItem& item);
     QHash<QString, QString> loadReadPoints();
     bool saveReadPoint(const QString& convId, const QString& msgId);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonArray>
 #include <QSet>
 #include <QString>
 #include <QStringList>
@@ -44,5 +45,6 @@ bool clearDirty(const QString& dbPath, const QString& month, qint64 gen, int rem
 bool markThreads(const QString& dbPath, const QSet<QString>& convIds, bool nowHidden);
 QStringList deletedChats(const QString& dbPath);
 bool forgetDeletedChats(const QString& dbPath, const QStringList& convIds);
+bool addTombstones(const QString& dbPath, const QString& ownerUid, const QJsonArray& rows);
 
 }

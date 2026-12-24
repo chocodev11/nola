@@ -7,11 +7,30 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
 #include <QSaveFile>
 
 namespace Zalos::Core::Backup {
 
 namespace {
+
+QMutex tombstoneMutex;
+
+QString tombstonePath(const QString& directory) {
+    return QDir(directory).filePath(QStringLiteral("tombstones.json"));
+}
+
+bool writePrivate(const QString& path, const QByteArray& content) {
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) return false;
+    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    return file.write(content) == content.size() && file.commit();
+}
+
+QJsonArray readTombstones(const QString& directory) {
+    QFile file(tombstonePath(directory));
+    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).array() : QJsonArray();
+}
 
 QString statePath(const QString& directory) {
     return QDir(directory).filePath(QStringLiteral("state.json"));
@@ -46,6 +65,7 @@ AccountState loadState(const QString& directory) {
     state.hidden = toSet(root.value("hidden"));
     state.purge = toSet(root.value("purge"));
     state.keep = toSet(root.value("keep"));
+    state.damaged = toSet(root.value("damaged"));
     state.lastSuccess = root.value("lastSuccess").toInteger();
     state.nextExpiry = root.value("nextExpiry").toInteger();
     state.messages = root.value("messages").toInt();
@@ -65,12 +85,37 @@ bool saveState(const QString& directory, const AccountState& state) {
         {"lastSeq", state.writer.lastSeq}, {"lastNonce", state.writer.lastNonce},
         {"pendingSeq", state.writer.pendingSeq}, {"pendingNonce", state.writer.pendingNonce},
         {"hidden", toArray(state.hidden)}, {"purge", toArray(state.purge)}, {"keep", toArray(state.keep)},
+        {"damaged", toArray(state.damaged)},
         {"lastSuccess", state.lastSuccess}, {"nextExpiry", state.nextExpiry}, {"messages", state.messages},
         {"collectPending", state.collectPending}}).toJson(QJsonDocument::Compact);
-    QSaveFile file(statePath(directory));
-    if (!file.open(QIODevice::WriteOnly)) return false;
-    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    return file.write(json) == json.size() && file.commit();
+    return writePrivate(statePath(directory), json);
+}
+
+QJsonArray keptTombstones(const QString& directory) {
+    const QMutexLocker lock(&tombstoneMutex);
+    return readTombstones(directory);
+}
+
+bool keepTombstones(const QString& directory, const QJsonArray& rows) {
+    const QMutexLocker lock(&tombstoneMutex);
+    QHash<std::pair<QString, QString>, QJsonValue> merged;
+    for (const QJsonArray& list : {readTombstones(directory), rows}) {
+        for (const QJsonValue& row : list) merged.insert({row[0].toString(), row[1].toString()}, row);
+    }
+    QJsonArray out;
+    for (const QJsonValue& row : std::as_const(merged)) out.append(row);
+    return makePrivateDir(directory)
+        && writePrivate(tombstonePath(directory), QJsonDocument(out).toJson(QJsonDocument::Compact));
+}
+
+bool dropTombstones(const QString& directory, const QJsonArray& rows) {
+    const QMutexLocker lock(&tombstoneMutex);
+    QJsonArray left;
+    for (const QJsonValue& row : readTombstones(directory)) {
+        if (!rows.contains(row)) left.append(row);
+    }
+    if (left.isEmpty()) return !QFile::exists(tombstonePath(directory)) || QFile::remove(tombstonePath(directory));
+    return writePrivate(tombstonePath(directory), QJsonDocument(left).toJson(QJsonDocument::Compact));
 }
 
 void takeNewMachine(AccountState& state) {
