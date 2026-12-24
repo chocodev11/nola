@@ -97,27 +97,28 @@ void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteAr
     const QString archivedLocal = m_mediaArchive ? m_mediaArchive->localPathForUrl(url) : QString();
     if (!archivedLocal.isEmpty()) {
         readLocalFileOffThread(guard, archivedLocal, kMaxFetchBytes,
-            [guard, u, done](const QByteArray& bytes, const QString& error) {
+            [guard, url, done](const QByteArray& bytes, const QString& error) {
                 if (error.isEmpty()) {
                     done(bytes, QString());
                 } else if (guard) {
-                    guard->fetchRemoteBytes(u, done);
+                    guard->fetchRemoteBytes(url, done);
                 }
             });
         return;
     }
-    fetchRemoteBytes(u, std::move(done));
+    fetchRemoteBytes(url, std::move(done));
 }
 
-void ZaloClient::fetchRemoteBytes(const QUrl& u, std::function<void(const QByteArray&, const QString&)> done) {
+void ZaloClient::fetchRemoteBytes(const QString& url, std::function<void(const QByteArray&, const QString&)> done) {
     constexpr qint64 kMaxFetchBytes = 64LL * 1024 * 1024;
+    const QUrl u(url);
     if (!UrlPolicy::isWebUrl(u)) {
         done({}, QStringLiteral("unsupported_url"));
         return;
     }
     QPointer<ZaloClient> guard(this);
     if (m_mediaArchive) {
-        done = [guard, url = u.toString(), done](const QByteArray& bytes, const QString& error) {
+        done = [guard, url, done](const QByteArray& bytes, const QString& error) {
             if (error.isEmpty() || !guard) {
                 done(bytes, error);
                 return;
