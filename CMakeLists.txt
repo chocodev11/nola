@@ -156,6 +156,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/input_activity.cpp
     src/core/platform/input_method_control.h
     src/core/platform/input_method_control.cpp
+    src/core/platform/risk_notice.h
+    src/core/platform/risk_notice.cpp
     src/core/platform/app_lock.h
     src/core/platform/app_lock.cpp
     src/core/platform/portal_request.h
@@ -654,6 +656,8 @@ qt_add_qml_module(zalos_app
         src/qml/common/Theme.qml
         src/qml/common/UiWindow.qml
         src/qml/auth/LoginView.qml
+        src/qml/auth/RiskNoticeView.qml
+        src/qml/auth/RiskNoticeText.qml
         src/qml/settings/SettingsModal.qml
         src/qml/settings/SettingsDataTab.qml
         src/qml/settings/SettingsBackupDialog.qml
@@ -951,7 +955,7 @@ install(DIRECTORY licenses/
 
 if(BUILD_TESTING)
     enable_testing()
-    find_package(Qt6 REQUIRED COMPONENTS Test QuickTest CorePrivate QmlPrivate)
+    find_package(Qt6 REQUIRED COMPONENTS Test QuickTest CorePrivate GuiPrivate QmlPrivate)
 
     add_library(zalos_test_pch OBJECT tests/test_pch.cpp)
     target_compile_definitions(zalos_test_pch PUBLIC ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}")
@@ -1124,6 +1128,15 @@ if(BUILD_TESTING)
     add_test(NAME test_system_call COMMAND test_system --suite=call)
     add_test(NAME test_system_platform COMMAND test_system --suite=platform)
     add_test(NAME test_system_cloud_backup COMMAND test_system --suite=cloud)
+    add_executable(test_ime tests/test_ime.cpp)
+    set_target_properties(test_ime PROPERTIES JOB_POOL_COMPILE zalos_heavy_tests)
+    add_dependencies(test_ime zalos)
+    target_precompile_headers(test_ime REUSE_FROM zalos_test_pch)
+    target_link_libraries(test_ime PRIVATE zalos_test_pch zalos_appplugin Qt6::QuickTest Qt6::CorePrivate Qt6::GuiPrivate Qt6::QmlPrivate)
+    add_test(NAME test_ime COMMAND test_ime)
+    add_executable(ram_probe EXCLUDE_FROM_ALL tests/ram_probe.cpp)
+    target_precompile_headers(ram_probe REUSE_FROM zalos_test_pch)
+    target_link_libraries(ram_probe PRIVATE zalos_test_pch zalos_appplugin Qt6::QuickTest Qt6::CorePrivate Qt6::QmlPrivate)
     add_executable(test_qml_gates "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qml_gates.cpp")
     set_target_properties(test_qml_gates PROPERTIES AUTOMOC ON)
     target_link_libraries(test_qml_gates PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
@@ -1165,6 +1178,7 @@ if(BUILD_TESTING)
                 target_link_libraries(${zalos_target} PRIVATE zalos_test_isolation)
             endif()
         endforeach()
+        target_link_libraries(ram_probe PRIVATE zalos_test_isolation)
     endif()
 endif()
 

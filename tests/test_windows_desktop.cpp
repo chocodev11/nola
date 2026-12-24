@@ -10,6 +10,7 @@
 #include "core/platform/window_frame.h"
 #include "core/platform/win/region_selector.h"
 #include "core/platform/win/shell_icon.h"
+#include "test_support_loopback.h"
 
 #include <QColor>
 #include <QDesktopServices>
@@ -463,6 +464,7 @@ private slots:
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
+    TestSupport::keepRequestsLocal();
     TestWindowsDesktop test;
     return QTest::qExec(&test, argc, argv);
 }

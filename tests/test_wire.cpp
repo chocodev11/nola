@@ -432,6 +432,7 @@ int main(int argc, char** argv) {
     qputenv("XDG_CACHE_HOME", home.filePath(QStringLiteral("cache")).toUtf8());
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
+    TestSupport::keepRequestsLocal();
     TestWire test;
     return QTest::qExec(&test, argc, argv);
 }

@@ -386,8 +386,14 @@ T.ApplicationWindow {
     }
 
     Loader {
+        active: !RiskNotice.accepted && !ZaloClient.isLoggedIn && !ZaloClient.isOfflineMode
+        anchors.fill: parent
+        source: active ? Qt.resolvedUrl("auth/RiskNoticeView.qml") : ""
+    }
+
+    Loader {
         id: loginLoader
-        active: !ZaloClient.isLoggedIn && !ZaloClient.isRestoringSession && !ZaloClient.isOfflineMode
+        active: RiskNotice.accepted && !ZaloClient.isLoggedIn && !ZaloClient.isRestoringSession && !ZaloClient.isOfflineMode
         anchors.fill: parent
         source: active ? Qt.resolvedUrl("auth/LoginView.qml") : ""
         onLoaded: mainWindow.ensureLoginWindowHeight()

@@ -270,10 +270,24 @@ ColumnLayout {
         spacing: 10
 
         ZButton {
+            objectName: "aboutRiskNoticeButton"
+            variant: "secondary"
+            text: I18n.t("Cảnh báo về tài khoản", "Account warning")
+            onClicked: riskText.visible = !riskText.visible
+        }
+
+        ZButton {
             variant: "secondary"
             iconName: "globe"
             text: I18n.t("Dự án gốc Zalos", "Original Zalos project")
             onClicked: ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos")
         }
+    }
+
+    RiskNoticeText {
+        id: riskText
+        objectName: "aboutRiskNoticeText"
+        visible: false
+        Layout.fillWidth: true
     }
 }

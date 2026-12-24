@@ -179,7 +179,11 @@ void RichComposer::onContentsChange(int position, int removed, int added) {
 void RichComposer::flushPreedit() {
     const QString preBefore = m_item ? m_item->property("preeditText").toString() : QString();
     if (auto* im = QGuiApplication::inputMethod()) {
+#ifdef Q_OS_WIN
+        im->reset();
+#else
         im->commit();
+#endif
     }
     const QString preAfter = m_item ? m_item->property("preeditText").toString() : QString();
     if (m_item && !preAfter.isEmpty()) {
