@@ -39,6 +39,10 @@ constexpr int kOptXferInfoData = 10057;
 constexpr int kOptHeaderFunction = 20079;
 constexpr int kOptHttpGet = 80;
 constexpr int kOptNoSignal = 99;
+#ifdef Q_OS_WIN
+constexpr int kOptSslOptions = 216;
+constexpr long kSslOptNativeCa = 16;
+#endif
 constexpr int kOptAcceptEncoding = 10102;
 constexpr int kOptConnectTimeoutMs = 156;
 constexpr int kOptProtocols = 181;
@@ -114,7 +118,11 @@ Api& loaded() {
     static Api api;
     static std::once_flag once;
     std::call_once(once, []() {
+#ifdef Q_OS_WIN
+        for (const char* name : {"libcurl-4.dll"}) {
+#else
         for (const char* name : {"libcurl.so.4", "libcurl-gnutls.so.4"}) {
+#endif
             api.handle = dlopen(name, RTLD_NOW | RTLD_LOCAL);
             if (api.handle) break;
         }
@@ -229,6 +237,9 @@ bool configure(Api& api, Job& job, const Transfer& transfer, const Callbacks& ca
     api.easySetopt(easy, kOptUrl, transfer.url.constData());
     if (!transfer.proxy.isEmpty() || transfer.direct) api.easySetopt(easy, kOptProxy, transfer.proxy.constData());
     api.easySetopt(easy, kOptNoSignal, 1L);
+#ifdef Q_OS_WIN
+    api.easySetopt(easy, kOptSslOptions, kSslOptNativeCa);
+#endif
     api.easySetopt(easy, kOptSuppressConnectHeaders, 1L);
     api.easySetopt(easy, kOptFollowLocation, 0L);
     if (api.easySetopt(easy, kOptProtocolsStr, "http,https") != Ok)

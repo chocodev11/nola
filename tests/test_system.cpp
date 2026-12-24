@@ -55,6 +55,11 @@ int main(int argc, char** argv) {
             qputenv("XDG_DATA_HOME", dataDir.toUtf8());
             qputenv("XDG_CACHE_HOME", cacheDir.toUtf8());
             qputenv("XDG_RUNTIME_DIR", runtimeDir.toUtf8());
+#ifdef Q_OS_WIN
+            QDir().mkpath(base + QStringLiteral("/AppData/Roaming"));
+            QDir().mkpath(base + QStringLiteral("/AppData/Local"));
+            _wputenv_s(L"USERPROFILE", reinterpret_cast<const wchar_t*>(QDir::toNativeSeparators(base).utf16()));
+#endif
         }
     }
 

@@ -72,11 +72,15 @@ QString FileUtils::trustedAppImagePath() {
 }
 
 QString FileUtils::urlLauncher() {
+#ifdef Q_OS_WIN
+    return QString();
+#else
     const QString xdgOpen = QStandardPaths::findExecutable(QStringLiteral("xdg-open"));
     if (!xdgOpen.isEmpty()) return QLatin1Char('"') + xdgOpen + QStringLiteral("\" \"$1\"");
     const QString gio = QStandardPaths::findExecutable(QStringLiteral("gio"));
     if (!gio.isEmpty()) return QLatin1Char('"') + gio + QStringLiteral("\" open \"$1\"");
     return QString();
+#endif
 }
 
 bool FileUtils::openUrlDetached(const QString& url, const QString& failureFile) {
@@ -98,6 +102,7 @@ bool FileUtils::openUrlDetached(const QString& url, const QString& failureFile) 
 
 bool FileUtils::openLocalPath(const QString& path) {
     if (path.isEmpty()) return false;
+#ifndef Q_OS_WIN
     if (!sandboxed()) {
         const QString xdgOpen = QStandardPaths::findExecutable(QStringLiteral("xdg-open"));
         if (!xdgOpen.isEmpty()) {
@@ -111,6 +116,7 @@ bool FileUtils::openLocalPath(const QString& path) {
             if (proc.startDetached()) return true;
         }
     }
+#endif
     return QDesktopServices::openUrl(QUrl::fromLocalFile(path));
 }
 

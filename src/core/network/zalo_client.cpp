@@ -763,6 +763,10 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
                       "The quick message wasn't sent. The call is still ringing."));
     });
     connect(session, &ZaloSession::voipControlReceived, m_calls, &Call::CallBridge::handleVoipControl);
+    connect(m_calls, &Call::CallBridge::incomingUnsupported, this, [this]() {
+        emit notice(L("Bạn có cuộc gọi đến. Máy tính này chưa nghe gọi được, hãy trả lời trên điện thoại.",
+                      "You have an incoming call. This computer can't take calls yet, so answer it on your phone."));
+    });
     connect(m_calls, &Call::CallBridge::stateChanged, this, [this]() {
         if (m_chatBackgroundMode == QLatin1String("avatar") && !m_calls->peerAvatar().isEmpty()) requestFullAvatar(m_calls->peerUid());
         emit callBackgroundAvatarChanged();
@@ -2401,7 +2405,7 @@ QString ZaloClient::forwardableLocalPath(const QString& mediaUrl) {
     const QString t = mediaUrl.trimmed();
     if (t.isEmpty()) return {};
     const QUrl u(t);
-    const QString path = u.isLocalFile() ? u.toLocalFile() : (u.scheme().isEmpty() ? t : QString());
+    const QString path = u.isLocalFile() ? u.toLocalFile() : (u.scheme().size() <= 1 ? t : QString());
     if (path.isEmpty() || !QFileInfo(path).isAbsolute()) return {};
     const QFileInfo fi(path);
     return fi.isFile() && fi.isReadable() ? fi.absoluteFilePath() : QString();
@@ -2479,7 +2483,23 @@ bool ZaloClient::isRiskyToOpen(const QString& path) {
         QStringLiteral("run"), QStringLiteral("bin"), QStringLiteral("appimage"), QStringLiteral("py"), QStringLiteral("pl"),
         QStringLiteral("ps1"), QStringLiteral("vbs"), QStringLiteral("lnk"), QStringLiteral("flatpakref"),
         QStringLiteral("flatpakrepo")};
+#ifdef Q_OS_WIN
+    static const QSet<QString> kWindowsRisky{
+        QStringLiteral("application"), QStringLiteral("appref-ms"), QStringLiteral("appx"), QStringLiteral("appxbundle"),
+        QStringLiteral("chm"), QStringLiteral("cpl"), QStringLiteral("diagcab"), QStringLiteral("gadget"),
+        QStringLiteral("hta"), QStringLiteral("inf"), QStringLiteral("js"), QStringLiteral("jse"),
+        QStringLiteral("library-ms"), QStringLiteral("msc"), QStringLiteral("msix"), QStringLiteral("msixbundle"),
+        QStringLiteral("msp"), QStringLiteral("mst"), QStringLiteral("pif"), QStringLiteral("psm1"),
+        QStringLiteral("pyw"), QStringLiteral("reg"), QStringLiteral("scf"), QStringLiteral("sct"),
+        QStringLiteral("search-ms"), QStringLiteral("settingcontent-ms"), QStringLiteral("url"), QStringLiteral("vb"),
+        QStringLiteral("vbe"), QStringLiteral("wsc"), QStringLiteral("wsf"), QStringLiteral("wsh")};
+    QString name = path;
+    while (name.endsWith(QLatin1Char('.')) || name.endsWith(QLatin1Char(' '))) name.chop(1);
+    const QString suffix = QFileInfo(name).suffix().toLower();
+    return kRisky.contains(suffix) || kWindowsRisky.contains(suffix);
+#else
     return kRisky.contains(QFileInfo(path).suffix().toLower());
+#endif
 }
 
 bool ZaloClient::openLocalFile(const QString& path) {

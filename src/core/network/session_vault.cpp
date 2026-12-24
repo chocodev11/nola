@@ -12,7 +12,11 @@
 #include <QSaveFile>
 
 #include <openssl/rand.h>
+#ifdef Q_OS_WIN
+#include <io.h>
+#else
 #include <unistd.h>
+#endif
 
 namespace Zalos::Core::Network::SessionVault {
 
@@ -83,7 +87,12 @@ bool writeAtomic(const QString& path, const QByteArray& bytes) {
     if (!file.open(QIODevice::WriteOnly)) return false;
     file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     if (file.write(bytes) != bytes.size()) return false;
-    if (!file.flush() || ::fsync(file.handle()) != 0) return false;
+    if (!file.flush()) return false;
+#ifdef Q_OS_WIN
+    if (::_commit(file.handle()) != 0) return false;
+#else
+    if (::fsync(file.handle()) != 0) return false;
+#endif
     return file.commit();
 }
 

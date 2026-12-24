@@ -68,9 +68,14 @@ QList<Line> collect() {
     const bool bundled = qEnvironmentVariableIntValue("ZALOS_BUNDLED_QT") == 1;
     out.append({"qt", QStringLiteral("%1 (%2)").arg(QString::fromLatin1(qVersion()), bundled ? "bundled" : "system")});
 
+#ifdef Q_OS_WIN
+    const bool windows = pluginPresent({"platforms/qwindows.dll", "platforms/qwindowsd.dll"});
+    out.append({"platform", QStringLiteral("windows=%1").arg(yesNo(windows)), true, windows});
+#else
     const bool xcb = pluginPresent({"platforms/libqxcb.so"});
     const bool wayland = pluginPresent({"platforms/libqwayland-generic.so", "platforms/libqwayland.so"});
     out.append({"platform", QStringLiteral("xcb=%1 wayland=%2").arg(yesNo(xcb), yesNo(wayland)), true, xcb || wayland});
+#endif
 
     const QStringList qml = missingQmlModules();
     out.append({"qml", qml.isEmpty() ? QStringLiteral("ok") : QStringLiteral("missing ") + qml.join(','), true, qml.isEmpty()});

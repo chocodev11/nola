@@ -822,7 +822,7 @@ Rectangle {
                                         }
 
                                         ContactActionButton {
-                                            visible: contactRow.id !== ZaloClient.myCloudId && !contactRow.isGroup
+                                            visible: TextUtils.callsSupported && contactRow.id !== ZaloClient.myCloudId && !contactRow.isGroup
                                             iconName: "phone"
                                             tipText: I18n.t("Cuộc gọi thoại", "Voice call")
                                             reusing: contactRow.reusing
@@ -833,7 +833,7 @@ Rectangle {
                                         }
 
                                         ContactActionButton {
-                                            visible: contactRow.id !== ZaloClient.myCloudId
+                                            visible: TextUtils.callsSupported && contactRow.id !== ZaloClient.myCloudId
                                             iconName: "video"
                                             tipText: contactRow.isGroup
                                                          ? I18n.t("Cuộc gọi video nhóm", "Group video call")

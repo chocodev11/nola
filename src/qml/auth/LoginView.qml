@@ -421,6 +421,7 @@ Rectangle {
                                 }
 
                                 ZButton {
+                                    visible: Qt.platform.os === "linux"
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 40
                                     variant: "tonal"

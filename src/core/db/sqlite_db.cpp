@@ -181,6 +181,10 @@ Database Database::open(const QString& path, OpenMode mode, int busyTimeoutMs)
         break;
     }
 
+#ifdef Q_OS_WIN
+    static const int longPaths = sqlite3_vfs_register(sqlite3_vfs_find("win32-longpath"), 1);
+    Q_UNUSED(longPaths)
+#endif
     const QByteArray file = path.toUtf8();
     sqlite3* handle = nullptr;
     const int rc = sqlite3_open_v2(file.constData(), &handle, flags, nullptr);

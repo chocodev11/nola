@@ -15,7 +15,9 @@ inline constexpr int kSafetyLag = 1;
 
 int estimatedChromeMajor(const QDate& today);
 int chromeMajorFromVersionFile(const QByteArray& contents, const QDate& today);
-QString chromeLinux(int major);
+QString platformToken();
+QString clientHintPlatform();
+QString chromeDesktop(int major);
 QByteArray secChUa(int major);
 QString forDate(const QDate& today);
 QString current();

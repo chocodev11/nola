@@ -430,6 +430,7 @@ private slots:
         reply->deleteLater();
     }
 
+#ifdef __linux__
     void testMonochromeTrayIconIsTintedMark() {
         const QColor tint(QStringLiteral("#123456"));
         const QImage icon = Zalos::Core::Platform::SystemTrayController::symbolicIconImage(tint);
@@ -459,6 +460,7 @@ private slots:
         }
         QVERIFY(opaque > 0);
     }
+#endif
 
     void testExternalUrlNormalisation() {
         QCOMPARE(ZaloClient::externalUrl(QStringLiteral("zalo.me/fixture")).host(), QStringLiteral("zalo.me"));
@@ -512,6 +514,7 @@ private slots:
         QVERIFY(!debOut.value("PATH").isEmpty());
     }
 
+#ifdef __linux__
     void testPrintPortalPdfAndLpErrors() {
         using Zalos::Core::Platform::PrintPortal;
         QTemporaryDir dir;
@@ -535,6 +538,7 @@ private slots:
         QCOMPARE(PrintPortal::classifyLpFailure(QStringLiteral("lp: The printer or class does not exist.")), PrintPortal::Result::Failed);
         QCOMPARE(PrintPortal::classifyLpFailure(QStringLiteral("lp: Scheduler not responding.")), PrintPortal::Result::NoPrinter);
     }
+#endif
 
     void testExpiredMediaRunKeepsHoverActions() {
         ZaloClient client;
@@ -1195,7 +1199,15 @@ private slots:
 
         qputenv("XDG_ACTIVATION_TOKEN", "fixture-token");
         SingleInstance second(QStringLiteral("fixture-data-dir"), runtime.path());
+#ifdef Q_OS_WIN
+        bool secondStarted = true;
+        const std::unique_ptr<QThread> starter(QThread::create([&] { secondStarted = second.start(); }));
+        starter->start();
+        QTRY_VERIFY_WITH_TIMEOUT(starter->isFinished(), 5000);
+        QVERIFY(!secondStarted);
+#else
         QVERIFY(!second.start());
+#endif
         qunsetenv("XDG_ACTIVATION_TOKEN");
         QTRY_COMPARE_WITH_TIMEOUT(activated.count(), 1, 5000);
         QCOMPARE(activated.first().first().toString(), QString("fixture-token"));
@@ -1389,6 +1401,7 @@ private slots:
         QCOMPARE(reasons.value(QStringLiteral("no_id")), 1);
     }
 
+#ifdef __linux__
     void testMediaControlsPropertiesAndDiff() {
         using Zalos::Core::Platform::MediaControls;
         QCOMPARE(MediaControls::statusName(MediaControls::Status::Playing), QStringLiteral("Playing"));
@@ -1410,6 +1423,7 @@ private slots:
         QCOMPARE(changed.value(QStringLiteral("PlaybackStatus")).toString(), QStringLiteral("Paused"));
         QVERIFY(MediaControls::diffProperties(after, after).isEmpty());
     }
+#endif
 
     void testApiBuildParsingAndBundleOrder() {
         using Zalos::Core::Network::ZaloSession;
@@ -1515,14 +1529,17 @@ private slots:
             QCryptographicHash::hash(newBytes, QCryptographicHash::Sha256).toHex());
         QVERIFY(verifyFileSha256(newPath, expectedHex));
         QVERIFY(!verifyFileSha256(newPath, QString(64, QLatin1Char('0'))));
+#ifdef __linux__
         QCOMPARE(replaceAppImageFile(targetPath, newPath, expectedHex), AppImageReplaceResult::Replaced);
         {
             QFile f(targetPath);
             QVERIFY(f.open(QIODevice::ReadOnly));
             QCOMPARE(f.readAll(), newBytes);
         }
+#endif
     }
 
+#ifdef __linux__
     void testAppImageReplaceRejectsHashMismatch() {
         using namespace Zalos::Core::Platform;
         QTemporaryDir dir;
@@ -1562,6 +1579,7 @@ private slots:
             QCOMPARE(f.readAll(), newBytes);
         }
     }
+#endif
 
     void testDesktopEntryExecQuote() {
         using namespace Zalos::Core::Platform;

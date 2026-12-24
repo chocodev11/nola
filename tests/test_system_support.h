@@ -2,6 +2,7 @@
 
 #include <QTest>
 #include <QGuiApplication>
+#include <QFontDatabase>
 #include <QInputMethodEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -40,14 +41,19 @@
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
 #include "core/media/software_video_item.h"
+#ifdef ZALOS_WITH_CALLS
 #include "core/call/portal_screen_cast.h"
+#endif
 #include <QPainter>
 #include <QSvgRenderer>
+#ifdef __linux__
 #include <QDBusArgument>
 #include <QDBusObjectPath>
 #include <QDBusMetaType>
 #include <QDBusVariant>
+#endif
 #include "multimedia_support.h"
+#include "test_permissions.h"
 #include "platform/app_updater.h"
 
 #include "core/network/zalo_client.h"

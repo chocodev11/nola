@@ -1,4 +1,5 @@
 #include "network/curl_runtime.h"
+#include "network/user_agent.h"
 #include "network/safe_network_access_manager.h"
 #include "network/timeouts.h"
 #include "media_archive.h"
@@ -765,7 +766,7 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
     req.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     req.setTransferTimeout(30000);
-    req.setRawHeader("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) " ZALOS_APP_ASCII_NAME "/1.3");
+    req.setRawHeader("User-Agent", "Mozilla/5.0 (" + Network::UserAgent::platformToken().toLatin1() + ") " ZALOS_APP_ASCII_NAME "/1.3");
 
     QNetworkReply* reply = m_nam->get(req);
     m_activeReplies.insert(reply);

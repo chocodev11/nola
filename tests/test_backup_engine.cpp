@@ -1,4 +1,5 @@
 #include "test_backup_support.h"
+#include "test_permissions.h"
 
 #include "core/backup/backup_engine.h"
 
@@ -53,6 +54,9 @@ struct App {
     std::unique_ptr<QSignalSpy> restored;
 
     explicit App(std::shared_ptr<Bucket> shared) : bucket(std::move(shared)) {
+#ifdef Q_OS_WIN
+        QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/secrets").removeRecursively();
+#endif
         db = std::make_unique<ZaloOfflineStore>(dir->filePath("offline.db"));
         db->bindOwner(kOwner);
         media->setBaseDirectoryForTesting(dir->filePath("media"));
@@ -380,7 +384,11 @@ private slots:
         QCOMPARE(first.recovery->size(), 1);
         const QString recovery = first.recovery->first().first().toString();
         QVERIFY(!recovery.isEmpty());
+#ifdef Q_OS_WIN
+        QVERIFY(first.engine->keyringAvailable());
+#else
         QVERIFY(!first.engine->keyringAvailable());
+#endif
         QVERIFY2(first.backUp(), qPrintable(first.lastMessage));
         QCOMPARE(first.engine->messageCount(), 12);
         QVERIFY(first.engine->lastSuccessTime() > 0);
@@ -416,6 +424,18 @@ private slots:
         QVERIFY2(first.wait("unlock"), qPrintable(first.lastMessage));
     }
 
+#ifdef Q_OS_WIN
+    void theProtectedDeviceKeyUnlocksAfterARestart() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.engine.reset();
+        app.start();
+        app.login();
+        QCOMPARE(app.engine->state(), State::Ready);
+        app.fill();
+        QVERIFY2(app.backUp(), qPrintable(app.lastMessage));
+    }
+#else
     void withoutAKeyringNothingUnlocksByItself() {
         App app(m_bucket);
         QVERIFY(app.setUp());
@@ -429,6 +449,7 @@ private slots:
         QVERIFY(app.join());
         QCOMPARE(app.engine->state(), State::Ready);
     }
+#endif
 
     void noUploadBeforeTheHiddenListOrWhileOffline() {
         App app(m_bucket);
@@ -657,7 +678,7 @@ private slots:
         logOut();
         const QString file = app.dir->filePath("backup/" + Offline::MediaArchive::accountHashOf(kOwner) + "/tombstones.json");
         QVERIFY(QFile::exists(file));
-        QCOMPARE(QFile::permissions(file) & (QFile::ReadGroup | QFile::ReadOther), QFile::Permissions());
+        QCOMPARE(QFile::permissions(file) & (QFile::ReadGroup | QFile::ReadOther), TestSupport::kReadableByOthers);
         QVERIFY(!anyFileContains(app.dir->filePath("backup"), secret.toUtf8()));
         app.engine.reset();
         app.start();

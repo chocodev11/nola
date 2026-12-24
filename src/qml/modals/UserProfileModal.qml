@@ -692,7 +692,7 @@ Item {
                     }
 
                     ProfileIconButton {
-                        visible: !ZaloClient.profileIsSelf && ZaloClient.profileIsFriend && !ZaloClient.profileIsOfficial
+                        visible: TextUtils.callsSupported && !ZaloClient.profileIsSelf && ZaloClient.profileIsFriend && !ZaloClient.profileIsOfficial
                                  && ZaloClient.profileUserId !== ZaloClient.myCloudId
                         iconName: "phone"
                         tooltipText: I18n.t("Gọi thoại", "Voice call")
@@ -703,7 +703,7 @@ Item {
                     }
 
                     ProfileIconButton {
-                        visible: !ZaloClient.profileIsSelf && ZaloClient.profileIsFriend && !ZaloClient.profileIsOfficial
+                        visible: TextUtils.callsSupported && !ZaloClient.profileIsSelf && ZaloClient.profileIsFriend && !ZaloClient.profileIsOfficial
                                  && ZaloClient.profileUserId !== ZaloClient.myCloudId
                         iconName: "video"
                         tooltipText: I18n.t("Gọi video", "Video call")

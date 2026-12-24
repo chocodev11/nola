@@ -2,15 +2,7 @@
 #include "app_identity.h"
 
 #include "fs/file_utils.h"
-#include "portal_request.h"
 
-#include <QDBusArgument>
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusMetaType>
-#include <QDBusObjectPath>
-#include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
 #include <QDir>
 #include <QFileInfo>
 #include <QProcess>
@@ -19,6 +11,18 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 
+#ifdef Q_OS_LINUX
+#include "portal_request.h"
+#include <QDBusArgument>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusMetaType>
+#include <QDBusObjectPath>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#endif
+
+#ifdef Q_OS_LINUX
 namespace Zalos::Core::Platform::Detail {
 
 struct PortalFilterRule {
@@ -65,19 +69,23 @@ const QDBusArgument& operator>>(const QDBusArgument& arg, PortalFilter& filter) 
 
 Q_DECLARE_METATYPE(Zalos::Core::Platform::Detail::PortalFilterRule)
 Q_DECLARE_METATYPE(Zalos::Core::Platform::Detail::PortalFilter)
+#endif
 
 namespace Zalos::Core::Platform {
 
 namespace {
 
+#ifdef Q_OS_LINUX
 const QString kPortalService = QStringLiteral("org.freedesktop.portal.Desktop");
 const QString kPortalPath = QStringLiteral("/org/freedesktop/portal/desktop");
+#endif
 
 std::function<void()>& unavailableHandler() {
     static std::function<void()> handler;
     return handler;
 }
 
+#ifdef Q_OS_LINUX
 void registerPortalTypes() {
     static const bool done = [] {
         qDBusRegisterMetaType<Detail::PortalFilterRule>();
@@ -88,6 +96,7 @@ void registerPortalTypes() {
     }();
     Q_UNUSED(done);
 }
+#endif
 
 QString localPathOf(const QUrl& url) {
     if (url.isEmpty()) return {};
@@ -213,6 +222,7 @@ void FilePicker::open() {
 }
 
 bool FilePicker::openWithPortal() {
+#ifdef Q_OS_LINUX
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) return false;
     registerPortalTypes();
@@ -277,6 +287,9 @@ bool FilePicker::openWithPortal() {
         }
     });
     return true;
+#else
+    return false;
+#endif
 }
 
 void FilePicker::onPortalResponse(uint response, const QVariantMap& results) {
@@ -349,9 +362,11 @@ void FilePicker::finish(const QList<QUrl>& urls) {
 }
 
 void FilePicker::disconnectPortal() {
+#ifdef Q_OS_LINUX
     if (m_requestPath.isEmpty()) return;
     PortalRequest::unlisten(m_requestPath, this, SLOT(onPortalResponse(uint,QVariantMap)));
     m_requestPath.clear();
+#endif
 }
 
 }

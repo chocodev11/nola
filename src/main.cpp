@@ -78,6 +78,11 @@ Q_IMPORT_QML_PLUGIN(ZalosPlugin)
 #include <cstring>
 #endif
 
+#ifdef Q_OS_WIN
+#include <QSessionManager>
+#include <windows.h>
+#endif
+
 namespace {
 
 void scanRunningInputMethods(bool& fcitxRunning, bool& ibusRunning) {
@@ -226,6 +231,9 @@ void ensureSymlink(const QString& target, const QString& linkPath) {
 }
 
 void setupMinimalPluginPath() {
+#ifdef Q_OS_WIN
+    return;
+#endif
     if (qEnvironmentVariableIsSet("ZALOS_BUNDLED_QT")) {
         const QString bundledPlugins = qEnvironmentVariable("QT_PLUGIN_PATH");
         if (!bundledPlugins.isEmpty()) {
@@ -525,6 +533,15 @@ void onQuitSignal(int) {
 }
 
 #endif
+#ifdef Q_OS_WIN
+std::function<void()> g_consoleQuit;
+
+BOOL WINAPI onConsoleEvent(DWORD) {
+    g_consoleQuit();
+    Sleep(3000);
+    return TRUE;
+}
+#endif
 void installGracefulQuitOnTerm(QCoreApplication& app, const std::function<void()>& quitApp) {
 #ifdef __linux__
     if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, g_quitSignalFds) != 0) return;
@@ -541,6 +558,9 @@ void installGracefulQuitOnTerm(QCoreApplication& app, const std::function<void()
     sigemptyset(&action.sa_mask);
     action.sa_flags = SA_RESTART;
     ::sigaction(SIGTERM, &action, nullptr);
+#elif defined(Q_OS_WIN)
+    g_consoleQuit = [&app, quitApp]() { QMetaObject::invokeMethod(&app, quitApp, Qt::QueuedConnection); };
+    SetConsoleCtrlHandler(onConsoleEvent, TRUE);
 #else
     Q_UNUSED(app);
     Q_UNUSED(quitApp);
@@ -703,7 +723,9 @@ int main(int argc, char* argv[]) {
     QElapsedTimer startupClock;
     startupClock.start();
     const QProcessEnvironment launchEnvironment = QProcessEnvironment::systemEnvironment();
+#ifndef Q_OS_WIN
     ::umask(077);
+#endif
 #ifdef __linux__
     constexpr int kPrSetMemoryMerge = 67;
     ::prctl(kPrSetMemoryMerge, 1, 0, 0, 0);
@@ -741,6 +763,12 @@ int main(int argc, char* argv[]) {
         foregroundRun = a == "--debug" || a == "--test-gui" || a.startsWith("--screenshot")
                         || a == "-h" || a == "--help" || a == "--version" || a == "-v";
     }
+#ifdef Q_OS_WIN
+    if (foregroundRun && !GetStdHandle(STD_OUTPUT_HANDLE) && AttachConsole(ATTACH_PARENT_PROCESS)) {
+        std::freopen("CONOUT$", "w", stdout);
+        std::freopen("CONOUT$", "w", stderr);
+    }
+#endif
     if (!foregroundRun) {
         const QString logDir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("logs");
         QDir().mkpath(logDir);
@@ -750,9 +778,15 @@ int main(int argc, char* argv[]) {
             QFile::remove(backup);
             QFile::rename(logFile, backup);
         }
+#ifdef Q_OS_WIN
+        const std::wstring logPath = logFile.toStdWString();
+        if (_wfreopen(logPath.c_str(), L"a", stdout)) std::setvbuf(stdout, nullptr, _IONBF, 0);
+        if (_wfreopen(logPath.c_str(), L"a", stderr)) std::setvbuf(stderr, nullptr, _IONBF, 0);
+#else
         const QByteArray logPath = logFile.toLocal8Bit();
         if (std::freopen(logPath.constData(), "a", stdout)) std::setvbuf(stdout, nullptr, _IOLBF, 0);
         if (std::freopen(logPath.constData(), "a", stderr)) std::setvbuf(stderr, nullptr, _IOLBF, 0);
+#endif
         QFile::setPermissions(logFile, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     }
 
@@ -793,6 +827,14 @@ int main(int argc, char* argv[]) {
     setupMinimalPluginPath();
 
     QGuiApplication app(argc, argv);
+#ifdef Q_OS_WIN
+    QObject::connect(
+        &app, &QGuiApplication::commitDataRequest, &app,
+        [](QSessionManager&) {
+            for (QWindow* window : QGuiApplication::topLevelWindows()) window->setProperty("forceQuit", true);
+        },
+        Qt::DirectConnection);
+#endif
     QNetworkProxyFactory::setUseSystemConfiguration(true);
     QImageReader::setAllocationLimit(64);
     app.setApplicationVersion(QStringLiteral(ZALOS_APP_VERSION));

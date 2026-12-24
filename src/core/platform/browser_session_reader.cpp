@@ -118,7 +118,7 @@ QString browserUserAgent(const QString& browserRoot) {
     const int major = versionFile.open(QIODevice::ReadOnly)
         ? UserAgent::chromeMajorFromVersionFile(versionFile.read(64), today)
         : 0;
-    return major > 0 ? UserAgent::chromeLinux(major) : UserAgent::forDate(today);
+    return major > 0 ? UserAgent::chromeDesktop(major) : UserAgent::forDate(today);
 }
 
 }

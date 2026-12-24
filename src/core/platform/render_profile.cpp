@@ -9,11 +9,15 @@
 #include <QtGui/qtguiglobal.h>
 
 #include <atomic>
-#include <csignal>
 #include <cstring>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#else
+#include <csignal>
 #include <fcntl.h>
 #include <sys/syscall.h>
 #include <unistd.h>
+#endif
 
 namespace Zalos::Core::Platform {
 
@@ -80,6 +84,9 @@ RenderProfile RenderProfile::decide(const Inputs& in) {
 RenderProfile::Inputs RenderProfile::probeSystem() {
     Inputs in;
     in.override = qEnvironmentVariable("ZALOS_RENDERER");
+#ifdef Q_OS_WIN
+    in.hasRenderNode = true;
+#else
     const QStringList nodes = QDir(QStringLiteral("/dev/dri")).entryList({QStringLiteral("renderD*")}, QDir::System);
     for (const QString& node : nodes) {
         const QString path = QStringLiteral("/dev/dri/") + node;
@@ -87,6 +94,7 @@ RenderProfile::Inputs RenderProfile::probeSystem() {
         in.hasRenderNode = true;
         break;
     }
+#endif
 #if QT_CONFIG(vulkan)
     in.qtHasVulkan = true;
 #endif
@@ -96,6 +104,11 @@ RenderProfile::Inputs RenderProfile::probeSystem() {
     const QByteArray qpa = qgetenv("QT_QPA_PLATFORM");
     in.wayland = qpa.isEmpty() ? !qgetenv("WAYLAND_DISPLAY").isEmpty() : qpa.startsWith("wayland");
     if (!in.hardwareAcceleration) in.hardwareFailed = RenderGuard::lastFailure();
+#ifdef Q_OS_WIN
+    MEMORYSTATUSEX memory{};
+    memory.dwLength = sizeof(memory);
+    if (GlobalMemoryStatusEx(&memory)) in.memTotalKb = qint64(memory.ullTotalPhys / 1024);
+#else
     const QString meminfo = readTrimmed(QStringLiteral("/proc/meminfo"));
     for (const QString& line : meminfo.split('\n')) {
         if (line.startsWith(QLatin1String("MemTotal:"))) {
@@ -103,6 +116,7 @@ RenderProfile::Inputs RenderProfile::probeSystem() {
             break;
         }
     }
+#endif
     in.cpuCores = QThread::idealThreadCount();
     return in;
 }
@@ -112,7 +126,9 @@ void RenderProfile::apply() const {
     if (!userChoseBackend) {
         if (backend == Backend::Software) qputenv("QT_QUICK_BACKEND", "software");
         else if (backend == Backend::Vulkan) qputenv("QSG_RHI_BACKEND", "vulkan");
+#ifndef Q_OS_WIN
         else if (backend == Backend::OpenGL) qputenv("QSG_RHI_BACKEND", "opengl");
+#endif
     }
     if (backend == Backend::Vulkan && !envSet("VK_LOADER_DRIVERS_DISABLE") && !envSet("VK_ICD_FILENAMES")
         && !envSet("VK_DRIVER_FILES")) {
@@ -163,6 +179,7 @@ char g_crashBackend[16] = {0};
 size_t g_crashBackendLen = 0;
 std::atomic<long> g_renderTid{0};
 
+#ifndef Q_OS_WIN
 void onFatalSignal(int sig) {
     const long tid = static_cast<long>(::syscall(SYS_gettid));
     const long renderTid = g_renderTid.load(std::memory_order_relaxed);
@@ -177,6 +194,7 @@ void onFatalSignal(int sig) {
     ::signal(sig, SIG_DFL);
     ::raise(sig);
 }
+#endif
 
 void consumeCrashMarker(QSettings& s) {
     const QString marker = crashMarkerPath();
@@ -224,6 +242,10 @@ QString crashMarkerPath() {
 }
 
 void armRenderCrashMarker(const QString& markerPath, RenderProfile::Backend backend) {
+#ifdef Q_OS_WIN
+    Q_UNUSED(markerPath);
+    Q_UNUSED(backend);
+#else
     const QByteArray path = markerPath.toLocal8Bit();
     const QByteArray name = RenderProfile::backendName(backend).toLatin1() + '\n';
     if (backend == RenderProfile::Backend::Software || path.isEmpty()
@@ -242,10 +264,13 @@ void armRenderCrashMarker(const QString& markerPath, RenderProfile::Backend back
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = SA_NODEFER | SA_RESETHAND;
     for (int sig : {SIGSEGV, SIGBUS, SIGABRT, SIGILL}) ::sigaction(sig, &sa, nullptr);
+#endif
 }
 
 void setRenderThread() {
+#ifndef Q_OS_WIN
     g_renderTid.store(static_cast<long>(::syscall(SYS_gettid)), std::memory_order_relaxed);
+#endif
 }
 
 void recordVulkanUnavailable() {

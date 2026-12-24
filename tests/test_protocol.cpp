@@ -275,10 +275,18 @@ private slots:
         QCOMPARE(UA::estimatedChromeMajor(anchor.addDays(UA::kReleaseIntervalDays * 10)), floor + 10);
 
         const QString ua = UA::forDate(anchor.addDays(UA::kReleaseIntervalDays));
-        QCOMPARE(ua, QStringLiteral("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%1.0.0.0 "
+#ifdef Q_OS_WIN
+        const QString platform = QStringLiteral("Windows NT 10.0; Win64; x64");
+        const QString foreign = QStringLiteral("Linux");
+#else
+        const QString platform = QStringLiteral("X11; Linux x86_64");
+        const QString foreign = QStringLiteral("Windows");
+#endif
+        QCOMPARE(ua, QStringLiteral("Mozilla/5.0 (%1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%2.0.0.0 "
                                     "Safari/537.36")
+                         .arg(platform)
                          .arg(floor + 1));
-        QVERIFY(!ua.contains(QLatin1String("Windows")));
+        QVERIFY(!ua.contains(foreign));
         QVERIFY(UA::secChUa(floor).contains("v=\"" + QByteArray::number(floor) + "\""));
     }
 

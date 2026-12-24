@@ -6,6 +6,9 @@
 #define ZALOS_APP_ID "@APP_ID@"
 
 #include <QCoreApplication>
+#ifdef Q_OS_WIN
+#include <QSettings>
+#endif
 #include <QString>
 
 namespace Zalos::Core {
@@ -13,6 +16,9 @@ namespace Zalos::Core {
 inline void applyAppIdentity() {
     QCoreApplication::setOrganizationName(QStringLiteral(ZALOS_APP_ASCII_NAME));
     QCoreApplication::setApplicationName(QStringLiteral(ZALOS_APP_ASCII_NAME));
+#ifdef Q_OS_WIN
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+#endif
 }
 
 inline QString desktopFileId(bool flatpak) {

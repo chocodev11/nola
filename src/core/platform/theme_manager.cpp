@@ -3,6 +3,7 @@
 #include "app_settings.h"
 #include "window_frame.h"
 
+#include <QSet>
 #include <QGuiApplication>
 #include <QFont>
 #include <QPalette>
@@ -385,6 +386,53 @@ QColor ThemeManager::accentLighterColor() const {
 
 QColor ThemeManager::successLighterColor() const {
     return successColor().lighter(115);
+}
+
+ThemeManager::WindowButtonLayout ThemeManager::parseWindowButtonLayout(const QString& spec) {
+    WindowButtonLayout def;
+    def.right = {QStringLiteral("minimize"), QStringLiteral("maximize"), QStringLiteral("close")};
+    const QString trimmed = spec.trimmed().toLower();
+    if (trimmed.isEmpty()) return def;
+
+    const int colon = trimmed.indexOf(QLatin1Char(':'));
+    const QString leftStr = colon >= 0 ? trimmed.left(colon) : trimmed;
+    const QString rightStr = colon >= 0 ? trimmed.mid(colon + 1) : QString();
+
+    QSet<QString> seen;
+    auto parseSide = [&seen](const QString& side) -> QStringList {
+        QStringList out;
+        for (const QString& raw : side.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+            const QString tok = raw.trimmed();
+            if ((tok == QLatin1String("minimize") || tok == QLatin1String("maximize") || tok == QLatin1String("close"))
+                && !seen.contains(tok)) {
+                seen.insert(tok);
+                out << tok;
+            }
+        }
+        return out;
+    };
+
+    WindowButtonLayout parsed;
+    parsed.left = parseSide(leftStr);
+    parsed.right = parseSide(rightStr);
+    if (parsed.left.isEmpty() && parsed.right.isEmpty()) return def;
+    return parsed;
+}
+
+void ThemeManager::applyWindowButtonLayout(const QString& spec, bool persist) {
+    const WindowButtonLayout layout = parseWindowButtonLayout(spec);
+    if (persist && !spec.trimmed().isEmpty()) {
+        AppSettings::setValue(QStringLiteral("appearance/cachedButtonLayout"), spec.trimmed());
+    }
+    if (m_titleBarLeftButtons != layout.left || m_titleBarRightButtons != layout.right) {
+        m_titleBarLeftButtons = layout.left;
+        m_titleBarRightButtons = layout.right;
+        emit windowButtonLayoutChanged();
+    }
+}
+
+void ThemeManager::setWindowButtonLayoutForTesting(const QString& spec) {
+    applyWindowButtonLayout(spec, false);
 }
 
 }

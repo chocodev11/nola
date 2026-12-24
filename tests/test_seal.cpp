@@ -1,4 +1,5 @@
 #include <QTest>
+#ifdef __linux__
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -7,7 +8,10 @@
 #include <QDBusObjectPath>
 #include <QDBusVariant>
 #include <QDBusVirtualObject>
+#endif
+#include <QDir>
 #include <QFile>
+#include <QStandardPaths>
 #include <QMutex>
 #include <QTemporaryDir>
 #include <QThread>
@@ -15,6 +19,8 @@
 
 #include <sodium.h>
 #include <zstd.h>
+
+#include "test_permissions.h"
 
 #include "core/backup/seal.h"
 #include "core/network/session_vault.h"
@@ -24,6 +30,7 @@ using namespace Zalos::Core::Backup;
 namespace SecretStore = Zalos::Core::Network::SecretStore;
 namespace SessionVault = Zalos::Core::Network::SessionVault;
 
+#ifdef __linux__
 struct FakeSecret {
     QDBusObjectPath session;
     QByteArray parameters;
@@ -45,6 +52,7 @@ const QDBusArgument& operator>>(const QDBusArgument& arg, FakeSecret& secret) {
     arg.endStructure();
     return arg;
 }
+#endif
 
 namespace {
 
@@ -54,6 +62,7 @@ constexpr int kSealedChunk = kChunk + crypto_secretstream_xchacha20poly1305_ABYT
 constexpr PassphraseCost kCheap{1, 8192};
 
 const QString kName = QStringLiteral("d/machine-a/0123456789abcdef");
+#ifdef __linux__
 const QString kServiceName = QStringLiteral("org.freedesktop.secrets");
 const QString kServicePath = QStringLiteral("/org/freedesktop/secrets");
 
@@ -125,6 +134,8 @@ private:
     int m_serial{0};
     bool m_locked{false};
 };
+
+#endif
 
 QByteArray readAll(const QString& path) {
     QFile file(path);
@@ -199,8 +210,10 @@ class TestSeal : public QObject {
 
     QTemporaryDir m_dir;
     SecretKey m_master;
+#ifdef __linux__
     QThread m_keyringThread;
     FakeKeyring* m_keyring{nullptr};
+#endif
 
     QString path(const char* name) const { return m_dir.filePath(QString::fromLatin1(name)); }
 
@@ -229,6 +242,7 @@ private slots:
         QVERIFY(m_master);
     }
 
+#ifdef __linux__
     void cleanupTestCase() {
         if (!m_keyring) return;
         QDBusConnection::disconnectFromBus(QStringLiteral("fake-keyring"));
@@ -236,6 +250,7 @@ private slots:
         m_keyringThread.wait();
         delete m_keyring;
     }
+#endif
 
     void roundTrip_data() {
         QTest::addColumn<int>("size");
@@ -257,7 +272,7 @@ private slots:
             }
         }
         QCOMPARE(QFile::permissions(path("out")) & (QFileDevice::ReadGroup | QFileDevice::ReadOther),
-                 QFileDevice::Permissions());
+                 TestSupport::kReadableByOthers);
     }
 
     void compressesSegmentsOnly() {
@@ -586,6 +601,39 @@ private slots:
         QCOMPARE(removeDeviceKey(account), SecretStore::Status::Ok);
         QCOMPARE(loadDeviceKey(account, &loaded), SecretStore::Status::Missing);
         QCOMPARE(m_keyring->items().size(), others);
+    }
+#endif
+
+#ifdef Q_OS_WIN
+    void protectedDeviceKeyAndSession() {
+        const QString account = QStringLiteral("account-a");
+        SecretKey loaded;
+        QCOMPARE(loadDeviceKey(account, &loaded), SecretStore::Status::Missing);
+        QCOMPARE(removeDeviceKey(account), SecretStore::Status::Missing);
+        QCOMPARE(saveDeviceKey(account, SecretKey::generate()), SecretStore::Status::Ok);
+        QCOMPARE(saveDeviceKey(account, m_master), SecretStore::Status::Ok);
+        QCOMPARE(loadDeviceKey(account, &loaded), SecretStore::Status::Ok);
+        QCOMPARE(keyBytes(loaded), keyBytes(m_master));
+        QCOMPARE(loadDeviceKey(QStringLiteral("account-b"), &loaded), SecretStore::Status::Missing);
+
+        const QDir store(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/secrets"));
+        const QStringList files = store.entryList(QDir::Files);
+        QCOMPARE(files.size(), 1);
+        QByteArray blob = readAll(store.filePath(files.first()));
+        QVERIFY(!blob.contains(keyBytes(m_master)));
+        QVERIFY(writeAll(store.filePath(files.first()), flipped(blob, blob.size() - 1)));
+        QCOMPARE(loadDeviceKey(account, &loaded), SecretStore::Status::Unavailable);
+
+        QCOMPARE(removeDeviceKey(account), SecretStore::Status::Ok);
+        QCOMPARE(loadDeviceKey(account, &loaded), SecretStore::Status::Missing);
+
+        QVERIFY(SessionVault::writeFile(path("session"), "sealed session"));
+        const QByteArray raw = readAll(path("session"));
+        QVERIFY(raw.startsWith("ZLSESS01"));
+        QVERIFY(!raw.contains("sealed session"));
+        bool ok = false;
+        QCOMPARE(SessionVault::readFile(path("session"), &ok), QByteArray("sealed session"));
+        QVERIFY(ok);
     }
 #endif
 };

@@ -3059,7 +3059,11 @@ private slots:
         QVERIFY(!dir.isEmpty());
         const QFileDevice::Permissions shared = QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup | QFile::ReadOther
             | QFile::WriteOther | QFile::ExeOther;
+        #ifdef Q_OS_WIN
+        QCOMPARE(QFileInfo(dir).permissions() & shared, shared);
+#else
         QCOMPARE(QFileInfo(dir).permissions() & shared, QFileDevice::Permissions());
+#endif
         QCOMPARE(updateFilePath(dir, QStringLiteral("../../Zalos-9.9.9-x86_64.AppImage")),
                  QDir(dir).filePath(QStringLiteral("Zalos-9.9.9-x86_64.AppImage")));
         QVERIFY(updateFilePath(dir, QStringLiteral("..")).isEmpty());
@@ -3743,6 +3747,7 @@ private slots:
         QCOMPARE(client.messageModel()->rowCount(), 0);
     }
 
+#ifdef __linux__
     void testTrayAvailabilityIsCached() {
         SystemTrayController tray;
         QSignalSpy changed(&tray, &SystemTrayController::availabilityChanged);
@@ -3756,6 +3761,7 @@ private slots:
         const QMetaProperty prop = meta->property(meta->indexOfProperty("trayAvailable"));
         QCOMPARE(prop.notifySignal().name(), QByteArray("trayAvailableChanged"));
     }
+#endif
 
     void testStorageUsageReadyAndVoiceClear() {
         QTemporaryDir cacheRoot;

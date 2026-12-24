@@ -18,7 +18,9 @@
 
 #include <algorithm>
 
+#ifndef Q_OS_WIN
 #include <unistd.h>
+#endif
 
 namespace Zalos::Core::Platform {
 
@@ -286,7 +288,11 @@ QString StorageManager::privateTempDir() {
 }
 
 void StorageManager::cleanTemporaryFiles() {
+#ifdef Q_OS_WIN
+    const uint selfUid = QFileInfo(QDir::homePath()).ownerId();
+#else
     const uint selfUid = uint(::getuid());
+#endif
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     constexpr qint64 kMaxAgeMs = 15 * 60 * 1000;
     constexpr qint64 kStagingMaxAgeMs = 24 * 60 * 60 * 1000;

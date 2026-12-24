@@ -1,16 +1,19 @@
 #include "desktop_notifications.h"
 #include "app_identity.h"
 
-#include <QDBusConnection>
 #include <QGuiApplication>
 #include <QUrl>
+#include <QVariantMap>
+#ifdef Q_OS_LINUX
+#include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
-#include <QVariantMap>
+#endif
 
 namespace Zalos::Core::Platform {
 
+#ifdef Q_OS_LINUX
 namespace {
 
 constexpr auto kService = "org.freedesktop.Notifications";
@@ -18,8 +21,10 @@ constexpr auto kPath = "/org/freedesktop/Notifications";
 constexpr auto kInterface = "org.freedesktop.Notifications";
 
 }
+#endif
 
 DesktopNotifications::DesktopNotifications(QObject* parent) : QObject(parent) {
+#ifdef Q_OS_LINUX
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) return;
     bus.connect(kService, kPath, kInterface, "ActionInvoked", this, SLOT(onActionInvoked(uint, QString)));
@@ -34,6 +39,7 @@ DesktopNotifications::DesktopNotifications(QObject* parent) : QObject(parent) {
         if (reply.isValid()) m_capabilities = reply.value();
         w->deleteLater();
     });
+#endif
 }
 
 QStringList DesktopNotifications::actionList(const Request& request) const {
@@ -49,6 +55,7 @@ void DesktopNotifications::show(const QString& key, const Request& request) {
     ++m_shownCounts[key];
     const QString imageHint = request.imagePath.isEmpty() ? QString() : QUrl::fromLocalFile(request.imagePath).toString();
     m_imageHints.insert(key, imageHint);
+#ifdef Q_OS_LINUX
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) return;
     QDBusMessage msg = QDBusMessage::createMethodCall(kService, kPath, kInterface, "Notify");
@@ -73,17 +80,21 @@ void DesktopNotifications::show(const QString& key, const Request& request) {
         if (reply.isValid()) remember(key, reply.value());
         w->deleteLater();
     });
+#else
+#endif
 }
 
 void DesktopNotifications::close(const QString& key) {
     const uint id = m_ids.value(key, 0);
     if (id == 0) return;
     forget(id);
+#ifdef Q_OS_LINUX
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) return;
     QDBusMessage msg = QDBusMessage::createMethodCall(kService, kPath, kInterface, "CloseNotification");
     msg << id;
     bus.asyncCall(msg);
+#endif
 }
 
 void DesktopNotifications::closeAll() {

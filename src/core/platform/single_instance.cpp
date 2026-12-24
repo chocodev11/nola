@@ -11,7 +11,12 @@
 
 #include <memory>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <sddl.h>
+#else
 #include <unistd.h>
+#endif
 
 namespace Zalos::Core::Platform {
 
@@ -21,16 +26,41 @@ constexpr int kConnectTimeoutMs = 1500;
 constexpr int kMaxOpenUrls = 8;
 constexpr qint64 kMaxLineBytes = 8192;
 
+QString userKey() {
+#ifdef Q_OS_WIN
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return {};
+    alignas(TOKEN_USER) unsigned char buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD size = 0;
+    const bool read = GetTokenInformation(token, TokenUser, buffer, sizeof(buffer), &size);
+    CloseHandle(token);
+    wchar_t* text = nullptr;
+    if (!read || !ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid, &text)) return {};
+    const QString sid = QString::fromWCharArray(text);
+    LocalFree(text);
+    return sid;
+#else
+    return QString::number(getuid());
+#endif
+}
+
 }
 
 SingleInstance::SingleInstance(const QString& id, const QString& runtimeDir, QObject* parent) : QObject(parent) {
     const QByteArray hash = QCryptographicHash::hash(id.toUtf8(), QCryptographicHash::Sha256).toHex().left(16);
-    m_serverName = QStringLiteral(ZALOS_APP_SLUG "-%1-%2").arg(getuid()).arg(QString::fromLatin1(hash));
+    m_serverName = QStringLiteral(ZALOS_APP_SLUG "-%1-%2").arg(userKey(), QString::fromLatin1(hash));
     QString dir = runtimeDir;
+#ifndef Q_OS_WIN
     if (dir.isEmpty()) dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+#endif
     if (dir.isEmpty()) dir = QDir::tempPath();
     m_lockPath = dir + QLatin1Char('/') + m_serverName + QStringLiteral(".lock");
+#ifdef Q_OS_WIN
+    const QByteArray dirHash = QCryptographicHash::hash(dir.toUtf8(), QCryptographicHash::Sha256).toHex().left(8);
+    m_socketPath = m_serverName + QLatin1Char('-') + QString::fromLatin1(dirHash);
+#else
     m_socketPath = dir + QLatin1Char('/') + m_serverName + QStringLiteral(".sock");
+#endif
 }
 
 SingleInstance::~SingleInstance() { release(); }
@@ -75,6 +105,10 @@ bool SingleInstance::notifyPrimary(const QStringList& openUrls) {
     QLocalSocket socket;
     socket.connectToServer(m_socketPath);
     if (!socket.waitForConnected(kConnectTimeoutMs)) return false;
+#ifdef Q_OS_WIN
+    qint64 primaryPid = 0;
+    if (m_lock->getLockInfo(&primaryPid, nullptr, nullptr)) AllowSetForegroundWindow(DWORD(primaryPid));
+#endif
     const QByteArray token = qgetenv("XDG_ACTIVATION_TOKEN");
     QByteArray payload = "activate " + token + '\n';
     for (const QString& url : openUrls.mid(0, kMaxOpenUrls)) {
