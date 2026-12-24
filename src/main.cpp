@@ -1,6 +1,8 @@
 #include <functional>
 #include <csignal>
+#ifdef __linux__
 #include <sys/socket.h>
+#endif
 #include <optional>
 #include <QAbstractEventDispatcher>
 #include <QGuiApplication>
@@ -510,6 +512,7 @@ void restartApplication(QQmlApplicationEngine& engine, Zalos::Core::Platform::Si
     QCoreApplication::exit(0);
 }
 
+#ifdef __linux__
 int g_quitSignalFds[2] = {-1, -1};
 
 void onQuitSignal(int) {
@@ -517,7 +520,9 @@ void onQuitSignal(int) {
     [[maybe_unused]] const ssize_t written = ::write(g_quitSignalFds[0], &byte, 1);
 }
 
+#endif
 void installGracefulQuitOnTerm(QCoreApplication& app, const std::function<void()>& quitApp) {
+#ifdef __linux__
     if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, g_quitSignalFds) != 0) return;
     auto* notifier = new QSocketNotifier(g_quitSignalFds[1], QSocketNotifier::Read, &app);
     QObject::connect(notifier, &QSocketNotifier::activated, &app, [notifier, quitApp]() {
@@ -532,6 +537,10 @@ void installGracefulQuitOnTerm(QCoreApplication& app, const std::function<void()
     sigemptyset(&action.sa_mask);
     action.sa_flags = SA_RESTART;
     ::sigaction(SIGTERM, &action, nullptr);
+#else
+    Q_UNUSED(app);
+    Q_UNUSED(quitApp);
+#endif
 }
 
 class ExposeWatcher : public QObject {

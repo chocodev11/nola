@@ -13,8 +13,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QRandomGenerator>
 #include <QThreadPool>
+#include <QUrlQuery>
 #include <QtEndian>
 
 namespace Zalos::Core::Network {

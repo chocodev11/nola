@@ -1,5 +1,6 @@
 #include "media_controls.h"
 #include "app_identity.h"
+#include "media_controls_dbus_p.h"
 
 #include <QDBusConnection>
 #include <QDBusObjectPath>

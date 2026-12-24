@@ -1,5 +1,7 @@
 #include "camera_sender.h"
+#ifdef ZALOS_WITH_CALLS
 #include "portal_screen_cast.h"
+#endif
 #include "platform/multimedia_support.h"
 #include "platform/storage_manager.h"
 #include "core/fs/file_utils.h"
@@ -124,7 +126,11 @@ bool CameraSender::cameraAvailable() {
 }
 
 bool CameraSender::screenAvailable() {
+#ifdef ZALOS_WITH_CALLS
     return QGuiApplication::primaryScreen() != nullptr || PortalScreenCast::available();
+#else
+    return QGuiApplication::primaryScreen() != nullptr;
+#endif
 }
 
 QImage CameraSender::stitchScreenCaptures(const QList<QPair<QRect, QImage>>& parts) {
@@ -597,6 +603,7 @@ bool CameraSender::startScreen(QString* error) {
 }
 
 bool CameraSender::startPortalScreen(QString* error) {
+#ifdef ZALOS_WITH_CALLS
     if (m_portalCast) return true;
     if (!encoderAvailable()) {
         if (error) *error = QStringLiteral("no_encoder");
@@ -678,11 +685,16 @@ bool CameraSender::startPortalScreen(QString* error) {
         return false;
     }
     return true;
+#else
+    if (error) *error = QStringLiteral("portal_unavailable");
+    return false;
+#endif
 }
 
 void CameraSender::stopPortalCast() {
     m_portalPending = false;
     m_portalStreaming = false;
+#ifdef ZALOS_WITH_CALLS
     if (m_portalCast) {
         PortalScreenCast* cast = m_portalCast;
         m_portalCast = nullptr;
@@ -690,6 +702,7 @@ void CameraSender::stopPortalCast() {
         cast->stop();
         cast->deleteLater();
     }
+#endif
 }
 
 void CameraSender::setPreferredCameraId(const QString& id) {
@@ -793,7 +806,9 @@ void CameraSender::setScreenProfile(int maxSide, int maxShort, int fps, int bitr
     m_screenMaxShort = maxShort;
     m_screenFps = fps;
     m_screenBitrate = bitrate;
+#ifdef ZALOS_WITH_CALLS
     if (m_portalCast) m_portalCast->setMaxFrameSize(maxSide, maxShort);
+#endif
     if (m_screenContent) {
         if (sameBounds) m_retune = true;
         else m_reopen = true;

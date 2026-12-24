@@ -34,6 +34,7 @@
 #include <QFileInfo>
 #include <QUrl>
 #include <QCoreApplication>
+#include <QDir>
 #include <QGuiApplication>
 #include <QImage>
 #include <QNetworkAccessManager>

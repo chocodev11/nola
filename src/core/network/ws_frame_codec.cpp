@@ -1,5 +1,6 @@
 #include "core/network/ws_frame_codec.h"
 
+#include <QtEndian>
 #include <cstring>
 #include <utility>
 

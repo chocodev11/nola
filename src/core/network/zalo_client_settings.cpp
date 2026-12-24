@@ -14,6 +14,7 @@
 #include "platform/vulkan_probe.h"
 #include "platform/window_frame.h"
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>

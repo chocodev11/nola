@@ -12,7 +12,7 @@ Tin Nhạn is released under the MIT License (see `LICENSE`). The packages (`.de
 | libva, libva-drm | 2.20.0 | MIT | `usr/lib/tinnhan/qt6/lib/` | Copyright (c) the libva project authors |
 | libxcb, xcb-util modules (cursor, icccm, image, keysyms, randr, render, render-util, shape, shm, sync, util, xfixes) and libXext | 1.15 (Ubuntu 24.04 builder) | MIT | `usr/lib/tinnhan/qt6/lib/` | Copyright (C) the X Consortium and the XCB project authors |
 | GLib 2.90.3 (libglib-2.0, libgobject-2.0, libgio-2.0, libgmodule-2.0, libgthread-2.0; x86_64 packages only) | 2.90.3 | LGPL-2.1-or-later | `usr/lib/tinnhan/qt6/lib/` | Copyright (C) the GLib team and contributors. Source: https://download.gnome.org/sources/glib/2.90/glib-2.90.3.tar.xz |
-| SQLite (amalgamation in `third_party/sqlite/`, pinned by `VERSION`) | 3.55.0 | Public domain | `usr/bin/tinnhan` (static) | https://www.sqlite.org/copyright.html |
+| SQLite (amalgamation in `third_party/sqlite/`, pinned by `VERSION.txt`) | 3.55.0 | Public domain | `usr/bin/tinnhan` (static) | https://www.sqlite.org/copyright.html |
 | PCRE2 (inside Qt Core, Qt-bundled) | 10.49 | BSD-3-Clause with PCRE2 exception; BSD-2-Clause (JIT) | `usr/lib/tinnhan/qt6/lib/libQt6Core.so.6` | Copyright (c) 1997-2024 University of Cambridge and contributors |
 | libwebp (inside `libqwebp.so`, Qt-bundled) | Qt 6.12.1 build | BSD-3-Clause | `usr/lib/tinnhan/qt6/plugins/imageformats/` | Copyright (c) Google Inc. |
 | KDE kimageformats JPEG XL plugin (`kimg_jxl.so`, decode only) | 6.33.0 | BSD-2-Clause | `usr/lib/tinnhan/qt6/plugins/imageformats/` | Copyright (c) KDE contributors. Source: https://download.kde.org/stable/frameworks/6.33/kimageformats-6.33.0.tar.xz |

@@ -29,7 +29,10 @@
 #include "views/social_views.h"
 #include <QClipboard>
 #include <QCryptographicHash>
+#include <QFileInfo>
 #include <QGuiApplication>
+#include <QDir>
+#include <QStandardPaths>
 #include "file_name_policy.h"
 #include "zalo_client_internal.h"
 #include "background_job.h"

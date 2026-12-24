@@ -40,6 +40,21 @@ using ThemeDetail::pickUiFont;
 
 namespace {
 
+class PortalSettingsReceiver : public QObject {
+    Q_OBJECT
+
+public:
+    explicit PortalSettingsReceiver(ThemeManager* owner) : QObject(owner), m_owner(owner) {}
+
+public slots:
+    void onSettingChanged(const QString& ns, const QString& key, const QDBusVariant& value) {
+        m_owner->onPortalSettingChanged(ns, key, value.variant());
+    }
+
+private:
+    ThemeManager* m_owner{nullptr};
+};
+
 QString stripMatchingQuotes(QString val) {
     val = val.trimmed();
     if (val.size() >= 2) {
@@ -177,13 +192,14 @@ void ThemeManager::initSystemThemeDetection() {
     detectSystemAccentColor();
 
     QTimer::singleShot(0, this, [this]() {
+        auto* receiver = new PortalSettingsReceiver(this);
         QDBusConnection::sessionBus().connect(
             "org.freedesktop.portal.Desktop",
             "/org/freedesktop/portal/desktop",
             "org.freedesktop.portal.Settings",
             "SettingChanged",
-            this,
-            SLOT(onPortalSettingChanged(QString, QString, QDBusVariant))
+            receiver,
+            SLOT(onSettingChanged(QString, QString, QDBusVariant))
         );
     });
 
@@ -598,17 +614,16 @@ void ThemeManager::detectSystemFont() {
 }
 
 void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key) {
-    onPortalSettingChanged(ns, key, QDBusVariant());
+    onPortalSettingChanged(ns, key, QVariant());
 }
 
-void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key, const QDBusVariant& value) {
-    const QVariant raw = value.variant();
+void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key, const QVariant& value) {
     const bool appearance = ns == QLatin1String("org.freedesktop.appearance");
     const bool gnomeInterface = ns == QLatin1String("org.gnome.desktop.interface");
     if ((appearance || gnomeInterface) && key == QLatin1String("color-scheme")) {
-        if (raw.isValid()) {
+        if (value.isValid()) {
             bool known = false;
-            const bool dark = portalColorSchemeFromVariant(raw, &known);
+            const bool dark = portalColorSchemeFromVariant(value, &known);
             if (known) {
                 applyPortalDarkMode(dark);
                 return;
@@ -616,8 +631,8 @@ void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key,
         }
         detectGnomeOrPortalTheme();
     } else if (appearance && key == QLatin1String("accent-color")) {
-        if (raw.isValid()) {
-            const QColor detectedAccent = portalAccentFromVariant(raw);
+        if (value.isValid()) {
+            const QColor detectedAccent = portalAccentFromVariant(value);
             if (detectedAccent.isValid()) {
                 AppSettings::setValue("appearance/cachedAccentColor", detectedAccent.name());
                 applySystemAccentColor(detectedAccent);
@@ -630,15 +645,15 @@ void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key,
     } else if (gnomeInterface && key == QLatin1String("gtk-theme")) {
         detectGnomeOrPortalTheme();
     } else if (gnomeInterface && key == QLatin1String("font-name")) {
-        if (raw.isValid() && !isKdeSession()) {
-            const QString spec = unwrapDbusVariant(raw).toString();
+        if (value.isValid() && !isKdeSession()) {
+            const QString spec = unwrapDbusVariant(value).toString();
             applyDetectedFont(pickUiFont({spec, readGtkIniValue(QStringLiteral("gtk-font-name"))}));
             return;
         }
         detectSystemFont();
     } else if (ns == QLatin1String("org.gnome.desktop.wm.preferences") && key == QLatin1String("button-layout")) {
-        if (raw.isValid()) {
-            const QString spec = unwrapDbusVariant(raw).toString().trimmed();
+        if (value.isValid()) {
+            const QString spec = unwrapDbusVariant(value).toString().trimmed();
             if (!spec.isEmpty()) {
                 applyWindowButtonLayout(spec, true);
                 return;
@@ -649,3 +664,5 @@ void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key,
 }
 
 }
+
+#include "theme_system.moc"

@@ -5,7 +5,9 @@
 
 #include "h264_codec.h"
 #include "peer_video.h"
+#ifdef ZALOS_WITH_CALLS
 #include "portal_screen_cast.h"
+#endif
 #include "core/media/media_utils.h"
 #include "network/zalo_crypto.h"
 #include "network/zalo_session.h"
@@ -1765,10 +1767,12 @@ void CallBridge::requestScreenShare() {
     closeScreenPicker();
 
     const bool isWayland = QGuiApplication::platformName().contains(QLatin1String("wayland"));
+#ifdef ZALOS_WITH_CALLS
     if (isWayland && PortalScreenCast::available()) {
         applyScreenShareTarget(QStringLiteral("portal"));
         return;
     }
+#endif
 
     const QList<QScreen*> screens = QGuiApplication::screens();
     if (screens.size() <= 1) {
