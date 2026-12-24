@@ -56,7 +56,6 @@ Status downloadMachine(const Vault& vault, const QString& machine, Collected* co
                 intact.insert(objects[i]);
             } else {
                 ++damaged;
-                broken.insert(objects[i]);
             }
             if (progress) progress(double(i + 1) / double(objects.size()));
         }

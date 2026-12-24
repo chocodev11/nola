@@ -199,7 +199,7 @@ private:
                 continue;
             }
             if (!status.ok()) return status;
-            if (!m_index.add(object, path, {})) m_state.damaged.insert(object);
+            if (!m_index.add(object, path, {})) return {Cause::Local, {}};
         }
         return {};
     }
@@ -331,10 +331,7 @@ private:
             stubIds = messageIds(stubs);
             inputs << stubs << m_auxPath;
         }
-        if (!assemble(inputs, excluded, out).ok) {
-            m_state.damaged.insert(ref.object);
-            return {};
-        }
+        if (!assemble(inputs, excluded, out).ok) return {Cause::Local, {}};
         int rows = 0;
         if (!finishAssembled(out, stubIds, isMonth, &rows)) return {Cause::Local, {}};
         m_changed = true;
