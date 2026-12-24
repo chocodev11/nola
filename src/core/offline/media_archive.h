@@ -19,6 +19,7 @@
 #include "models/message_model.h"
 
 #include <atomic>
+#include <functional>
 #include <memory>
 
 class QNetworkAccessManager;
@@ -113,6 +114,12 @@ public:
 
     QString localPathForUrl(const QString& url) const;
 
+    using BackupFetcher = std::function<void(const QString& url, std::function<void(const QString& localPath)> done)>;
+    void setBackupFetcher(BackupFetcher fetcher) { m_backupFetcher = std::move(fetcher); }
+    void fetchFromBackup(const QString& url, std::function<void(const QString& localPath)> done);
+    QString restoreFile(const QString& url, const QString& sourcePath, const QString& convId, const QString& msgId,
+                        const QString& cliMsgId, const QString& kind, const QString& fileName, qint64 msgTs);
+
     bool snapshotIndexTo(const QString& destPath);
     QVector<MediaEntry> listEntries(const QSet<QString>& kinds) const;
     int mergeImportedMedia(const QString& extractedDir, const QString& importedIndexPath);
@@ -181,6 +188,7 @@ private:
     bool claimQueueOwner(PendingTask* task) const;
     void removeFilesForWhere(const QString& whereClause, const QVariantList& binds);
 
+    BackupFetcher m_backupFetcher;
     QString m_uid;
     QString m_accountHash;
     QString m_accountDir;
