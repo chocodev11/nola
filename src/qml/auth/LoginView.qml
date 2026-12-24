@@ -57,7 +57,7 @@ Rectangle {
 
     readonly property int requiredContentHeight: Math.ceil(mainContainer.implicitHeight + 48)
     readonly property bool compact: root.width < 480 || root.height < 600
-    readonly property real mascotWidth: Math.max(72, Math.min(root.compact ? 130 : 184, mainContainer.width - brandColumn.implicitWidth - 34))
+    readonly property real mascotWidth: Math.max(72, Math.min(root.compact ? 130 : 184, mainContainer.width - brandColumn.implicitWidth - 46))
     readonly property real qrSide: Math.min(Theme.dp(320), loginCard.width - Theme.dp(60))
 
     component LinkText: ZText {
@@ -109,7 +109,6 @@ Rectangle {
 
                     ColumnLayout {
                         id: brandColumn
-                        Layout.fillWidth: true
                         Layout.alignment: Qt.AlignBottom
                         Layout.bottomMargin: 14
                         spacing: 12
@@ -148,6 +147,8 @@ Rectangle {
                             }
                         }
                     }
+
+                    Item { Layout.fillWidth: true }
 
                     Image {
                         objectName: "loginLogo"

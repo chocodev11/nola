@@ -494,15 +494,14 @@ private slots:
         QCOMPARE(icon.size(), QSize(64, 64));
         QCOMPARE(icon.pixelColor(0, 0).alpha(), 0);
         QCOMPARE(icon.pixelColor(63, 63).alpha(), 0);
-        QCOMPARE(icon.pixelColor(2, 32).alpha(), 0);
-        QCOMPARE(icon.pixelColor(40, 32).alpha(), 255);
-        QCOMPARE(icon.pixelColor(32, 30).alpha(), 255);
-        QCOMPARE(icon.pixelColor(36, 34).alpha(), 255);
-        QCOMPARE(icon.pixelColor(48, 18).alpha(), 255);
-        QCOMPARE(icon.pixelColor(20, 46).alpha(), 255);
-        QCOMPARE(icon.pixelColor(32, 9).alpha(), 0);
-        QCOMPARE(icon.pixelColor(32, 50).alpha(), 0);
-        QCOMPARE(icon.pixelColor(52, 50).alpha(), 0);
+        QCOMPARE(icon.pixelColor(8, 10).alpha(), 0);
+        QCOMPARE(icon.pixelColor(32, 20).alpha(), 255);
+        QCOMPARE(icon.pixelColor(14, 28).alpha(), 255);
+        QCOMPARE(icon.pixelColor(50, 28).alpha(), 255);
+        QCOMPARE(icon.pixelColor(32, 36).alpha(), 0);
+        QCOMPARE(icon.pixelColor(32, 44).alpha(), 0);
+        QCOMPARE(icon.pixelColor(32, 53).alpha(), 255);
+        QCOMPARE(icon.pixelColor(56, 50).alpha(), 0);
         int opaque = 0;
         for (int y = 0; y < icon.height(); ++y) {
             for (int x = 0; x < icon.width(); ++x) {
