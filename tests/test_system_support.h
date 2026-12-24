@@ -56,6 +56,7 @@
 #include "test_permissions.h"
 #include "platform/app_updater.h"
 #include "core/platform/risk_notice.h"
+#include "test_support_loopback.h"
 
 #include "core/network/zalo_client.h"
 #include "core/network/zalo_crypto.h"
@@ -167,6 +168,7 @@ inline void removeOfflineStore() {
 }
 
 inline void systemTestSetup() {
+    TestSupport::keepRequestsLocal();
     Zalos::Core::Network::ZaloClient::disableVulkanProbeForTesting();
     QCoreApplication::setOrganizationName("TinNhan");
     QCoreApplication::setApplicationName("TinNhanTest");

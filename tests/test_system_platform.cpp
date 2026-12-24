@@ -120,7 +120,7 @@ private slots:
         const QUrl base(loop.baseUrl());
         QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy, base.host(), quint16(base.port())));
         const auto restore = qScopeGuard([]() {
-            QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::DefaultProxy));
+            TestSupport::keepRequestsLocal();
             RiskNotice::instance()->accept();
         });
 
@@ -966,7 +966,7 @@ private slots:
             }
         };
         struct FactoryReset {
-            ~FactoryReset() { QNetworkProxyFactory::setApplicationProxyFactory(nullptr); }
+            ~FactoryReset() { TestSupport::keepRequestsLocal(); }
         } reset;
         auto* stub = new StubFactory;
         QNetworkProxyFactory::setApplicationProxyFactory(stub);

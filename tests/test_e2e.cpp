@@ -15,6 +15,7 @@
 #include "core/crypto/db_cross.h"
 #include "core/models/conversation_model.h"
 #include "core/models/message_model.h"
+#include "test_support_loopback.h"
 
 using namespace Zalos::Core::Network;
 using namespace Zalos::Core::Platform;
@@ -26,6 +27,7 @@ class TestE2E : public QObject {
 
 private slots:
     void initTestCase() {
+        TestSupport::keepRequestsLocal();
         QCoreApplication::setOrganizationName("TinNhan");
         QCoreApplication::setApplicationName("TinNhanTest");
         QSettings settings;
