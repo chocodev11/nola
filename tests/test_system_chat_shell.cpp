@@ -475,6 +475,7 @@ private slots:
             QCOMPARE(swiped.count(), 2);
         }
 
+#ifdef __linux__
         using Zalos::Core::Platform::SystemTrayController;
         QVERIFY(SystemTrayController::launcherDesktopFiles().contains(QStringLiteral("tinnhan.desktop")));
         QImage colour(4, 4, QImage::Format_ARGB32);
@@ -486,6 +487,7 @@ private slots:
         QVERIFY(!trayCtrl.offline());
         trayCtrl.setOffline(false);
         QVERIFY(!trayCtrl.offline());
+#endif
 
         client.ui()->setShowConversationInfo(true);
         for (const QSize& size : sizes) {

@@ -1472,7 +1472,6 @@ private slots:
     void testScreenShareStitchAndPicker() {
         using Zalos::Core::Call::CallBridge;
         using Zalos::Core::Call::CameraSender;
-        using Zalos::Core::Call::PortalScreenCast;
 
         QImage leftImg(160, 120, QImage::Format_RGB32);
         leftImg.fill(Qt::red);
@@ -1517,6 +1516,9 @@ private slots:
         QCOMPARE(allMap.value(QStringLiteral("width")).toInt(), 3840);
         QCOMPARE(allMap.value(QStringLiteral("height")).toInt(), 1200);
         QCOMPARE(allMap.value(QStringLiteral("screenCount")).toInt(), 2);
+
+#ifdef ZALOS_WITH_CALLS
+        using Zalos::Core::Call::PortalScreenCast;
 
         const QByteArray fmtPod = PortalScreenCast::buildVideoFormatPod();
         QVERIFY(!fmtPod.isEmpty());
@@ -1568,6 +1570,7 @@ private slots:
         QVERIFY(PortalScreenCast::convertVideoBuffer(999, 4, 4,
                     reinterpret_cast<const uchar*>(tiny.constData()), 16, tiny.size())
                     .isNull());
+#endif
 
         ZaloClient client;
         ThemeManager themeMgr;

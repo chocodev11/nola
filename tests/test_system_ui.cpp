@@ -37,6 +37,7 @@ private slots:
         QCOMPARE(QQuickWindow::textRenderType(), QQuickWindow::NativeTextRendering);
     }
 
+#ifdef __linux__
     void testKdeGlobalsThemeParsing() {
         using Zalos::Core::Platform::ThemeManager;
         bool known = true;
@@ -69,7 +70,9 @@ private slots:
         QCOMPARE(ThemeManager::kdeAccentFromGlobals("[General]\nAccentColor=bad\n[Colors:Selection]\nBackgroundNormal=61,174,233\n"),
                  QColor(61, 174, 233));
     }
+#endif
 
+#ifdef __linux__
     void testPortalAndGtkThemeParsing() {
         using Zalos::Core::Platform::ThemeManager;
         bool known = false;
@@ -132,6 +135,7 @@ private slots:
         }
         QGuiApplication::setPalette(original);
     }
+#endif
 
     void testQmlEngineStartup() {
         QQmlApplicationEngine engine;
@@ -1945,6 +1949,7 @@ private slots:
         }
     }
 
+#ifdef __linux__
     void testSystemTraySniAndDbusMenu() {
         using Zalos::Core::Platform::DbusMenuItemProps;
         using Zalos::Core::Platform::DbusMenuLayoutItem;
@@ -2141,6 +2146,7 @@ private slots:
         tray.shutdown();
         QVERIFY(!tray.isVisible());
     }
+#endif
 
     void testThemeContrastAndLayerSeparation() {
         QVERIFY(ThemeManager::contrastRatio(QColor(QStringLiteral("#FFFFFF")), QColor(QStringLiteral("#000000"))) > 20.9);
@@ -3510,6 +3516,7 @@ private slots:
         WindowFrame::setCustomFrameEnabled(saved);
     }
 
+#ifdef __linux__
     void testGtkSettingsParsing() {
         using Zalos::Core::Platform::ThemeManager;
         QVERIFY(ThemeManager::isGtkDesktop(QStringLiteral("GNOME")));
@@ -3567,6 +3574,7 @@ private slots:
         QVERIFY(ThemeManager::contrastRatio(tm.inactiveSubtleColor(), tm.surfaceColor()) >= 3.0);
 
     }
+#endif
 
     void testWindowFrameDecorationAndButtonLayout() {
         using Zalos::Core::Platform::ThemeManager;

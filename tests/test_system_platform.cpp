@@ -430,6 +430,7 @@ private slots:
         reply->deleteLater();
     }
 
+#ifdef __linux__
     void testMonochromeTrayIconIsTintedMark() {
         const QColor tint(QStringLiteral("#123456"));
         const QImage icon = Zalos::Core::Platform::SystemTrayController::symbolicIconImage(tint);
@@ -459,6 +460,7 @@ private slots:
         }
         QVERIFY(opaque > 0);
     }
+#endif
 
     void testExternalUrlNormalisation() {
         QCOMPARE(ZaloClient::externalUrl(QStringLiteral("zalo.me/fixture")).host(), QStringLiteral("zalo.me"));
@@ -512,6 +514,7 @@ private slots:
         QVERIFY(!debOut.value("PATH").isEmpty());
     }
 
+#ifdef __linux__
     void testPrintPortalPdfAndLpErrors() {
         using Zalos::Core::Platform::PrintPortal;
         QTemporaryDir dir;
@@ -535,6 +538,7 @@ private slots:
         QCOMPARE(PrintPortal::classifyLpFailure(QStringLiteral("lp: The printer or class does not exist.")), PrintPortal::Result::Failed);
         QCOMPARE(PrintPortal::classifyLpFailure(QStringLiteral("lp: Scheduler not responding.")), PrintPortal::Result::NoPrinter);
     }
+#endif
 
     void testExpiredMediaRunKeepsHoverActions() {
         ZaloClient client;
@@ -1389,6 +1393,7 @@ private slots:
         QCOMPARE(reasons.value(QStringLiteral("no_id")), 1);
     }
 
+#ifdef __linux__
     void testMediaControlsPropertiesAndDiff() {
         using Zalos::Core::Platform::MediaControls;
         QCOMPARE(MediaControls::statusName(MediaControls::Status::Playing), QStringLiteral("Playing"));
@@ -1410,6 +1415,7 @@ private slots:
         QCOMPARE(changed.value(QStringLiteral("PlaybackStatus")).toString(), QStringLiteral("Paused"));
         QVERIFY(MediaControls::diffProperties(after, after).isEmpty());
     }
+#endif
 
     void testApiBuildParsingAndBundleOrder() {
         using Zalos::Core::Network::ZaloSession;
