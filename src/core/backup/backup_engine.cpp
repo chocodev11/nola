@@ -67,6 +67,7 @@ BackupEngine::BackupEngine(QObject* parent)
 
 BackupEngine::~BackupEngine() {
     if (m_cancel) m_cancel->store(true);
+    if (m_account) m_account->gone.store(true);
     m_thread.quit();
     m_thread.wait();
     if (s_instance == this) s_instance = nullptr;
@@ -109,9 +110,16 @@ QString BackupEngine::baseDirectory() const {
                : m_directory;
 }
 
+QString BackupEngine::fetchDirectory() const {
+    return QDir(baseDirectory()).filePath(QStringLiteral("fetch"));
+}
+
 void BackupEngine::cleanTemp() {
     const QString temp = QDir(baseDirectory()).filePath(QStringLiteral("tmp"));
-    QMetaObject::invokeMethod(m_worker, [temp]() { emptyPrivateDir(temp); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(m_worker, [temp, fetch = fetchDirectory()]() {
+        emptyPrivateDir(temp);
+        emptyPrivateDir(fetch);
+    }, Qt::QueuedConnection);
 }
 
 void BackupEngine::post(const QString& endpoint, Work work, Done done) {
@@ -232,7 +240,17 @@ void BackupEngine::attach(const QString& uid) {
 void BackupEngine::detach() {
     if (!m_account) return;
     if (m_cancel) m_cancel->store(true);
+    m_account->gone.store(true);
     m_account.reset();
+    m_fetchQueue.reset();
+    m_notStored.clear();
+    m_skippedMedia = 0;
+    m_mediaFailures = 0;
+    m_mediaNotBefore = 0;
+    m_mediaSince = 0;
+    for (const auto& waiting : std::exchange(m_fetching, {})) {
+        for (const auto& done : waiting) done({});
+    }
     m_operation.clear();
     m_polling = false;
     m_info = {};
@@ -303,7 +321,7 @@ void BackupEngine::tick() {
         adopt(outcome);
         const qint64 now = currentTime();
         m_schedule.observe(outcome.poll.marks, now);
-        const bool pending = !outcome.poll.marks.isEmpty();
+        const bool pending = !outcome.poll.marks.isEmpty() || m_info.mediaPending;
         if (m_waiting != outcome.poll.waitingChats || m_pendingChanges != pending) {
             m_waiting = outcome.poll.waitingChats;
             m_pendingChanges = pending;
@@ -311,8 +329,10 @@ void BackupEngine::tick() {
         }
         const qint64 due = m_schedule.dueAt();
         const bool expired = m_info.nextExpiry > m_info.lastSuccess && m_info.nextExpiry <= now;
+        const bool media = now >= m_mediaNotBefore
+            && (m_info.mediaPending || (m_mediaSince && now - m_mediaSince >= Schedule::kQuietMs));
         if (!busy() && m_losses.isEmpty() && now >= m_notBefore && (!m_host.online || m_host.online())
-            && ((due && now >= due) || expired || m_info.collectPending))
+            && ((due && now >= due) || expired || m_info.collectPending || media))
             startRun();
     });
 }
@@ -324,6 +344,14 @@ void BackupEngine::startRun() {
     input.ownerUid = m_account->uid;
     input.hidden = m_runHidden = m_host.hidden ? m_host.hidden() : QSet<QString>();
     input.confirmed = m_confirmed;
+    input.maxMediaBytes = m_maxMediaBytes;
+    input.mediaBudgetMs = m_mediaBudgetMs;
+    input.between = fetcher();
+    m_mediaSince = 0;
+    if (m_host.archive && m_host.archive->accountHash() == m_account->id) {
+        input.mediaIndex = m_host.archive->indexDatabasePath();
+        input.mediaDirectory = m_host.archive->accountDirectory();
+    }
     input.progress = [this, account = m_account](double value) {
         QMetaObject::invokeMethod(this, [this, account, value]() {
             if (account != m_account) return;
@@ -336,6 +364,7 @@ void BackupEngine::startRun() {
         const auto store = job.open(account.state.store, account.secret);
         outcome.run = runBackup({*store, account.master, account.temp, job.cancelled}, account.state, input);
         outcome.status = outcome.run.status;
+        input.between();
     }, [this](const Outcome& outcome) { runFinished(outcome); });
 }
 
@@ -356,9 +385,18 @@ void BackupEngine::runFinished(const Outcome& outcome) {
         m_notBefore = 0;
         m_confirmed.clear();
         m_schedule.finished(outcome.run.marks);
-        m_pendingChanges = !dirtyMarks(m_account->dbPath).isEmpty();
+        m_pendingChanges = !dirtyMarks(m_account->dbPath).isEmpty() || m_info.mediaPending;
         m_progress = 1;
         emit progressChanged();
+        m_notStored.clear();
+        m_skippedMedia = outcome.run.skippedMedia;
+        if (outcome.run.media.ok()) {
+            m_mediaFailures = 0;
+            m_mediaNotBefore = 0;
+        } else if (outcome.run.media.cause != Cause::Cancelled) {
+            m_mediaNotBefore = now + backoffMs(++m_mediaFailures);
+            status = outcome.run.media;
+        }
     }
     report(QStringLiteral("backup"), status);
 }
@@ -565,7 +603,8 @@ void BackupEngine::restore() {
         return;
     }
     const QSet<QString> hidden = m_host.hidden ? m_host.hidden() : QSet<QString>();
-    const auto progress = [this, account = m_account](double value) {
+    const auto progress = [this, account = m_account, serve = fetcher()](double value) {
+        serve();
         QMetaObject::invokeMethod(this, [this, account, value]() {
             if (account != m_account || m_operation != QLatin1String("restore") || !m_slices.isEmpty()) return;
             m_progress = value * (1 - kMergeShare);
@@ -636,6 +675,7 @@ void BackupEngine::finishRestore(const Status& status) {
     m_errorRetried = false;
     emit changed();
     emit restoreFinished(status.ok(), m_restoreAdded, m_damaged, message(status));
+    if (status.ok()) m_mediaSince = currentTime() - Schedule::kQuietMs;
 }
 
 void BackupEngine::cancel() {
@@ -689,6 +729,87 @@ void BackupEngine::forgetStore(const QString& operation, bool deleteRemote) {
         }
         report(operation, outcome.status);
     });
+}
+
+std::function<void()> BackupEngine::fetcher() {
+    if (!m_fetchQueue) m_fetchQueue = std::make_shared<FetchQueue>();
+    const QByteArray proxy = Network::curlProxyUrl(QUrl(m_info.store.endpoint));
+    const QString temp = fetchDirectory();
+    return [this, account = m_account, queue = m_fetchQueue, factory = m_factory, proxy, temp]() {
+        std::unique_ptr<BlobStore> store;
+        const auto cancelled = [account]() { return account->gone.load(); };
+        while (!cancelled()) {
+            QString url;
+            {
+                const QMutexLocker lock(&queue->mutex);
+                if (queue->urls.isEmpty()) break;
+                url = queue->urls.takeFirst();
+            }
+            const std::optional<MediaMessage> found = messageWithMedia(account->dbPath, url);
+            Status status{Cause::NothingFound, {}};
+            QString plain;
+            if (found && account->master && makePrivateDir(temp)) {
+                if (!store) {
+                    const StoreSettings& settings = account->state.store;
+                    S3Config config;
+                    config.endpoint = QUrl(settings.endpoint);
+                    config.region = settings.region;
+                    config.bucket = settings.bucket;
+                    config.prefix = settings.prefix;
+                    config.accessKey = settings.accessKey;
+                    config.secretKey = account->secret;
+                    config.pathStyle = settings.pathStyle;
+                    config.allowPlainHttp = settings.allowPlainHttp;
+                    config.proxy = proxy;
+                    store = factory(config, account->id, cancelled);
+                }
+                plain = QDir(temp).filePath(randomObjectName());
+                status = downloadSealed({*store, account->master, temp, cancelled}, ObjectKind::Media,
+                                        mediaObjectName(account->master, Offline::MediaArchive::urlHashOf(url)), plain);
+            }
+            const bool absent = status.cause == Cause::NothingFound || status.cause == Cause::Damaged;
+            QMetaObject::invokeMethod(this, [this, account, url, found, absent, ok = status.ok(), plain]() {
+                if (account != m_account) return;
+                if (absent) m_notStored.insert(url);
+                fetched(url, ok ? plain : QString(), found);
+                QFile::remove(plain);
+            }, Qt::QueuedConnection);
+        }
+    };
+}
+
+void BackupEngine::fetchMedia(const QString& url, std::function<void(const QString& localPath)> done) {
+    const bool possible = m_account && m_info.configured && m_lock == Lock::Unlocked && m_host.archive
+        && m_host.archive->accountHash() == m_account->id && (!m_host.online || m_host.online())
+        && !url.isEmpty() && !m_notStored.contains(url);
+    if (!possible) {
+        if (done) done({});
+        return;
+    }
+    auto waiting = m_fetching.find(url);
+    const bool queued = waiting != m_fetching.end();
+    if (!queued) waiting = m_fetching.insert(url, {});
+    if (done) waiting->append(std::move(done));
+    if (queued) return;
+    const std::function<void()> serve = fetcher();
+    {
+        const QMutexLocker lock(&m_fetchQueue->mutex);
+        m_fetchQueue->urls.append(url);
+    }
+    QMetaObject::invokeMethod(m_worker, serve, Qt::QueuedConnection);
+}
+
+void BackupEngine::fetched(const QString& url, const QString& plainPath, const std::optional<MediaMessage>& message) {
+    QString restored;
+    if (!plainPath.isEmpty() && message && m_host.archive && m_host.archive->accountHash() == m_account->id) {
+        restored = m_host.archive->restoreFile(url, plainPath, message->convId, message->msgId, message->cliMsgId,
+                                               message->kind, message->fileName, message->ts);
+    }
+    for (const auto& done : m_fetching.take(url)) done(restored);
+}
+
+void BackupEngine::mediaArchived() {
+    if (m_account && m_info.configured && !m_mediaSince) m_mediaSince = currentTime();
 }
 
 QString BackupEngine::localized(const char* vi, const char* en) const {

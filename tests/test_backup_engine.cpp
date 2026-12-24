@@ -25,9 +25,23 @@ QString prefixOf(const QString& uid) {
     return Offline::MediaArchive::accountHashOf(uid) + "/";
 }
 
+QString urlOf(const QString& id) {
+    return QStringLiteral("https://photo.zdn.vn/thu/%1.jpg").arg(id);
+}
+
+QByteArray contentOf(const QString& id) {
+    return id.toUtf8().repeated(400);
+}
+
+QByteArray fileContent(const QString& path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
 struct App {
     std::unique_ptr<QTemporaryDir> dir = std::make_unique<QTemporaryDir>();
     std::unique_ptr<ZaloOfflineStore> db;
+    std::unique_ptr<Offline::MediaArchive> media = std::make_unique<Offline::MediaArchive>();
     std::shared_ptr<Bucket> bucket;
     QSet<QString> hidden;
     bool hiddenLoaded{true};
@@ -41,6 +55,8 @@ struct App {
     explicit App(std::shared_ptr<Bucket> shared) : bucket(std::move(shared)) {
         db = std::make_unique<ZaloOfflineStore>(dir->filePath("offline.db"));
         db->bindOwner(kOwner);
+        media->setBaseDirectoryForTesting(dir->filePath("media"));
+        media->bindAccount(kOwner);
         start();
     }
 
@@ -53,7 +69,11 @@ struct App {
             return std::make_unique<FakeStore>(bucket, prefix + account + "/");
         });
         engine->setHost({db.get(), [this] { return online; }, [this] { return hidden; }, [this] { return hiddenLoaded; },
-                         [] { return QStringLiteral("en"); }, [this] { ++refreshed; }});
+                         [] { return QStringLiteral("en"); }, [this] { ++refreshed; }, media.get()});
+        media->setBackupFetcher([this](const QString& url, std::function<void(const QString&)> done) {
+            engine->fetchMedia(url, std::move(done));
+        });
+        QObject::connect(media.get(), &Offline::MediaArchive::mediaArchived, engine.get(), &BackupEngine::mediaArchived);
         finished = std::make_unique<QSignalSpy>(engine.get(), &BackupEngine::operationFinished);
         recovery = std::make_unique<QSignalSpy>(engine.get(), &BackupEngine::recoveryKeyReady);
         restored = std::make_unique<QSignalSpy>(engine.get(), &BackupEngine::restoreFinished);
@@ -61,6 +81,7 @@ struct App {
 
     void login(const QString& uid = kOwner) {
         db->bindOwner(uid);
+        media->bindAccount(uid);
         engine->sessionChanged(true, uid);
         QTRY_VERIFY(!engine->busy());
     }
@@ -122,6 +143,33 @@ struct App {
         return count;
     }
 
+    void photo(const QString& id) {
+        Models::MessageItem item = message(id, at(2026, 1, 5), {});
+        item.messageType = QStringLiteral("image");
+        item.href = urlOf(id);
+        save(*db, item);
+        QFile source(dir->filePath("source"));
+        if (!source.open(QIODevice::WriteOnly) || source.write(contentOf(id)) < 0) return;
+        source.close();
+        media->restoreFile(item.href, source.fileName(), "2", id, "c" + id, "photos", {}, item.ts);
+    }
+
+    QString fetch(const QString& url) {
+        QString path;
+        bool answered = false;
+        media->fetchFromBackup(url, [&](const QString& local) {
+            path = local;
+            answered = true;
+        });
+        for (QElapsedTimer clock; !answered && clock.elapsed() < timeout;) QTest::qWait(5);
+        return answered ? path : QStringLiteral("no answer");
+    }
+
+    int stored() const {
+        QMutexLocker lock(&bucket->mutex);
+        return int(bucket->objects.keys().filter("/b/").size());
+    }
+
     int uploads() const {
         QMutexLocker lock(&bucket->mutex);
         return int(bucket->log.filter(QRegularExpression("^put ")).size());
@@ -179,6 +227,142 @@ private slots:
     }
 
     void init() { m_bucket = std::make_shared<Bucket>(); }
+
+    void mediaComesBackOnDemand() {
+        App first(m_bucket);
+        QVERIFY(first.setUp());
+        first.photo("1");
+        first.photo("2");
+        QVERIFY2(first.backUp(), qPrintable(first.lastMessage));
+        QCOMPARE(first.stored(), 2);
+
+        App second(m_bucket);
+        QVERIFY2(second.join(), qPrintable(second.lastMessage));
+        QVERIFY(second.restore());
+        QCOMPARE(second.media->totalFiles(), 0);
+        second.media->refreshStatsNow();
+        const QString path = second.fetch(urlOf("1"));
+        QCOMPARE(fileContent(path), contentOf("1"));
+        QCOMPARE(second.media->localPathForUrl(urlOf("1")), path);
+        const int calls = m_bucket->calls;
+        QCOMPARE(second.fetch(urlOf("1")), path);
+        QCOMPARE(second.fetch("https://photo.zdn.vn/thu/khong-co.jpg"), QString());
+        QCOMPARE(m_bucket->calls, calls);
+        QTRY_VERIFY(QDir(second.dir->filePath("backup/fetch")).isEmpty());
+
+        second.online = false;
+        QCOMPARE(second.fetch(urlOf("2")), QString());
+        QCOMPARE(m_bucket->calls, calls);
+    }
+
+    void aDamagedObjectIsRefused() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.photo("1");
+        QVERIFY(app.backUp());
+        {
+            QMutexLocker lock(&m_bucket->mutex);
+            const QString name = m_bucket->objects.keys().filter("/b/").first();
+            QByteArray& bytes = m_bucket->objects[name];
+            bytes[bytes.size() / 2] ^= 1;
+        }
+        app.media->clearArchive();
+        QCOMPARE(app.fetch(urlOf("1")), QString());
+        QCOMPARE(app.media->localPathForUrl(urlOf("1")), QString());
+        QCOMPARE(app.stored(), 1);
+    }
+
+    void aRequestIsServedBetweenTwoUploads() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.photo("1");
+        QVERIFY(app.backUp());
+        app.media->clearArchive();
+        app.photo("2");
+        app.photo("3");
+        app.photo("4");
+
+        QSemaphore reached;
+        QSemaphore resume;
+        std::atomic<bool> held{false};
+        m_bucket->hook = [&](const QString& call) {
+            if (!call.startsWith("put ") || !call.contains("/b/") || held.exchange(true)) return;
+            reached.release();
+            resume.tryAcquire(1, 10000);
+        };
+        app.engine->backUpNow();
+        QVERIFY(reached.tryAcquire(1, 10000));
+        QString path;
+        app.media->fetchFromBackup(urlOf("1"), [&path](const QString& local) { path = local; });
+        resume.release();
+        QVERIFY(app.wait("backup"));
+        QTRY_VERIFY(!path.isEmpty());
+        m_bucket->hook = {};
+        const QStringList media = m_bucket->log.filter("/b/");
+        const qsizetype got = media.indexOf(QRegularExpression("^get .*"));
+        QVERIFY(got >= 0);
+        QVERIFY(media.mid(got).filter(QRegularExpression("^put ")).size() >= 2);
+    }
+
+    void largeFilesAreReportedAndTheRestContinues() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.engine->setMediaLimitsForTesting(contentOf("1").size(), 0);
+        app.photo("1");
+        app.photo("2");
+        app.photo("3");
+        app.photo("much-too-large");
+        QVERIFY(app.backUp());
+        QCOMPARE(app.engine->skippedMediaCount(), 1);
+        QCOMPARE(app.stored(), 1);
+        QVERIFY(app.engine->pendingChanges());
+        for (int files = 2; files <= 3; ++files) {
+            app.engine->refresh();
+            QVERIFY(app.wait("backup"));
+            QCOMPARE(app.stored(), files);
+        }
+        QVERIFY(!app.engine->pendingChanges());
+    }
+
+    void aRecalledPhotoLeavesAfterAMinute() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.photo("1");
+        QVERIFY(app.backUp());
+        QCOMPARE(app.stored(), 1);
+        QVERIFY(app.db->recordRecall("2", "1", "undo", "2", "Tin nhắn đã thu hồi", at(2026, 1, 6)));
+        app.engine->refresh();
+        QTest::qWait(100);
+        app.engine->advanceClockForTesting(61000);
+        app.engine->refresh();
+        QVERIFY2(app.wait("backup"), qPrintable(app.lastMessage));
+        QCOMPARE(app.stored(), 0);
+    }
+
+    void loggingOutDuringAnUploadIsNotAnError() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.photo("1");
+        app.photo("2");
+        QSemaphore reached;
+        QSemaphore resume;
+        m_bucket->hook = [&](const QString& call) {
+            if (!call.startsWith("put ") || !call.contains("/b/")) return;
+            reached.release();
+            resume.tryAcquire(1, 10000);
+        };
+        app.engine->backUpNow();
+        QVERIFY(reached.tryAcquire(1, 10000));
+        app.media->clearArchive();
+        app.engine->sessionChanged(false, {});
+        resume.release(10);
+        QCOMPARE(app.engine->state(), State::Detached);
+        QVERIFY(app.engine->lastError().isEmpty());
+        m_bucket->hook = {};
+        app.login();
+        QVERIFY(app.engine->lastError().isEmpty());
+        QCOMPARE(m_bucket->log.filter(QRegularExpression("^remove .*/b/")).size(), 0);
+    }
 
     void setUpBackUpAndRestoreElsewhere() {
         App first(m_bucket);

@@ -551,7 +551,21 @@ void wireBackup(Zalos::Core::Backup::BackupEngine* backup, Zalos::Core::Network:
     backup->setHost({zaloClient->offlineStore(), [zaloClient]() { return zaloClient->isConnected(); },
                      [hidden]() { return hidden->threads(); }, [hidden]() { return hidden->loaded(); },
                      [zaloClient]() { return zaloClient->appLanguage(); },
-                     [zaloClient]() { zaloClient->dataTransfer()->runImportRefreshHook(); }});
+                     [zaloClient]() { zaloClient->dataTransfer()->runImportRefreshHook(); }, zaloClient->mediaArchive()});
+    const auto fetch = [engine = QPointer<Zalos::Core::Backup::BackupEngine>(backup)](
+                           const QString& url, std::function<void(const QString&)> done) {
+        if (engine) engine->fetchMedia(url, std::move(done));
+        else if (done) done({});
+    };
+    zaloClient->mediaArchive()->setBackupFetcher(fetch);
+    Zalos::Core::Platform::AvatarImageProvider::setRemoteMediaResolver(
+        [archive = QPointer<Zalos::Core::Offline::MediaArchive>(zaloClient->mediaArchive())](
+            const QString& url, std::function<void(const QString&)> done) {
+            if (archive) archive->fetchFromBackup(url, std::move(done));
+            else done({});
+        });
+    QObject::connect(zaloClient->mediaArchive(), &Zalos::Core::Offline::MediaArchive::mediaArchived, backup,
+                     &Zalos::Core::Backup::BackupEngine::mediaArchived);
     const auto followSession = [backup, zaloClient]() {
         backup->sessionChanged(zaloClient->isLoggedIn(), zaloClient->myUid());
     };
