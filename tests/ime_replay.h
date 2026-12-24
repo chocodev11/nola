@@ -134,7 +134,6 @@ inline void sendQtStroke(QQuickWindow* window, const Stroke& stroke) {
         sendQtKey(window, Qt::Key_Backspace, QStringLiteral("\b"));
         return;
     }
-    // Qt's Windows key mapper derives the key code of a VK_PACKET character from its low byte.
     uchar low = stroke.ch.cell();
     if (low >= 'a' && low <= 'z') low = uchar(low - 'a' + 'A');
     sendQtKey(window, low, QString(stroke.ch));
@@ -146,7 +145,6 @@ inline void postStroke(HWND hwnd, const Stroke& stroke) {
     if (stroke.kind == Stroke::Backspace) vk = VK_BACK;
     else if (stroke.kind == Stroke::Pass) vk = LOBYTE(VkKeyScanW(stroke.ch.unicode()));
     const LPARAM down = 1 | (LPARAM(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC)) << 16);
-    // The WM_CHAR is queued first so that Qt finds it while it handles the key, as after TranslateMessage.
     PostMessageW(hwnd, WM_CHAR, stroke.ch.unicode(), down);
     SendMessageW(hwnd, WM_KEYDOWN, vk, down);
     SendMessageW(hwnd, WM_KEYUP, vk, down | (LPARAM(3) << 30));
@@ -168,7 +166,6 @@ inline bool injectStroke(HWND hwnd, const Stroke& stroke) {
 }
 #endif
 
-// msPerKey 0 sends everything without returning to the event loop, like a burst queued behind a busy window.
 inline bool replay(QQuickWindow* window, const Typing& typing, int msPerKey) {
     for (const Keystroke& key : typing) {
         for (const Stroke& stroke : key) {

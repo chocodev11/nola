@@ -24,7 +24,6 @@ QString textOf(QQuickItem* field) {
 }
 
 #ifdef Q_OS_WIN
-// Behaves like QWindowsInputContext in Qt 6.12: commit() is not implemented and reset() commits the composition.
 class WindowsInputContextDouble : public QPlatformInputContext {
 public:
     explicit WindowsInputContextDouble() { QInputMethodPrivate::get(QGuiApplication::inputMethod())->testContext = this; }
