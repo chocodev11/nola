@@ -98,6 +98,7 @@ QString ThemeManager::registerEmojiFallbackFont() {
             QStringLiteral("Sans Serif"),
             QStringLiteral("sans-serif"),
             QStringLiteral("Inter"),
+            QStringLiteral("Be Vietnam Pro"),
             QStringLiteral("Noto Sans"),
             QStringLiteral("Cantarell"),
             QStringLiteral("Ubuntu"),
@@ -166,22 +167,13 @@ QString ThemeManager::chooseUiFont(const QStringList& specs, const std::function
 QString ThemeManager::fallbackUiFamily() {
     static QString family;
     if (!family.isEmpty()) return family;
-    const QString noto = QStringLiteral("Noto Sans");
-    const QString installed = installedFamilyName(noto);
-    if (!installed.isEmpty()) {
-        family = installed;
-        return family;
-    }
-    const QString path = findBundledFontPath(QStringLiteral("NotoSans-VF.ttf"));
-    if (!path.isEmpty()) {
-        const int id = QFontDatabase::addApplicationFont(path);
+    for (const char* face : {"Regular", "Italic", "Medium", "SemiBold", "Bold"}) {
+        const QString path = findBundledFontPath(QStringLiteral("BeVietnamPro-%1.ttf").arg(QLatin1String(face)));
+        const int id = path.isEmpty() ? -1 : QFontDatabase::addApplicationFont(path);
         const QStringList families = id >= 0 ? QFontDatabase::applicationFontFamilies(id) : QStringList();
-        if (!families.isEmpty()) {
-            family = families.first();
-            return family;
-        }
+        if (family.isEmpty() && !families.isEmpty()) family = families.first();
     }
-    return QGuiApplication::font().family();
+    return family.isEmpty() ? QGuiApplication::font().family() : family;
 }
 
 void ThemeManager::applyEmojiFallbackToFamily(const QString& family) {

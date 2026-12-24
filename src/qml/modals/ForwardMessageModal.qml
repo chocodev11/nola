@@ -26,12 +26,11 @@ Item {
 
 
     readonly property IdSet pendingIds: IdSet {}
+    readonly property LabelCandidateModel chipModel: LabelCandidateModel {}
     readonly property bool canPickMany: root.mode !== "pickContact"
 
     function sendPicked(): void {
-        const ids = picker.selectedIds();
-        ZaloClient.sendForwardToMany(ids);
-        root.closeModal();
+        ZaloClient.sendForwardToMany(picker.selectedIds());
     }
 
     Connections {
@@ -73,7 +72,10 @@ Item {
 
     onModeChanged: root.refreshAll()
     onFilterTextChanged: root.refreshAll()
-    Component.onCompleted: visibleChanged()
+    Component.onCompleted: {
+        root.chipModel.setRows(ZaloClient.broadcast.candidates());
+        visibleChanged();
+    }
     onVisibleChanged: {
         if (visible) {
             picker.clearSearch()
@@ -151,8 +153,16 @@ Item {
             }
         }
 
+        RecipientChips {
+            visible: root.canPickMany && ZaloClient.labelRows.count + ZaloClient.broadcast.listNames.length > 0
+            Layout.fillWidth: true
+            selection: picker.selection
+            candidates: root.chipModel
+        }
+
         ZMultiPickList {
             id: picker
+            maxCount: ZaloClient.broadcast.maxRecipients
             Layout.fillWidth: true
             Layout.fillHeight: true
             searchCornerRadius: Theme.corner(6)
@@ -292,7 +302,7 @@ Item {
                     radius: width / 2
                     color: rowItem.picked ? Theme.zaloBlue : "transparent"
                     border.width: rowItem.picked ? 0 : 1
-                    border.color: ThemeManager.borderColor
+                    border.color: ThemeManager.popupBorderColor
                     ZIcon {
                         anchors.centerIn: parent
                         visible: rowItem.picked

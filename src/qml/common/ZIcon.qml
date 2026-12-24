@@ -7,6 +7,7 @@ Item {
     property color color: "#FFFFFF"
     property real size: 20
     property bool filled: true
+    property bool solid: false
     property bool scaleWithUi: true
     readonly property int scaledSize: root.scaleWithUi ? Theme.dp(Math.round(root.size)) : Math.max(1, Math.round(root.size))
 
@@ -14,6 +15,177 @@ Item {
     implicitHeight: root.scaledSize
     width: root.scaledSize
     height: root.scaledSize
+
+    readonly property string outlineData: {
+        if (root.solid || root.size < 14) return "";
+        switch (root.name) {
+            case "search":
+                return "M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13zM20 20l-4.4-4.4";
+            case "zoom_in":
+                return "M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13zM20 20l-4.4-4.4M11 8.5v5M8.5 11h5";
+            case "zoom_out":
+                return "M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13zM20 20l-4.4-4.4M8.5 11h5";
+            case "bell":
+                return "M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10zM10 20a2.2 2.2 0 0 0 4 0";
+            case "bell_off":
+                return "M8.2 5.4A6 6 0 0 1 18 10c0 2.3.4 3.9.9 5M6.2 8.6C6.1 9 6 9.5 6 10c0 5-2 6.5-2 6.5h12.5M10 20a2.2 2.2 0 0 0 4 0M4 4l16 16";
+            case "plus":
+                return "M12 5v14M5 12h14";
+            case "minus":
+                return "M5 12h14";
+            case "filter":
+                return "M4 7h16M7 12h10M10 17h4";
+            case "tag":
+            case "label":
+                return "M4 6.5v5.3c0 .7.3 1.4.8 1.9l6.2 6.2a2.6 2.6 0 0 0 3.7 0l5.2-5.2a2.6 2.6 0 0 0 0-3.7l-6.2-6.2A2.7 2.7 0 0 0 11.8 4H6.5A2.5 2.5 0 0 0 4 6.5zM8.5 7.6a.9.9 0 1 0 0 1.8a.9.9 0 1 0 0-1.8z";
+            case "user_add":
+                return "M10 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM3.5 19c.4-3.5 3-5.3 6.5-5.3s6.1 1.8 6.5 5.3M18.5 6v6M15.5 9h6";
+            case "user_check":
+                return "M10 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM3.5 19c.4-3.5 3-5.3 6.5-5.3s6.1 1.8 6.5 5.3M15.5 9l2 2 3.5-3.8";
+            case "group_add":
+            case "add_to_group":
+                return "M9 5a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4zM3 19c.4-3.3 2.7-5 6-5s5.6 1.7 6 5M14.8 5.3a3.2 3.2 0 0 1 0 5.8M19.2 13.5v5.4M16.5 16.2h5.4";
+            case "group_remove":
+                return "M9 5a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4zM3 19c.4-3.3 2.7-5 6-5s5.6 1.7 6 5M14.8 5.3a3.2 3.2 0 0 1 0 5.8M16.5 16.2h5.4";
+            case "group_disband":
+                return "M9 5a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4zM3 19c.4-3.3 2.7-5 6-5s5.6 1.7 6 5M14.8 5.3a3.2 3.2 0 0 1 0 5.8M17.2 14.2l4 4M21.2 14.2l-4 4";
+            case "group":
+                return "M9 5.3a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4zM3 19c.4-3.3 2.7-5 6-5s5.6 1.7 6 5M15.5 5.7a3.2 3.2 0 0 1 0 5.7M17.5 14.4c2 .6 3.2 2.2 3.5 4.6";
+            case "user":
+                return "M12 4.5a3.7 3.7 0 1 0 0 7.4a3.7 3.7 0 1 0 0-7.4zM5 19.5c.5-3.6 3.2-5.4 7-5.4s6.5 1.8 7 5.4";
+            case "image":
+                return "M6.5 4.5h11a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3zM9 8.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM4 17l4.5-4 3.5 3 3-2.5 5 4";
+            case "clip":
+                return "M19.5 11.5l-7.6 7.6a4.8 4.8 0 0 1-6.8-6.8l7.9-7.9a3.2 3.2 0 0 1 4.6 4.6l-7.7 7.7a1.6 1.6 0 0 1-2.3-2.3l6.9-6.9";
+            case "sticker":
+                return "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM8.5 14.2c.8 1.3 2 2 3.5 2s2.7-.7 3.5-2M9 9.7v.2M15 9.7v.2";
+            case "sticker_square":
+                return "M7 4h10a3 3 0 0 1 3 3v6.5L13.5 20H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM20 13.5h-3.5a3 3 0 0 0-3 3V20M9 9v.2M14.8 9v.2M8.3 12.7c.6.8 1.4 1.3 2.5 1.5";
+            case "gif":
+                return "M6.5 5h11a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM10.6 10.2a2 2 0 1 0 0 3.6v-1.6h-1M13.3 9.7v4.6M15.8 14.3V9.7H18M15.8 12h1.7";
+            case "pin":
+                return "M9 3.5h6l-.8 6 3.3 3.5v1.5h-11V13l3.3-3.5zM12 14.5v6";
+            case "edit":
+                return "M4.5 19.5l1-4L16 5a2.1 2.1 0 0 1 3 3L8.5 18.5z";
+            case "sidebar_panel":
+                return "M6.5 4.5h11a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3zM14.5 4.5v15";
+            case "reminder":
+                return "M12 5.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15zM12 9v4.2l2.6 1.6M4 5.5l2-1.7M20 5.5l-2-1.7";
+            case "timer":
+                return "M12 5.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15zM12 9.5V13M10 2.8h4";
+            case "clock":
+                return "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM12 7.5V12l3 2";
+            case "settings":
+                return "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1A2 2 0 1 1 7 4.2l.1.1a1.7 1.7 0 0 0 1.8.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1h.3a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1.1z";
+            case "trash":
+                return "M4.5 6.5h15M9.5 6.5V5.2a1.7 1.7 0 0 1 1.7-1.7h1.6a1.7 1.7 0 0 1 1.7 1.7v1.3M6.5 6.5l.7 11.2a2.5 2.5 0 0 0 2.5 2.3h4.6a2.5 2.5 0 0 0 2.5-2.3l.7-11.2M10.3 10.5V16M13.7 10.5V16";
+            case "logout":
+            case "leave":
+                return "M14 7.5V6.3A2.3 2.3 0 0 0 11.7 4H6.8a2.3 2.3 0 0 0-2.3 2.3v11.4A2.3 2.3 0 0 0 6.8 20h4.9a2.3 2.3 0 0 0 2.3-2.3v-1.2M10 12h10.5M17.3 8.8l3.2 3.2-3.2 3.2";
+            case "link":
+                return "M10 13.8a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7l-1.3 1.3M14 10.2a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7l1.3-1.3";
+            case "contact_card":
+                return "M6.5 5h11a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM9 8.7a1.7 1.7 0 1 0 0 3.4a1.7 1.7 0 1 0 0-3.4zM6.3 15.7c.3-1.4 1.3-2.1 2.7-2.1s2.4.7 2.7 2.1M14.5 10h3M14.5 13.8h3";
+            case "phone":
+                return "M6.6 4.2h2.2c.6 0 1.1.4 1.3 1l.9 2.9c.1.5 0 1-.4 1.3l-1.5 1.3a11 11 0 0 0 4.7 4.7l1.3-1.5c.3-.4.8-.5 1.3-.4l2.9.9c.6.2 1 .7 1 1.3v2.2c0 1-.8 1.9-1.9 1.9C10.9 19.8 4.7 13.6 4.7 6.1c0-1.1.9-1.9 1.9-1.9z";
+            case "video":
+                return "M6 6.5h7.5A2.5 2.5 0 0 1 16 9v6a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 15V9A2.5 2.5 0 0 1 6 6.5zM16 10.8l3.3-2.3a.8.8 0 0 1 1.2.7v5.6a.8.8 0 0 1-1.2.7L16 13.2";
+            case "mic":
+                return "M12 3.5a2.8 2.8 0 0 1 2.8 2.8v5a2.8 2.8 0 0 1-5.6 0v-5A2.8 2.8 0 0 1 12 3.5zM6 11.3a6 6 0 0 0 12 0M12 17.3v3.2";
+            case "mic_off":
+                return "M9.2 9.2v2.1a2.8 2.8 0 0 0 4.5 2.2M14.8 10.5V6.3a2.8 2.8 0 0 0-5.4-1M6 11.3a6 6 0 0 0 9.9 4.6M18 11.3a6 6 0 0 1-.4 2.1M12 17.3v3.2M4 4l16 16";
+            case "archive":
+                return "M5.5 4.5h13A1.5 1.5 0 0 1 20 6v1.8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1.5 1.5 0 0 1 1.5-1.5zM5.5 8.8V17A2.5 2.5 0 0 0 8 19.5h8a2.5 2.5 0 0 0 2.5-2.5V8.8M10 12.5h4";
+            case "copy":
+                return "M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5a2 2 0 0 1-1-1.7V6.5a2 2 0 0 1 2-2h7.3a2 2 0 0 1 1.7 1";
+            case "check":
+                return "M5 12.5L9.5 17 19 7.5";
+            case "close":
+                return "M6.5 6.5l11 11M17.5 6.5l-11 11";
+            case "chevron_down":
+            case "arrow_down":
+                return "M6.5 9.5L12 15l5.5-5.5";
+            case "arrow_up":
+                return "M6.5 14.5L12 9l5.5 5.5";
+            case "chevron_left":
+                return "M14.5 6.5L9 12l5.5 5.5";
+            case "chevron_right":
+                return "M9.5 6.5L15 12l-5.5 5.5";
+            case "arrow_left":
+                return "M19 12H5.5M11 6l-6 6 6 6";
+            case "download":
+                return "M12 4.5v10.2M7.8 10.7L12 14.9l4.2-4.2M5 19.5h14";
+            case "open_external":
+                return "M13.5 4.5h6v6M19.5 4.5L11 13M10.5 5.5H7A2.5 2.5 0 0 0 4.5 8v9A2.5 2.5 0 0 0 7 19.5h9a2.5 2.5 0 0 0 2.5-2.5v-3.5";
+            case "share":
+                return "M17.5 3.7a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5zM6.5 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5zM17.5 15.3a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5zM8.8 10.8l6.4-3.4M8.8 13.2l6.4 3.4";
+            case "forward":
+                return "M13 5.5l7 6-7 6v-3.7c-4.5 0-7 1.3-9 4.2.5-5 3.5-8.3 9-8.8z";
+            case "reply":
+                return "M11 5.5l-7 6 7 6v-3.7c4.5 0 7 1.3 9 4.2-.5-5-3.5-8.3-9-8.8z";
+            case "eye":
+                return "M2.8 12S6 5.8 12 5.8s9.2 6.2 9.2 6.2-3.2 6.2-9.2 6.2S2.8 12 2.8 12zM12 9.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6z";
+            case "eye_off":
+                return "M5.6 8.2C3.7 9.9 2.8 12 2.8 12s3.2 6.2 9.2 6.2c1.5 0 2.8-.4 3.9-.9M9.3 6.2A9 9 0 0 1 12 5.8c6 0 9.2 6.2 9.2 6.2s-.7 1.5-2.2 3M10 10a2.8 2.8 0 0 0 4 4M4 4l16 16";
+            case "lock":
+                return "M7.5 10.5h9a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-5.5a2 2 0 0 1 2-2zM8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7";
+            case "shield":
+                return "M12 3.5l7 2.6v5.4c0 4.3-2.8 7.5-7 9-4.2-1.5-7-4.7-7-9V6.1z";
+            case "block":
+                return "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM6 6l12 12";
+            case "file":
+                return "M13.5 3.5h-6A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V9zM13.5 3.5v4A1.5 1.5 0 0 0 15 9h4";
+            case "folder":
+            case "my_docs":
+                return "M3.5 8A2.5 2.5 0 0 1 6 5.5h3l2 2.2h7A2.5 2.5 0 0 1 20.5 10v6A2.5 2.5 0 0 1 18 18.5H6A2.5 2.5 0 0 1 3.5 16z";
+            case "chat":
+                return "M12 3.8c-5.1 0-9 3.3-9 7.5 0 2.2 1.1 4.2 2.9 5.5-.1 1.2-.7 2.3-1.6 3.1 1.9.1 3.6-.4 4.9-1.4.9.2 1.8.3 2.8.3 5.1 0 9-3.3 9-7.5s-3.9-7.5-9-7.5z";
+            case "quick_message":
+                return "M12 3.8c-5.1 0-9 3.3-9 7.5 0 2.2 1.1 4.2 2.9 5.5-.1 1.2-.7 2.3-1.6 3.1 1.9.1 3.6-.4 4.9-1.4.9.2 1.8.3 2.8.3 5.1 0 9-3.3 9-7.5s-3.9-7.5-9-7.5zM12.9 7.3L10 11.3h4l-2.9 4";
+            case "poll":
+                return "M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM8.5 11v5M12 8v8M15.5 13v3";
+            case "format_text":
+                return "M7 15.5L11.5 5h1L17 15.5M8.5 12.2h7M5 19.5h14";
+            case "location":
+                return "M12 3.5a6.5 6.5 0 0 1 6.5 6.5c0 4.5-6.5 10.5-6.5 10.5S5.5 14.5 5.5 10A6.5 6.5 0 0 1 12 3.5zM12 7.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6z";
+            case "refresh":
+                return "M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4.5V9H15";
+            case "mention":
+                return "M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM15.5 8.5v4.8a2.5 2.5 0 0 0 5 0V12a8.5 8.5 0 1 0-3.4 6.8";
+            case "info":
+                return "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM12 11v5.5M12 7.7v.2";
+            case "priority_high":
+                return "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM12 7.5V13M12 16.3v.2";
+            case "help":
+                return "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM9.7 9.7a2.4 2.4 0 0 1 4.7.5c0 1.6-2.4 1.8-2.4 3.3M12 16.5v.2";
+            case "globe":
+                return "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM3.5 12h17M12 3.5c2.5 2.5 3.5 5.3 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.3-3.5-8.5s1-6 3.5-8.5z";
+            case "photo_camera":
+                return "M8.5 6.5l1-1.7a1.5 1.5 0 0 1 1.3-.8h2.4a1.5 1.5 0 0 1 1.3.8l1 1.7h2A2.5 2.5 0 0 1 20 9v7.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5V9a2.5 2.5 0 0 1 2.5-2.5zM12 9.3a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4z";
+            case "smartphone":
+                return "M8.5 3.5h7A2.5 2.5 0 0 1 18 6v12a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 18V6a2.5 2.5 0 0 1 2.5-2.5zM11 17.5h2";
+            case "laptop":
+                return "M6.5 5.5h11a2 2 0 0 1 2 2v8h-15v-8a2 2 0 0 1 2-2zM3 18.5h18";
+            case "flag":
+                return "M6 20.5v-16h11.5l-2.5 4 2.5 4H6";
+            case "palette":
+                return "M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.9 1.6-1.9-.3-1.3.5-2.3 1.8-2.3H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9.3-8.5-9.3zM8 10.5v.2M11.5 7.7v.2M15.5 9v.2M7.8 14.5v.2";
+            case "keyboard":
+                return "M5.5 6h13A2.5 2.5 0 0 1 21 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 15.5v-7A2.5 2.5 0 0 1 5.5 6zM7 10v.1M10.3 10v.1M13.7 10v.1M17 10v.1M8.5 14h7";
+            case "cloud":
+                return "M7.5 18.5a4.3 4.3 0 0 1-.5-8.6 5.5 5.5 0 0 1 10.7 1.2 3.8 3.8 0 0 1-.7 7.4z";
+            case "bank":
+                return "M4 9.5l8-5 8 5zM6 9.5v7M10 9.5v7M14 9.5v7M18 9.5v7M4 19.5h16";
+            case "undo":
+                return "M8.5 5.5l-4 4 4 4M4.5 9.5h9a5 5 0 0 1 0 10H9";
+            case "redo":
+                return "M15.5 5.5l4 4-4 4M19.5 9.5h-9a5 5 0 0 0 0 10H15";
+            case "crop":
+                return "M7.5 3v13.5H21M3 7.5h13.5V21";
+            default:
+                return "";
+        }
+    }
 
     readonly property string pathData: {
         switch (root.name) {
@@ -366,8 +538,8 @@ Item {
                 : root.name === "dot"
                 ? "image://icon/dot/transparent/" + TextUtils.urlEncode(root.color.toString()) + "/1000"
                 : (root.pathData !== ""
-                   ? "image://icon/" + (root.filled ? "f" : "s") + "/" + TextUtils.urlEncode(root.color.toString())
-                     + "/" + TextUtils.urlEncode(root.pathData)
+                   ? "image://icon/" + (root.filled && root.outlineData === "" ? "f" : "s") + "/" + TextUtils.urlEncode(root.color.toString())
+                     + "/" + TextUtils.urlEncode(root.outlineData !== "" ? root.outlineData : root.pathData)
                    : "")
         sourceSize.width: Math.max(1, root.scaledSize)
         sourceSize.height: Math.max(1, root.scaledSize)

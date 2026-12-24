@@ -9,7 +9,6 @@ Rectangle {
     property int iconSize: 18
     property color iconColor: ThemeManager.textColor
     property string tooltip: ""
-    property bool iconFilled: true
     property int tooltipDelay: 350
     property bool highlighted: false
     property bool pressTint: true
@@ -57,7 +56,6 @@ Rectangle {
         name: root.iconName
         size: root.iconSize
         color: root.iconColor
-        filled: root.iconFilled
     }
 
     MouseArea {

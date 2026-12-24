@@ -88,7 +88,7 @@ private slots:
             QCOMPARE(theme.isDarkMode(), false);
             QCOMPARE(theme.railBackgroundColor(), QColor("#005AE0"));
             QCOMPARE(theme.accentColor(), QColor("#0068FF"));
-            QVERIFY(theme.chatBackdropTopColor() != theme.chatBackgroundColor());
+            QCOMPARE(theme.chatBackdropTopColor(), theme.chatBackgroundColor());
             theme.toggleTheme();
             QCOMPARE(theme.themeMode(), int(ThemeManager::DaybreakTheme));
             QCOMPARE(theme.daybreakTone(), int(ThemeManager::DaybreakDark));

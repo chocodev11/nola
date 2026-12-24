@@ -160,7 +160,7 @@ Item {
                     visible: !detail.searchOpen
                     name: detail.emptyIcon
                     size: 16
-                    color: Theme.zaloBlue
+                    color: Theme.activeness
                 }
 
                 ZText {
@@ -201,7 +201,7 @@ Item {
                     iconName: "image"
                     iconSize: 18
                     highlighted: detail.linkPreviews
-                    iconColor: detail.linkPreviews ? Theme.zaloBlue : ThemeManager.textColor
+                    iconColor: detail.linkPreviews ? Theme.activeness : ThemeManager.textColor
                     tooltip: detail.linkPreviews ? I18n.t("Ẩn xem trước link", "Hide link previews")
                                                  : I18n.t("Xem trước tất cả link", "Show link previews")
                     onClicked: detail.linkPreviews = !detail.linkPreviews
@@ -378,7 +378,7 @@ Item {
                                 visible: memberItem.memberRole !== "member"
                                 text: memberItem.memberRole === "owner" ? I18n.t("Trưởng nhóm", "Owner") : I18n.t("Phó nhóm", "Deputy")
                                 font.pixelSize: Theme.fontCaption
-                                color: Theme.zaloBlue
+                                color: Theme.activeness
                             }
                         }
                         Rectangle {

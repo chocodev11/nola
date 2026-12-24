@@ -676,17 +676,17 @@ private slots:
             client.setCurrentNavigationTab("messages");
             shot("chat_" + suffix);
             if (auto* search = window->findChild<QQuickItem*>("sidebarSearchInput")) {
-                QCOMPARE(search->property("fillColor").value<QColor>(), themeMgr.pinnedColor());
+                QCOMPARE(search->property("fillColor").value<QColor>(), themeMgr.inputFillColor());
             } else {
                 QFAIL("sidebarSearchInput missing");
             }
             if (auto* ml = window->findChild<QQuickItem*>("messageList")) {
                 QVERIFY2(ml->property("atYEnd").toBool(), "the chat must open at its end, bottom margin included");
-                QCOMPARE(ml->property("bottomMargin").toDouble(), 5.0);
+                QCOMPARE(ml->property("bottomMargin").toDouble(), 15.0);
                 auto* pill = window->findChild<QQuickItem*>("typingPill");
                 QVERIFY(pill != nullptr);
                 const double pillTop = pill->height() + pill->property("anchors").value<QObject*>()->property("bottomMargin").toDouble();
-                QVERIFY2(pillTop <= 19.0 + 10.0 - 3.0, "the typing pill must fit in the gap under the last row");
+                QVERIFY2(pillTop <= 15.0 + 14.0 - 3.0, "the typing pill must fit in the gap under the last row");
             }
             if (mode == 0) {
                 auto* ml = window->findChild<QQuickItem*>("messageList");
@@ -2237,8 +2237,12 @@ private slots:
             const double railTarget = highContrast ? ThemeManager::kRailDividerContrastHigh : ThemeManager::kRailDividerContrast;
             if (railDivider.alpha() != 255
                 || ThemeManager::contrastRatio(railDivider, tm.railBackgroundColor()) < railTarget - 0.005) return false;
-            for (const QColor& region : {fill, tm.elevatedSurfaceColor(), tm.chatBackgroundColor(), tm.chatChromeColor(),
-                                         tm.chatBubbleTheir(), tm.chatBubbleMine(), tm.inputFillColor(), tm.selectedColor()}) {
+            QList<QColor> regions{fill, tm.elevatedSurfaceColor()};
+            if (highContrast) {
+                regions << tm.chatBackgroundColor() << tm.chatChromeColor() << tm.chatBubbleTheir() << tm.chatBubbleMine()
+                        << tm.inputFillColor() << tm.selectedColor();
+            }
+            for (const QColor& region : std::as_const(regions)) {
                 if (ThemeManager::contrastRatio(border, opaque(region)) < target - 0.005) return false;
             }
             return true;
@@ -2252,9 +2256,11 @@ private slots:
             const double surfaceL = ThemeManager::oklabLightness(tm.surfaceColor());
             const double chatL = ThemeManager::oklabLightness(tm.chatBackgroundColor());
             const double chromeL = ThemeManager::oklabLightness(chrome);
-            return chrome.alpha() == 255 && pinBar.alpha() == 255
-                && std::min(surfaceL, chatL) < chromeL && chromeL < std::max(surfaceL, chatL)
-                && gap(chrome, tm.surfaceColor()) >= 0.015
+            const bool flatChrome = tm.themeMode() == ThemeManager::DaybreakTheme && !tm.isDarkMode();
+            const bool chromePlaced = flatChrome ? chrome == tm.surfaceColor()
+                : std::min(surfaceL, chatL) < chromeL && chromeL < std::max(surfaceL, chatL)
+                      && gap(chrome, tm.surfaceColor()) >= 0.015;
+            return chrome.alpha() == 255 && pinBar.alpha() == 255 && chromePlaced
                 && gap(chrome, tm.chatBackgroundColor()) >= 0.015
                 && ThemeManager::contrastRatio(tm.textColor(), chrome) >= 4.5
                 && ThemeManager::contrastRatio(tm.secondaryTextColor(), chrome) >= 4.5
@@ -3567,7 +3573,7 @@ private slots:
                 QVERIFY(title != nullptr);
                 QVERIFY(qAbs(title->x() + title->width() / 2 - titleBar->width() / 2) <= 1.0);
                 QVERIFY(title != nullptr);
-                QCOMPARE(title->property("font").value<QFont>().pixelSize(), 13);
+                QCOMPARE(title->property("font").value<QFont>().pixelSize(), 14);
                 const int savedMode = themeMgr.themeMode();
                 for (const int mode : {0, 1}) {
                     themeMgr.setThemeMode(mode);
@@ -3824,8 +3830,8 @@ private slots:
                     if (QQuickItem* hit = findFirst(child, pred)) return hit;
                 return nullptr;
             };
-        const QStringList titles{QStringLiteral("Ưu tiên"), QStringLiteral("Chưa đọc"), QStringLiteral("Khác"), QStringLiteral("Nhắn tôi")};
-        const QStringList englishTitles{QStringLiteral("Priority"), QStringLiteral("Unread"), QStringLiteral("Other"), QStringLiteral("Direct")};
+        const QStringList titles{QStringLiteral("Ưu tiên"), QStringLiteral("Chưa đọc"), QStringLiteral("Khác")};
+        const QStringList englishTitles{QStringLiteral("Priority"), QStringLiteral("Unread"), QStringLiteral("Other")};
 
         QStringList report;
         for (const int pct : {80, 90, 100, 110, 125, 150}) {
@@ -3882,6 +3888,17 @@ private slots:
         }
         themeMgr.setInterfaceScalePercent(100);
         QVERIFY2(report.isEmpty(), qPrintable(report.join(QLatin1Char('\n'))));
+
+        const auto directTabShown = [&]() {
+            return findFirst(window->contentItem(), [](QQuickItem* n) {
+                return n->isVisible() && n->property("viewKey").toString() == QLatin1String("direct");
+            }) != nullptr;
+        };
+        QVERIFY(!directTabShown());
+        client.conversationModel()->setViewMode(QStringLiteral("direct"));
+        QTRY_VERIFY(directTabShown());
+        client.conversationModel()->setViewMode(QStringLiteral("normal"));
+        QTRY_VERIFY(!directTabShown());
     }
 
     void testHoverMenusKeepContentWhenPointerEnters() {
@@ -4655,6 +4672,7 @@ private slots:
         };
         clearKeys();
         const auto cleanup = qScopeGuard(clearKeys);
+        QSettings().remove(QStringLiteral("settings/infoPanelDocked"));
 
         ZaloClient client;
         ThemeManager themeMgr;
@@ -4683,6 +4701,7 @@ private slots:
             MessageItem item;
             item.id = QLatin1String(id);
             item.ts = now - secondsAgo * 1000;
+            item.timeStr = QDateTime::fromMSecsSinceEpoch(item.ts).toString(QStringLiteral("HH:mm"));
             item.text = QString::fromUtf8(text);
             item.isMine = sender[0] == 0;
             item.senderName = QString::fromUtf8(sender);
@@ -4709,11 +4728,18 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1180, 1000);
         auto* sidebar = window->findChild<QQuickItem*>(QStringLiteral("sidebar"));
         QVERIFY(sidebar != nullptr);
-        QTRY_COMPARE_WITH_TIMEOUT(sidebar->width(), 358.0, 1000);
+        QTRY_COMPARE_WITH_TIMEOUT(sidebar->width(), 326.0, 1000);
         QCOMPARE(sidebar->property("rowHeight").toInt(), 72);
+        QTRY_VERIFY_WITH_TIMEOUT(window->findChild<QQuickItem*>(QStringLiteral("conversationInfoPanel")) != nullptr, 1000);
         QTest::qWait(400);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_shell_light.png"));
+        client.ui()->toggleConversationInfo();
+        QCOMPARE(client.infoPanelDocked(), false);
+        client.ui()->toggleConversationInfo();
+        QCOMPARE(client.infoPanelDocked(), true);
 
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>(QStringLiteral("settingsRailButton")), "clicked"));
+        QVERIFY(client.ui()->showSettingsModal());
         client.openSettings(QStringLiteral("appearance"));
         const std::function<QQuickItem*(QQuickItem*, const QString&)> find = [&find](QQuickItem* node, const QString& name) -> QQuickItem* {
             if (node->objectName() == name) return node;
@@ -4741,9 +4767,11 @@ private slots:
         QCOMPARE(themeMgr.avatarShape(), int(ThemeManager::AvatarRounded));
         QTRY_COMPARE_WITH_TIMEOUT(sidebar->width(), 430.0, 1000);
         QCOMPARE(sidebar->property("rowHeight").toInt(), 56);
+        QTRY_VERIFY_WITH_TIMEOUT(!client.ui()->showConversationInfo(), 1000);
+        QCOMPARE(client.infoPanelDocked(), true);
         for (int i = 0; i < 3; ++i) QVERIFY(QMetaObject::invokeMethod(item("messageTextLarger"), "clicked"));
-        QCOMPARE(themeMgr.messageTextSize(), 17);
-        QCOMPARE(item("messageTextSizeValue")->property("text").toString(), QStringLiteral("17"));
+        QCOMPARE(themeMgr.messageTextSize(), 18);
+        QCOMPARE(item("messageTextSizeValue")->property("text").toString(), QStringLiteral("18"));
         QTest::qWait(300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_customize_changed.png"));
         client.ui()->closeSettings();
@@ -4758,15 +4786,118 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(item("resetAppearanceButton"), "clicked"));
         QTRY_VERIFY_WITH_TIMEOUT(dialog->property("opened").toBool(), 1000);
         QVERIFY(QMetaObject::invokeMethod(dialog, "accept"));
-        QTRY_COMPARE_WITH_TIMEOUT(sidebar->width(), 358.0, 1000);
+        QTRY_COMPARE_WITH_TIMEOUT(sidebar->width(), 326.0, 1000);
         QCOMPARE(sidebar->property("rowHeight").toInt(), 72);
-        QCOMPARE(themeMgr.messageTextSize(), 14);
+        QCOMPARE(themeMgr.messageTextSize(), 15);
         QCOMPARE(themeMgr.avatarShape(), int(ThemeManager::AvatarCircle));
+        QTRY_VERIFY_WITH_TIMEOUT(client.ui()->showConversationInfo(), 1000);
         client.ui()->closeSettings();
         themeMgr.setDaybreakTone(ThemeManager::DaybreakDark);
         QTest::qWait(400);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_shell_dark.png"));
         themeMgr.setDaybreakTone(ThemeManager::DaybreakAuto);
+    }
+
+    void testBroadcastWindowAndLabelFilters() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setThemeMode(ThemeManager::DaybreakTheme);
+        themeMgr.setDaybreakTone(ThemeManager::DaybreakLight);
+        const auto autoTone = qScopeGuard([&themeMgr]() { themeMgr.setDaybreakTone(ThemeManager::DaybreakAuto); });
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto conversation = [&](const char* id, const char* name, const char* last, int minutesAgo, int members) {
+            ConversationItem item;
+            item.id = QLatin1String(id);
+            item.name = QString::fromUtf8(name);
+            item.lastMessage = QString::fromUtf8(last);
+            item.lastTs = now - minutesAgo * 60000;
+            item.isGroup = members > 0;
+            item.memberCount = members;
+            client.conversationModel()->upsertConversation(item);
+        };
+        client.setFriendsForTesting({QStringLiteral("u-a"), QStringLiteral("u-b"), QStringLiteral("u-c")});
+        conversation("g-a", "Lớp yoga sáng", "Mai học 6 giờ", 2, 18);
+        conversation("u-a", "Cô Hạnh", "Dạ em cảm ơn", 10, 0);
+        conversation("g-b", "Lớp yoga tối", "Có ai đi không?", 25, 22);
+        conversation("u-b", "Quang Huy", "Ok mai gặp", 45, 0);
+        conversation("g-c", "Nhóm dự án", "Linh: đã gửi tệp", 90, 14);
+        conversation("u-c", "Mẹ", "Về sớm nhé con", 120, 0);
+        client.labels()->applyServer(QJsonObject{{"version", 1}, {"labelData", QJsonArray{
+            QJsonObject{{"id", 1}, {"text", "Học viên"}, {"color", "#1BA05A"}, {"offset", 0}, {"conversations", QJsonArray{"g-a", "g-b", "u-a"}}},
+            QJsonObject{{"id", 2}, {"text", "Công việc"}, {"color", "#D91B1B"}, {"offset", 1}, {"conversations", QJsonArray{"g-c"}}}}}});
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1180, 760);
+        QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1180, 1000);
+        const std::function<QQuickItem*(QQuickItem*, const QString&)> find = [&find](QQuickItem* node, const QString& name) -> QQuickItem* {
+            if (node->objectName() == name && node->isVisible()) return node;
+            for (QQuickItem* child : node->childItems()) {
+                if (QQuickItem* hit = find(child, name)) return hit;
+            }
+            return nullptr;
+        };
+        const auto item = [&](const char* name) { return find(window->contentItem(), QLatin1String(name)); };
+
+        QVERIFY(!item("filterStrip"));
+        const int everyone = client.conversationModel()->rowCount();
+        client.conversationModel()->toggleLabelFilter(1);
+        client.conversationModel()->toggleLabelFilter(2);
+        QTRY_VERIFY_WITH_TIMEOUT(item("filterStrip") != nullptr, 1000);
+        QVERIFY(client.conversationModel()->rowCount() < everyone);
+        QTest::qWait(300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_filter_strip.png"));
+        client.conversationModel()->toggleLabelFilter(2);
+        const QStringList filtered = client.conversationModel()->idsInRowRange(0, client.conversationModel()->rowCount() - 1);
+        QVERIFY(!filtered.isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(item("filterStripSend"), "clicked"));
+        QVERIFY(client.broadcast()->isOpen());
+        QCOMPARE(client.broadcast()->presetIds(), filtered);
+        QTRY_VERIFY_WITH_TIMEOUT(item("broadcastModal") != nullptr, 2000);
+        QCOMPARE(item("recipientLabel1")->property("chosen").toBool(), true);
+        QCOMPARE(item("recipientLabel2")->property("chosen").toBool(), false);
+        QCOMPARE(item("broadcastSend")->isEnabled(), false);
+        item("broadcastText")->setProperty("text", QString::fromUtf8("Tuần sau lớp nghỉ thứ Hai, học bù vào Chủ nhật nhé cả nhà."));
+        QTRY_COMPARE(item("broadcastSend")->isEnabled(), true);
+        QTest::qWait(300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_broadcast_light.png"));
+        QVERIFY(QMetaObject::invokeMethod(item("broadcastSend"), "clicked"));
+        QObject* confirm = window->findChild<QObject*>(QStringLiteral("broadcastConfirm"));
+        QVERIFY(confirm != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(confirm->property("opened").toBool(), 1000);
+        QTest::qWait(300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_broadcast_confirm.png"));
+        QVERIFY(QMetaObject::invokeMethod(confirm, "reject"));
+        QVERIFY(!client.broadcast()->running());
+
+        themeMgr.setDaybreakTone(ThemeManager::DaybreakDark);
+        QTest::qWait(400);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_broadcast_dark.png"));
+        Broadcast::Done answer;
+        QVERIFY(client.broadcast()->start(filtered, [&answer](const QString&, Broadcast::Done done) { answer = std::move(done); }));
+        QTRY_VERIFY_WITH_TIMEOUT(item("broadcastStop") != nullptr, 1000);
+        QTest::qWait(300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_broadcast_progress.png"));
+        client.broadcast()->close();
+        QTRY_VERIFY_WITH_TIMEOUT(item("backgroundTaskBanner") != nullptr, 1000);
+        client.broadcast()->stop();
+        std::exchange(answer, {})(true, 0);
+        QVERIFY(!client.broadcast()->running());
+        QCOMPARE(client.broadcast()->unsent(), int(filtered.size()) - 1);
+        client.broadcast()->showProgress();
+        QTRY_VERIFY_WITH_TIMEOUT(item("broadcastResume") != nullptr, 1000);
+        client.broadcast()->close();
+        QTRY_VERIFY_WITH_TIMEOUT(!item("backgroundTaskBanner"), 1000);
     }
 
 };

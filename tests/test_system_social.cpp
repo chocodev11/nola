@@ -1810,9 +1810,10 @@ private slots:
         QVERIFY(window != nullptr);
         window->resize(1040, 680);
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        TestSupport::waitForUiSettled(window, 250);
         const int origThemeMode = themeMgr.themeMode();
         themeMgr.setThemeMode(0);
-        QCOMPARE(themeMgr.borderColor(), themeMgr.popupBorderColor());
+        QVERIFY(themeMgr.borderColor().alpha() <= 0x20);
         QVERIFY(themeMgr.dividerColor().alpha() <= 0x18);
         themeMgr.setThemeMode(origThemeMode);
 
@@ -1927,6 +1928,7 @@ private slots:
         QVERIFY(window != nullptr);
         window->resize(1040, 680);
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 1040, 1000);
+        TestSupport::waitForUiSettled(window, 250);
         if (!client.ui()->showConversationInfo()) client.ui()->toggleConversationInfo();
         QTest::qWait(300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_group_info_long_roster.png"));
@@ -2758,6 +2760,183 @@ private slots:
         sparse.assign(QVariantList{named, named, named, named, named, named}, 4);
         QCOMPARE(sparse.shownCount(), 4);
         QCOMPARE(int(sparse.cells().size()), 4);
+    }
+
+    void testBroadcastSendsOneChatAtATime() {
+        const QString listsKey = QStringLiteral("broadcast/u-fixture");
+        QSettings().remove(listsKey);
+        const auto cleanup = qScopeGuard([&listsKey]() { QSettings().remove(listsKey); });
+
+        QStringList notices;
+        QStringList sentTo;
+        QStringList texts;
+        Broadcast::Done answer;
+        Broadcast::Hooks hooks;
+        hooks.notice = [&notices](const QString& text) { notices << text; };
+        hooks.candidates = []() {
+            QVariantList rows;
+            for (const char* id : {"a", "b", "c", "d", "e", "f"})
+                rows << QVariantMap{{QStringLiteral("id"), QLatin1String(id)}, {QStringLiteral("labelId"), id[0] < 'c' ? 7 : 0}};
+            return rows;
+        };
+        hooks.nameOf = [](const QString& id) { return id.toUpper(); };
+        hooks.account = []() { return QStringLiteral("u-fixture"); };
+        hooks.sendText = [&](const QString& id, const QString& text, Broadcast::Done done) {
+            sentTo << id;
+            texts << text;
+            answer = std::move(done);
+        };
+        Broadcast broadcast(hooks);
+        broadcast.setGapForTesting(0);
+        const auto reply = [&answer](bool ok, int code) { std::exchange(answer, {})(ok, code); };
+
+        QVERIFY(!broadcast.send({QStringLiteral("a")}, QStringLiteral("  ")).isEmpty());
+        QVERIFY(!broadcast.send({QStringLiteral("a")}, QString(4000, QLatin1Char('x'))).isEmpty());
+        QVERIFY(!broadcast.send({QStringLiteral("nobody")}, QStringLiteral("hi")).isEmpty());
+        QVERIFY(!broadcast.running());
+
+        QCOMPARE(broadcast.send({QStringLiteral("a"), QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("nobody")}, QStringLiteral(" hi ")), QString());
+        QCOMPARE(broadcast.total(), 2);
+        QCOMPARE(broadcast.currentName(), QStringLiteral("A"));
+        QTest::qWait(20);
+        QCOMPARE(sentTo, QStringList{QStringLiteral("a")});
+        QVERIFY(!broadcast.start({QStringLiteral("c")}, [](const QString&, Broadcast::Done) {}));
+        reply(true, 0);
+        QTRY_COMPARE(sentTo, (QStringList{QStringLiteral("a"), QStringLiteral("b")}));
+        reply(true, 0);
+        QVERIFY(!broadcast.running());
+        QCOMPARE(broadcast.sent(), 2);
+        QCOMPARE(texts.last(), QStringLiteral("hi"));
+        QVERIFY(notices.last().contains(QStringLiteral("2/2")));
+
+        const QStringList all{QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"), QStringLiteral("d"), QStringLiteral("e")};
+        sentTo.clear();
+        broadcast.send(all, QStringLiteral("hi"));
+        for (int i = 1; i <= 3; ++i) {
+            QTRY_COMPARE(sentTo.size(), i);
+            reply(false, 5);
+        }
+        QVERIFY(!broadcast.running());
+        QCOMPARE(broadcast.unsent(), 5);
+        QTest::qWait(20);
+        QCOMPARE(sentTo.size(), 3);
+
+        broadcast.resume();
+        QCOMPARE(broadcast.total(), 5);
+        reply(false, -1);
+        QTRY_COMPARE(sentTo.size(), 5);
+        broadcast.stop();
+        QVERIFY(broadcast.stopping());
+        reply(true, 0);
+        QVERIFY(!broadcast.running());
+        QCOMPARE(broadcast.sent(), 1);
+        QCOMPARE(broadcast.failed(), 1);
+        QCOMPARE(broadcast.unsent(), 3);
+
+        broadcast.resume();
+        const Broadcast::Done late = answer;
+        broadcast.reset();
+        late(true, 0);
+        QCOMPARE(broadcast.total(), 0);
+        QVERIFY(!broadcast.running());
+
+        QStringList many;
+        for (int i = 0; i <= broadcast.maxRecipients(); ++i) many << QString::number(i);
+        QVERIFY(!broadcast.start(many, [](const QString&, Broadcast::Done) {}));
+
+        broadcast.openForLabel(7);
+        QVERIFY(broadcast.isOpen());
+        QCOMPARE(broadcast.presetIds(), (QStringList{QStringLiteral("a"), QStringLiteral("b")}));
+        broadcast.close();
+        QVERIFY(broadcast.presetIds().isEmpty());
+
+        broadcast.saveList(QStringLiteral("  Hàng  xóm "), {QStringLiteral("a"), QStringLiteral("c")});
+        broadcast.saveList(QStringLiteral("hàng xóm"), {QStringLiteral("b"), QStringLiteral("gone")});
+        QCOMPARE(broadcast.listNames(), QStringList{QStringLiteral("hàng xóm")});
+        QCOMPARE(broadcast.listIds(QStringLiteral("hàng xóm")), QStringList{QStringLiteral("b")});
+        broadcast.removeList(QStringLiteral("hàng xóm"));
+        QVERIFY(broadcast.listNames().isEmpty());
+    }
+
+    void testBroadcastReachesOnlyKnownChatsAndKeepsDrafts() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            static int next = 81000;
+            if (r.target.contains(QStringLiteral("/api/message/sms")) || r.target.contains(QStringLiteral("/api/message/forward"))
+                || r.target.contains(QStringLiteral("/api/message/mforward")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"msgId", QString::number(++next)}});
+            return TestSupport::jsonEnvelope(0, QJsonObject{});
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setFriendsForTesting({QStringLiteral("u-1"), QStringLiteral("u-2")});
+        const auto add = [&client](const char* id, bool group, qint64 ts) {
+            ConversationItem item;
+            item.id = QLatin1String(id);
+            item.name = item.id;
+            item.isGroup = group;
+            item.lastTs = ts;
+            client.conversationModel()->upsertConversation(item);
+        };
+        add("u-1", false, 1700000001000);
+        add("u-2", false, 1700000003000);
+        add("u-stranger", false, 1700000004000);
+        add("g-1", true, 1700000002000);
+
+        QStringList offered;
+        for (const QVariant& row : client.broadcast()->candidates()) offered << row.toMap().value(QStringLiteral("id")).toString();
+        QCOMPARE(offered, (QStringList{QStringLiteral("u-2"), QStringLiteral("g-1"), QStringLiteral("u-1")}));
+
+        client.selectConversation(QStringLiteral("u-1"), QStringLiteral("u-1"), QString());
+        client.setDraft(QStringLiteral("u-1"), QStringLiteral("Fixture draft"));
+        client.broadcast()->setGapForTesting(0);
+        QSignalSpy composerSends(&client, &ZaloClient::messageSent);
+        QCOMPARE(client.broadcast()->send({QStringLiteral("u-1"), QStringLiteral("u-2"), QStringLiteral("u-stranger")}, QStringLiteral("Fixture news")), QString());
+        QTRY_VERIFY_WITH_TIMEOUT(!client.broadcast()->running(), 5000);
+        QCOMPARE(client.broadcast()->sent(), 2);
+        QCOMPARE(api.count(QStringLiteral("/api/message/sms")), 2);
+        QCOMPARE(client.draftFor(QStringLiteral("u-1")), QStringLiteral("Fixture draft"));
+        QCOMPARE(composerSends.count(), 0);
+        QCOMPARE(client.conversationModel()->conversation(QStringLiteral("u-2")).lastMessage.contains(QStringLiteral("Fixture news")), true);
+
+        client.openForwardModal(QStringLiteral("m-none"), QStringLiteral("Fixture preview"));
+        client.sendForwardToMany({QStringLiteral("u-1"), QStringLiteral("u-2")});
+        QVERIFY(!client.ui()->showForwardModal());
+        QTRY_VERIFY_WITH_TIMEOUT(!client.broadcast()->running(), 5000);
+        QCOMPARE(client.broadcast()->total(), 2);
+        QCOMPARE(client.broadcast()->unsent(), 0);
+    }
+
+    void testLabelFiltersCombine() {
+        ConversationModel convs;
+        QList<ConversationItem> items;
+        for (const char* id : {"u-a", "u-b", "u-c", "u-d"}) {
+            ConversationItem item;
+            item.id = QLatin1String(id);
+            item.name = item.id;
+            items << item;
+        }
+        convs.setConversations(items);
+        convs.setCategoryFilter("");
+        convs.applyLabels({{"u-a", QVariantMap{{"id", 4}, {"text", "VIP"}, {"color", "#D91B1B"}}},
+                           {"u-b", QVariantMap{{"id", 5}, {"text", "Nhà"}, {"color", "#1BD91B"}}}});
+        const auto shown = [&convs]() {
+            QStringList ids = convs.idsInRowRange(0, convs.rowCount() - 1);
+            ids.sort();
+            return ids;
+        };
+        convs.toggleLabelFilter(4);
+        QCOMPARE(shown(), QStringList{QStringLiteral("u-a")});
+        convs.toggleLabelFilter(5);
+        QCOMPARE(shown(), (QStringList{QStringLiteral("u-a"), QStringLiteral("u-b")}));
+        convs.toggleLabelFilter(4);
+        convs.toggleLabelFilter(convs.unlabelled());
+        QCOMPARE(shown(), (QStringList{QStringLiteral("u-b"), QStringLiteral("u-c"), QStringLiteral("u-d")}));
+        convs.setLabelFilter(4);
+        QCOMPARE(convs.labelFilters(), QList<int>{4});
+        convs.setLabelFilter(0);
+        QCOMPARE(convs.rowCount(), 4);
     }
 };
 

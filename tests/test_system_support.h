@@ -83,6 +83,7 @@
 #include "core/network/business_tools.h"
 #include "core/network/group_admin.h"
 #include "core/network/hidden_chats.h"
+#include "core/network/broadcast.h"
 #include "core/network/label_manager.h"
 #include "core/network/pin_board.h"
 #include "core/network/update_controller.h"
@@ -184,6 +185,7 @@ inline void systemTestSetup() {
 
 inline void systemTestPerTest() {
     removeOfflineStore();
+    QSettings().setValue("settings/infoPanelDocked", false);
 }
 
 inline void systemTestTeardown() {

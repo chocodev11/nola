@@ -151,7 +151,7 @@ bool ConversationModel::passesFilter(const ConversationItem& item, const QString
     auto typeFiltered = [&]() {
         if (m_hideStrangers && !searching && m_typeFilter != QLatin1String("stranger")
             && strangerId(item.id, item.isGroup) && !isSystemOrOfficial(item)) return true;
-        if (m_labelFilter > 0 && item.labelId != m_labelFilter) return true;
+        if (!m_labelFilters.isEmpty() && !m_labelFilters.contains(item.labelId > 0 ? item.labelId : kUnlabelled)) return true;
         if (m_typeFilter == QLatin1String("group") && !item.isGroup) return true;
         if (m_typeFilter == QLatin1String("direct") && item.isGroup) return true;
         if (m_typeFilter == QLatin1String("friend") && (item.isGroup || !m_friendIds.contains(item.id))) return true;
@@ -593,8 +593,15 @@ void ConversationModel::setTag(const QString& convId, const QString& tag, const 
 }
 
 void ConversationModel::setLabelFilter(int labelId) {
-    if (labelId == m_labelFilter) return;
-    m_labelFilter = labelId;
+    const QList<int> next = labelId == 0 ? QList<int>() : QList<int>{labelId};
+    if (next == m_labelFilters) return;
+    m_labelFilters = next;
+    applyFilter();
+    emit filterChanged();
+}
+
+void ConversationModel::toggleLabelFilter(int labelId) {
+    if (!m_labelFilters.removeOne(labelId)) m_labelFilters.append(labelId);
     applyFilter();
     emit filterChanged();
 }
@@ -768,7 +775,7 @@ void ConversationModel::applyLabels(const QHash<QString, QVariantMap>& labels) {
         item.tag = l.value("text").toString();
         item.tagColor = l.value("color").toString();
     });
-    if (m_labelFilter > 0) applyFilter();
+    if (!m_labelFilters.isEmpty()) applyFilter();
 }
 
 void ConversationModel::setOnlineIds(const QSet<QString>& ids) {
@@ -1002,7 +1009,7 @@ void ConversationModel::clearAll() {
     m_activeCategory = QStringLiteral("priority");
     m_searchQuery.clear();
     m_searchTerms.clear();
-    m_labelFilter = 0;
+    m_labelFilters.clear();
     m_typeFilter = QStringLiteral("all");
     m_viewMode = QStringLiteral("normal");
     m_batchDepth = 0;

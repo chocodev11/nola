@@ -55,7 +55,7 @@ Rectangle {
                 Layout.fillWidth: true
                 visible: settingRow.subtitle.length > 0
                 text: settingRow.subtitle
-                font.pixelSize: Theme.fontCaption
+                font.pixelSize: Theme.fontSmall
                 color: ThemeManager.secondaryTextColor
                 wrapMode: Text.WordWrap
                 elide: Text.ElideMiddle

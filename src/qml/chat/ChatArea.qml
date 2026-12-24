@@ -91,24 +91,25 @@ Rectangle {
     }
     Timer { id: stickyFollowTimer; interval: 0; onTriggered: root.followEndIfSticky() }
     Timer { id: revealSettleTimer; property int row: -1; interval: 0; onTriggered: root.placeRevealedRow(row) }
-    readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(310), width)
-    readonly property bool infoOverlay: ZaloClient.ui.showConversationInfo && (root.compactWindow || width < Theme.dp(660))
+    readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(300), width)
+    readonly property bool infoOverlay: ZaloClient.ui.showConversationInfo && (root.compactWindow || width < Theme.dp(700))
+    readonly property bool infoDockRoom: !root.compactWindow && width >= Theme.dp(780)
+    onInfoDockRoomChanged: ZaloClient.ui.showConversationInfo = root.infoDockRoom && (ZaloClient.infoPanelDocked || ZaloClient.ui.showConversationInfo)
+    Connections {
+        target: ZaloClient.ui
+        function onConversationInfoChanged(): void {
+            if (root.infoDockRoom) ZaloClient.infoPanelDocked = ZaloClient.ui.showConversationInfo;
+        }
+    }
     readonly property real chatColumnWidth: width - (ZaloClient.ui.showConversationInfo && !root.infoOverlay ? root.infoPanelWidth : 0)
     readonly property bool headerSearchOverflow: root.chatColumnWidth < Theme.dp(420)
     readonly property bool headerOverflow: root.compactWindow || root.headerSearchOverflow
     readonly property bool composerOverflow: root.chatColumnWidth < Theme.dp(ZaloClient.currentConversationIsGroup ? 600 : 520)
     readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
     readonly property real composerMinTextHeight: composerLineHeight * 2 + Theme.dp(16)
-    readonly property real composerOneLineHeight: Math.round((composerLineHeight + Theme.dp(16)) * 1.1)
     readonly property bool composerCompact: ZaloClient.composerCompact
     readonly property bool hasComposerDraft: !TextUtils.isBlank(msgInput.text) || !TextUtils.isBlank(msgInput.preeditText) || draftAttachments.count > 0
-    readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 9) + Theme.dp(16)
-    TextMetrics {
-        id: composerHintMetrics
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontComposer
-        text: ZaloClient.composerSendHint
-    }
+    readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 9) + Theme.dp(root.composerCompact ? 20 : 16)
     FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontComposer }
     property alias searchHits: chatSearchBar.hits
     property alias searchCursor: chatSearchBar.cursor
@@ -820,7 +821,7 @@ Rectangle {
             ChatHeaderBar {
                 id: chatHeaderBar
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(56)
+                Layout.preferredHeight: Theme.dp(64)
                 docsOpen: root.docsMode
                 onDocsToggleRequested: {
                     if (!root.docsView && root.showInChatSearch) root.closeSearch();
@@ -993,7 +994,7 @@ Rectangle {
                 readonly property real viewportY: Math.floor(contentY / 120) * 120
                 spacing: 0
                 topMargin: pinBar.visible ? Theme.dp(16) + Theme.dp(56) : Theme.dp(16)
-                bottomMargin: 5
+                bottomMargin: 15
 
                 function scrollMessagesBy(deltaY: real): void {
                     if (messageList.count <= 0) return;
@@ -1211,10 +1212,11 @@ Rectangle {
             objectName: "composerBox"
             visible: ZaloClient.composerLockReason === "" && !selection.selectionMode
             Layout.fillWidth: true
-            readonly property real textAreaHeight: Math.max(root.composerCompact ? root.composerOneLineHeight : root.composerMinTextHeight,
-                                                            Math.min(root.composerMaxTextHeight, msgInput.contentHeight + Theme.dp(16)))
+            readonly property real textAreaHeight: root.composerCompact
+                ? Math.max(Theme.dp(42), Math.min(root.composerMaxTextHeight, msgInput.contentHeight + Theme.dp(20)))
+                : Math.max(root.composerMinTextHeight, Math.min(root.composerMaxTextHeight, msgInput.contentHeight + Theme.dp(16)))
             readonly property real barsHeight: (root.isFormattingActive ? Theme.dp(34) : 0) + (ZaloClient.composerUrgency > 0 ? Theme.dp(26) : 0) + (bankChipBar.visible ? bankChipBar.implicitHeight + Theme.dp(4) : 0)
-            readonly property real calculatedHeight: root.composerCompact ? barsHeight + textAreaHeight + Theme.dp(4) : Theme.dp(32) + 1 + barsHeight + textAreaHeight + Theme.dp(32)
+            readonly property real calculatedHeight: root.composerCompact ? barsHeight + textAreaHeight + Theme.dp(22) : Theme.dp(32) + 1 + barsHeight + textAreaHeight + Theme.dp(32)
             height: calculatedHeight
             implicitHeight: calculatedHeight
             Layout.preferredHeight: calculatedHeight
@@ -1316,9 +1318,9 @@ Rectangle {
                             objectName: "composerAttachButton"
                             visible: root.composerCompact
                             Layout.alignment: Qt.AlignVCenter
-                            Layout.leftMargin: Theme.dp(6)
+                            Layout.leftMargin: Theme.dp(8)
                             iconName: "more_horiz"
-                            iconFilled: false
+                            iconSize: 22
                             onHoveredChanged: {
                                 if (hovered && root.composerCompact && !(root.composerMoreMenuItem && root.composerMoreMenuItem.opened)) root.openComposerMore(attachButton);
                                 else if (!hovered && root.composerMoreMenuItem) root.composerMoreMenuItem.scheduleClose();
@@ -1326,10 +1328,45 @@ Rectangle {
                             onClicked: root.openComposerMore(attachButton)
                         }
 
+                        ZIconButton {
+                            objectName: "composerImageButton"
+                            visible: root.composerCompact && !root.composerOverflow
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.leftMargin: Theme.dp(2)
+                            iconName: "image"
+                            iconSize: 22
+                            tooltip: I18n.t("Gửi hình ảnh", "Send image")
+                            onClicked: imageFileDialog.open()
+                        }
+
+                        ZIconButton {
+                            objectName: "composerFileButton"
+                            visible: root.composerCompact && !root.composerOverflow
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.leftMargin: Theme.dp(2)
+                            iconName: "clip"
+                            iconSize: 22
+                            tooltip: I18n.t("Đính kèm tệp tin", "Attach file")
+                            onClicked: documentFileDialog.open()
+                        }
+
                     Item {
                         id: composerLayer
+                        readonly property int pillMargin: root.composerCompact ? Theme.dp(11) : 0
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        Layout.topMargin: composerLayer.pillMargin
+                        Layout.bottomMargin: composerLayer.pillMargin
+                        Layout.leftMargin: root.composerCompact ? Theme.dp(6) : 0
+                        Layout.rightMargin: root.composerCompact ? Theme.dp(6) : 0
+
+                        Rectangle {
+                            objectName: "composerPill"
+                            anchors.fill: parent
+                            visible: root.composerCompact
+                            radius: Theme.dp(21)
+                            color: ThemeManager.inputFillColor
+                        }
 
                         MouseArea {
                             objectName: "msgInputPadding"
@@ -1342,25 +1379,11 @@ Rectangle {
                             }
                         }
 
-                        Text {
-                            id: composerHintLabel
-                            visible: root.composerCompact && msgInput.length === 0 && msgInput.preeditText === ""
-                                && composerLayer.width > composerHintMetrics.advanceWidth + Theme.dp(24)
-                            x: flickArea.x
-                            y: flickArea.y + msgInput.cursorRectangle.y
-                            height: msgInput.cursorRectangle.height
-                            verticalAlignment: Text.AlignVCenter
-                            text: composerHintMetrics.text
-                            color: ThemeManager.placeholderColor
-                            font: msgInput.font
-                            textFormat: Text.PlainText
-                        }
-
                         Flickable {
                             id: flickArea
                             anchors.fill: parent
-                            anchors.leftMargin: Theme.dp(12)
-                            anchors.rightMargin: Theme.dp(12)
+                            anchors.leftMargin: root.composerCompact ? Theme.dp(16) : Theme.dp(12)
+                            anchors.rightMargin: root.composerCompact ? Theme.dp(42) : Theme.dp(12)
                             transform: Translate { id: composerShift }
                             SequentialAnimation {
                                 id: composerShake
@@ -1379,7 +1402,7 @@ Rectangle {
                             T.ScrollBar.vertical: ZScrollBar {
                                 objectName: "composerScrollBar"
                                 parent: composerLayer
-                                x: composerLayer.width - width
+                                x: composerLayer.width - width - (root.composerCompact ? Theme.dp(38) : 0)
                                 y: flickArea.y
                                 height: flickArea.height
                                 visible: flickArea.contentHeight > flickArea.height + 1
@@ -1419,9 +1442,8 @@ Rectangle {
                                 onSelectionEndChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
                                 padding: 0
                                 background: null
-                                placeholderText: root.composerCompact
-                                    ? ""
-                                    : I18n.t("Nhập @, tin nhắn tới ", "Type @, message to ") + ZaloClient.currentConversationName
+                                placeholderText: composerLayer.width < Theme.dp(290) ? I18n.t("Nhập tin nhắn", "Type a message")
+                                                 : I18n.t("Nhập @, tin nhắn tới ", "Type @, message to ") + ZaloClient.currentConversationName
                                 placeholderTextColor: ThemeManager.placeholderColor
 
                                 Keys.onPressed: function(event: KeyEvent): void {
@@ -1537,6 +1559,22 @@ Rectangle {
                             }
                         }
 
+                        ZIconButton {
+                            id: emojiButton
+                            objectName: "composerEmojiButton"
+                            visible: root.composerCompact
+                            anchors.right: composerLayer.right
+                            anchors.bottom: composerLayer.bottom
+                            anchors.margins: Theme.dp(5)
+                            iconName: "sticker"
+                            iconSize: 22
+                            onHoveredChanged: {
+                                if (hovered && root.composerCompact && !root.emojiPickerOpen) root.openEmojiPicker(0);
+                                else if (!hovered && root.emojiPickerOpen) emojiLeaveTimer.restart();
+                            }
+                            onClicked: root.openEmojiPicker(0)
+                        }
+
                         ChatGifSuggestPopup {
                             count: suggest.count
                             mode: suggest.mode
@@ -1561,23 +1599,10 @@ Rectangle {
                         }
                     }
 
-                        ZIconButton {
-                            id: emojiButton
-                            objectName: "composerEmojiButton"
-                            visible: root.composerCompact
-                            Layout.alignment: Qt.AlignVCenter
-                            iconName: "sticker"
-                            onHoveredChanged: {
-                                if (hovered && root.composerCompact && !root.emojiPickerOpen) root.openEmojiPicker(0);
-                                else if (!hovered && root.emojiPickerOpen) emojiLeaveTimer.restart();
-                            }
-                            onClicked: root.openEmojiPicker(0)
-                        }
-
                         ComposerSendButtons {
                             visible: root.composerCompact
                             Layout.alignment: Qt.AlignVCenter
-                            Layout.rightMargin: Theme.dp(6)
+                            Layout.rightMargin: Theme.dp(12)
                             hasDraft: root.hasComposerDraft
                             onSendRequested: root.sendComposer()
                         }
@@ -1617,7 +1642,7 @@ Rectangle {
         visible: active
         z: 4
         anchors.top: root.top
-        anchors.topMargin: Theme.dp(56)
+        anchors.topMargin: Theme.dp(64)
         anchors.bottom: root.bottom
         anchors.left: root.left
         anchors.right: root.right

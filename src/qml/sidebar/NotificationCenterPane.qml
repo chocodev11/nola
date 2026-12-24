@@ -32,20 +32,6 @@ Rectangle {
         root.closeRequested();
     }
 
-    component LayerDivider: Item {
-        width: 1
-        height: tabRow.height
-
-        Rectangle {
-            antialiasing: true
-            anchors.centerIn: parent
-            width: 1
-            height: Theme.dp(12)
-            color: ThemeManager.borderColor
-            opacity: 0.85
-        }
-    }
-
     onVisibleChanged: {
         if (root.visible) ZaloClient.notificationCenter.refresh();
     }
@@ -110,7 +96,7 @@ Rectangle {
             Row {
                 id: tabRow
                 height: tabFlick.height
-                spacing: Theme.dp(8)
+                spacing: Theme.dp(16)
 
                 LayerTab {
                     objectName: "notificationTab_reminder"
@@ -119,8 +105,6 @@ Rectangle {
                     onClicked: ZaloClient.notificationCenter.toggleFilter("reminder")
                 }
 
-                LayerDivider {}
-
                 LayerTab {
                     objectName: "notificationTab_friendRequest"
                     title: root.labelFor("friendRequest")
@@ -128,16 +112,12 @@ Rectangle {
                     onClicked: ZaloClient.notificationCenter.toggleFilter("friendRequest")
                 }
 
-                LayerDivider {}
-
                 LayerTab {
                     objectName: "notificationTab_missedCall"
                     title: root.labelFor("missedCall")
                     selected: ZaloClient.notificationCenter.filter === "missedCall"
                     onClicked: ZaloClient.notificationCenter.toggleFilter("missedCall")
                 }
-
-                LayerDivider {}
 
                 LayerTab {
                     objectName: "notificationTab_reaction"

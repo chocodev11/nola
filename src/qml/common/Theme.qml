@@ -55,16 +55,16 @@ QtObject {
         return Math.max(12, Math.round(px * root.uiScale));
     }
 
-    readonly property int fontMicro: Math.max(8, Math.round(9 * root.uiScale))
-    readonly property int fontTiny: Math.max(8, Math.round(10 * root.uiScale))
-    readonly property int fontCaption: Math.max(8, Math.round(11 * root.uiScale))
-    readonly property int fontSmall: Math.max(9, Math.round(12 * root.uiScale))
-    readonly property int fontBody: Math.max(10, Math.round(13 * root.uiScale))
-    readonly property int fontBodyLarge: Math.max(11, Math.round(14 * root.uiScale))
+    readonly property int fontMicro: Math.max(8, Math.round(11 * root.uiScale))
+    readonly property int fontTiny: Math.max(8, Math.round(11 * root.uiScale))
+    readonly property int fontCaption: Math.max(8, Math.round(12 * root.uiScale))
+    readonly property int fontSmall: Math.max(9, Math.round(13 * root.uiScale))
+    readonly property int fontBody: Math.max(10, Math.round(14 * root.uiScale))
+    readonly property int fontBodyLarge: Math.max(11, Math.round(15 * root.uiScale))
     readonly property int fontMessage: Math.max(10, Math.round(ThemeManager.messageTextSize * root.uiScale))
-    readonly property int fontComposer: Math.max(10, Math.round((ThemeManager.messageTextSize + 1) * root.uiScale))
-    readonly property int fontSubtitle: Math.max(11, Math.round(15 * root.uiScale))
-    readonly property int fontTitle: Math.max(12, Math.round(16 * root.uiScale))
+    readonly property int fontComposer: root.fontMessage
+    readonly property int fontSubtitle: Math.max(11, Math.round(16 * root.uiScale))
+    readonly property int fontTitle: Math.max(12, Math.round(17 * root.uiScale))
     readonly property int fontTitleLarge: Math.max(13, Math.round(18 * root.uiScale))
     readonly property int fontHeadline: Math.max(14, Math.round(20 * root.uiScale))
     readonly property int fontEmojiPicker: emojiPx(22)
@@ -73,8 +73,8 @@ QtObject {
     readonly property int fontEmojiStrike: emojiPx(36)
 
     readonly property int railWidth: dp(64)
-    readonly property int sidebarWidth: dp(ThemeManager.listWidth === 0 ? 300 : (ThemeManager.listWidth === 2 ? 430 : 358))
-    readonly property int sidebarMaxWidth: Math.max(dp(390), root.sidebarWidth)
+    readonly property int sidebarWidth: dp(ThemeManager.listWidth === 0 ? 300 : (ThemeManager.listWidth === 2 ? 430 : 326))
+    readonly property int sidebarMaxWidth: Math.max(dp(360), root.sidebarWidth)
     readonly property int listRowHeight: dp(ThemeManager.listDensity === 0 ? 56 : (ThemeManager.listDensity === 2 ? 84 : 72))
     readonly property int listAvatarSize: ThemeManager.listDensity === 0 ? 40 : (ThemeManager.listDensity === 2 ? 56 : 48)
 
@@ -91,7 +91,7 @@ QtObject {
     readonly property int radiusSmall: corner(8)
     readonly property int radiusMedium: corner(12)
     readonly property int radiusLarge: corner(18)
-    readonly property int bubbleRadius: corner(14)
+    readonly property int bubbleRadius: corner(12)
     readonly property int bubbleJoinRadius: corner(5)
     readonly property int radiusRound: 999
 

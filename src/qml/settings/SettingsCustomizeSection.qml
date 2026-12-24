@@ -150,7 +150,7 @@ ColumnLayout {
             anchors.top: previewCard.top
             anchors.bottom: previewCard.bottom
             anchors.margins: 1
-            width: previewListPane.visible ? Math.round(previewCard.width * Theme.sidebarWidth / Theme.dp(860)) : 0
+            width: previewListPane.visible ? Math.round(previewCard.width * Theme.sidebarWidth / Theme.dp(760)) : 0
             topLeftRadius: previewCard.radius - 1
             bottomLeftRadius: previewCard.radius - 1
             color: ThemeManager.surfaceColor
@@ -220,7 +220,7 @@ ColumnLayout {
         ChoiceCard {
             objectName: "listDensity"
             title: I18n.t("Khoảng cách danh sách chat", "Chat list spacing")
-            options: [I18n.t("Gọn", "Compact"), I18n.t("Vừa", "Normal"), I18n.t("Thoáng", "Roomy")]
+            options: [I18n.t("Gọn", "Tight"), I18n.t("Vừa", "Normal"), I18n.t("Thoáng", "Roomy")]
             current: ThemeManager.listDensity
             onChosen: function(index: int): void { ThemeManager.listDensity = index; }
         }

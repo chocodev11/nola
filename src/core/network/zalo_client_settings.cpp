@@ -228,6 +228,13 @@ void ZaloClient::setComposerCompact(bool val) {
     }
 }
 
+void ZaloClient::setInfoPanelDocked(bool val) {
+    if (m_infoPanelDocked != val) {
+        m_infoPanelDocked = val;
+        setPref(QStringLiteral("settings/infoPanelDocked"), m_infoPanelDocked, &ZaloClient::settingsChanged);
+    }
+}
+
 void ZaloClient::setSendKey(const QString& key) {
     const QString normalized = key == QLatin1String("ctrlEnter") ? key : QStringLiteral("enter");
     if (m_sendKey == normalized) return;
@@ -680,8 +687,8 @@ QVariantMap ZaloClient::windowGeometry() const {
                         && settings.contains(QStringLiteral("window/y"));
     int x = settings.value(QStringLiteral("window/x"), -1).toInt();
     int y = settings.value(QStringLiteral("window/y"), -1).toInt();
-    int w = qMax(480, settings.value(QStringLiteral("window/width"), 1040).toInt());
-    int h = qMax(440, settings.value(QStringLiteral("window/height"), 680).toInt());
+    int w = qMax(480, settings.value(QStringLiteral("window/width"), 1200).toInt());
+    int h = qMax(440, settings.value(QStringLiteral("window/height"), 720).toInt());
     const bool maximized = settings.value(QStringLiteral("window/maximized"), false).toBool();
 
     QScreen* screen = nullptr;

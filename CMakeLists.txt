@@ -472,6 +472,8 @@ set(ZALOS_APP_SOURCES
     src/core/network/service_hooks.h
     src/core/network/group_admin.h
     src/core/network/group_admin.cpp
+    src/core/network/broadcast.h
+    src/core/network/broadcast.cpp
     src/core/network/label_manager.h
     src/core/network/label_manager.cpp
     src/core/network/business_tools.h
@@ -589,6 +591,7 @@ qt_add_qml_module(zalos_app
         src/qml/sidebar/ConversationSelection.qml
         src/qml/sidebar/BackgroundTaskBanner.qml
         src/qml/sidebar/SidebarFilterMenus.qml
+        src/qml/sidebar/SidebarFilterStrip.qml
         src/qml/sidebar/SidebarSearchHitDelegate.qml
         src/qml/sidebar/SidebarSearchResults.qml
         src/qml/sidebar/ConversationRow.qml
@@ -610,6 +613,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatHeaderBar.qml
         src/qml/chat/ChatPinOverlay.qml
         src/qml/chat/ChatSearchBar.qml
+        src/qml/chat/ChatSenderName.qml
         src/qml/chat/ChatMessageRow.qml
         src/qml/chat/ChatQuickMessagePopup.qml
         src/qml/chat/DrawingBackgroundPopup.qml
@@ -631,6 +635,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatMapPickerMenu.qml
         src/qml/chat/ChatMediaRunGrid.qml
         src/qml/chat/ChatMessageStatusRow.qml
+        src/qml/chat/ChatMessageTime.qml
         src/qml/chat/ChatPhotoBubble.qml
         src/qml/chat/ChatPinBar.qml
         src/qml/chat/ChatQuickReactButton.qml
@@ -647,6 +652,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ComposerUrgencyChip.qml
         src/qml/chat/ConversationInfoEditDialog.qml
         src/qml/chat/InfoMembersSection.qml
+        src/qml/chat/InfoSectionBand.qml
         src/qml/chat/InfoSectionHeader.qml
         src/qml/chat/InfoSharedPreviews.qml
         src/qml/chat/ReactionDetailsPopup.qml
@@ -707,6 +713,8 @@ qt_add_qml_module(zalos_app
         src/qml/modals/UserProfileMutualGroups.qml
         src/qml/modals/UserProfileFooter.qml
         src/qml/modals/LabelMembersModal.qml
+        src/qml/modals/BroadcastModal.qml
+        src/qml/modals/RecipientChips.qml
         src/qml/modals/AddToGroupsPopup.qml
         src/qml/modals/MyDocsProfileModal.qml
         src/qml/common/ZConfirmDialog.qml
@@ -949,7 +957,9 @@ install(FILES assets/icons/${APP_SLUG}.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
 )
 
-install(FILES assets/fonts/TwemojiMozilla.ttf assets/fonts/TwemojiMozilla-CC-BY-4.0.txt assets/fonts/NotoSans-VF.ttf assets/fonts/NotoSans-OFL.txt
+install(FILES assets/fonts/TwemojiMozilla.ttf assets/fonts/TwemojiMozilla-CC-BY-4.0.txt
+    assets/fonts/BeVietnamPro-Regular.ttf assets/fonts/BeVietnamPro-Italic.ttf assets/fonts/BeVietnamPro-Medium.ttf
+    assets/fonts/BeVietnamPro-SemiBold.ttf assets/fonts/BeVietnamPro-Bold.ttf assets/fonts/BeVietnamPro-OFL.txt
     DESTINATION ${CMAKE_INSTALL_DATADIR}/${APP_SLUG}/fonts
 )
 

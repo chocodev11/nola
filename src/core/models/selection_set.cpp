@@ -1,5 +1,6 @@
 #include "selection_set.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace Zalos::Core::Models {
@@ -57,6 +58,16 @@ bool SelectionSet::remove(const QString& id) {
     if (id.isEmpty() || m_ids.erase(id) == 0) return false;
     emit changed();
     return true;
+}
+
+bool SelectionSet::containsAll(const QStringList& ids) const {
+    return !ids.isEmpty() && std::all_of(ids.begin(), ids.end(), [this](const QString& id) { return contains(id); });
+}
+
+void SelectionSet::removeAll(const QStringList& ids) {
+    size_t removed = 0;
+    for (const QString& id : ids) removed += m_ids.erase(id);
+    if (removed > 0) emit changed();
 }
 
 void SelectionSet::clear() {

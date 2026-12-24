@@ -25,6 +25,7 @@
 #include <QThreadPool>
 #include <QUuid>
 
+#include <algorithm>
 #include <functional>
 
 namespace Zalos::Core::Network {
@@ -529,6 +530,28 @@ QVariantList ZaloClient::labelMemberCandidates() const {
                                 {QStringLiteral("avatar"), item.avatarUrl},
                                 {QStringLiteral("isGroup"), item.isGroup},
                                 {QStringLiteral("labelId"), item.labelId}});
+    }
+    return rows;
+}
+
+QVariantList ZaloClient::broadcastCandidates() const {
+    const bool revealHidden = m_conversationModel->hiddenPinReveal();
+    QVector<const Models::ConversationItem*> chats;
+    const QString cloudId = myCloudId();
+    for (const Models::ConversationItem& item : m_conversationModel->conversations()) {
+        if (item.id == cloudId || m_conversationModel->isOfficialConversation(item) || m_conversationModel->isStrangerConversation(item)
+            || isThreadReadOnly(item.id) || (!revealHidden && isConversationHidden(item.id))) continue;
+        chats.append(&item);
+    }
+    std::sort(chats.begin(), chats.end(), [](const Models::ConversationItem* a, const Models::ConversationItem* b) { return a->lastTs > b->lastTs; });
+    QVariantList rows;
+    rows.reserve(chats.size());
+    for (const Models::ConversationItem* item : std::as_const(chats)) {
+        rows.append(QVariantMap{{QStringLiteral("id"), item->id},
+                                {QStringLiteral("name"), item->name},
+                                {QStringLiteral("avatar"), item->avatarUrl},
+                                {QStringLiteral("isGroup"), item->isGroup},
+                                {QStringLiteral("labelId"), item->labelId}});
     }
     return rows;
 }

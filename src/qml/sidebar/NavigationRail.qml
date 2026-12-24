@@ -119,6 +119,7 @@ Rectangle {
         required property LabelView row
         property bool active: false
         signal clicked()
+        signal addRequested()
         signal contextRequested(Item source)
 
         Layout.alignment: Qt.AlignHCenter
@@ -244,6 +245,7 @@ Rectangle {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: function(mouse: MouseEvent) {
                 if (mouse.button === Qt.RightButton) folder.contextRequested(folder);
+                else if (mouse.modifiers & Qt.ControlModifier) folder.addRequested();
                 else folder.clicked();
             }
         }
@@ -299,21 +301,12 @@ Rectangle {
             icon: "rail_chat"
             activeIcon: "rail_chat_on"
             tip: I18n.t("Tin nhắn", "Messages")
-            active: root.currentTab === "messages" && (!root.foldersShown || ZaloClient.conversationModel.labelFilter === 0)
+            active: root.currentTab === "messages" && (!root.foldersShown || ZaloClient.conversationModel.labelFilters.length === 0)
                     && !(ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === ZaloClient.myCloudId)
             badge: ZaloClient.conversationModel.totalUnreadCount
             onClicked: {
                 ZaloClient.openMessagesTab();
                 if (root.foldersShown) ZaloClient.conversationModel.setLabelFilter(0);
-            }
-        }
-
-        RailButton {
-            icon: "rail_docs"
-            tip: I18n.t("Tài liệu của tôi", "My Documents")
-            active: root.currentTab === "cloud" || (root.currentTab === "messages" && ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === ZaloClient.myCloudId)
-            onClicked: {
-                ZaloClient.openMyCloud();
             }
         }
 
@@ -328,26 +321,6 @@ Rectangle {
                 if (ZaloClient.contactModel.activeCategory === "") {
                     ZaloClient.contactModel.setCategoryFilter("friends");
                 }
-            }
-        }
-
-        RailButton {
-            id: snipButton
-            icon: "rail_snip"
-            outline: true
-            tip: I18n.t("Chụp màn hình", "Capture screenshot") + (ZaloClient.screenshotShortcut.count > 0 ? " (" + ZaloClient.screenshotShortcut.primary + ")" : "")
-            active: snipMenu.opened
-            onHoveredChanged: {
-                if (root.clickOnlyMenus) return;
-                if (hovered) {
-                    if (!snipMenu.opened) snipMenu.open();
-                } else {
-                    snipMenu.scheduleClose();
-                }
-            }
-            onClicked: {
-                if (root.clickOnlyMenus) snipMenu.toggle();
-                else if (!snipMenu.opened) snipMenu.open();
             }
         }
 
@@ -380,12 +353,16 @@ Rectangle {
                         id: labelFolderItem
                         required property LabelView modelData
                         row: modelData
-                        active: ZaloClient.currentNavigationTab === "messages" && ZaloClient.conversationModel.labelFilter === modelData.id
+                        active: ZaloClient.currentNavigationTab === "messages" && ZaloClient.conversationModel.labelFilters.includes(modelData.id)
                         onContextRequested: function(source: Item) { root.openLabelMenu(source, labelFolderItem.row); }
                         onClicked: {
-                            const exit = ZaloClient.currentNavigationTab === "messages" && ZaloClient.conversationModel.labelFilter === modelData.id;
+                            const alone = labelFolderItem.active && ZaloClient.conversationModel.labelFilters.length === 1;
                             ZaloClient.setCurrentNavigationTab("messages");
-                            ZaloClient.conversationModel.setLabelFilter(exit ? 0 : modelData.id);
+                            ZaloClient.conversationModel.setLabelFilter(alone ? 0 : modelData.id);
+                        }
+                        onAddRequested: {
+                            ZaloClient.setCurrentNavigationTab("messages");
+                            ZaloClient.conversationModel.toggleLabelFilter(modelData.id);
                         }
                     }
                 }
@@ -402,6 +379,35 @@ Rectangle {
             badge: 0
             onClicked: {
                 ZaloClient.setCurrentNavigationTab("kiki");
+            }
+        }
+
+        RailButton {
+            icon: "rail_docs"
+            tip: I18n.t("Tài liệu của tôi", "My Documents")
+            active: root.currentTab === "cloud" || (root.currentTab === "messages" && ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === ZaloClient.myCloudId)
+            onClicked: {
+                ZaloClient.openMyCloud();
+            }
+        }
+
+        RailButton {
+            id: snipButton
+            icon: "rail_snip"
+            outline: true
+            tip: I18n.t("Chụp màn hình", "Capture screenshot") + (ZaloClient.screenshotShortcut.count > 0 ? " (" + ZaloClient.screenshotShortcut.primary + ")" : "")
+            active: snipMenu.opened
+            onHoveredChanged: {
+                if (root.clickOnlyMenus) return;
+                if (hovered) {
+                    if (!snipMenu.opened) snipMenu.open();
+                } else {
+                    snipMenu.scheduleClose();
+                }
+            }
+            onClicked: {
+                if (root.clickOnlyMenus) snipMenu.toggle();
+                else if (!snipMenu.opened) snipMenu.open();
             }
         }
 
@@ -424,6 +430,14 @@ Rectangle {
                 if (root.clickOnlyMenus) bizMenu.toggle();
                 else if (!bizMenu.opened) bizMenu.open();
             }
+        }
+
+        RailButton {
+            objectName: "settingsRailButton"
+            icon: "settings"
+            tip: I18n.t("Cài đặt", "Settings")
+            active: ZaloClient.ui.showSettingsModal
+            onClicked: ZaloClient.openSettings("general")
         }
     }
 
@@ -473,6 +487,16 @@ Rectangle {
             }
 
             ZMenuDivider {}
+
+            ZMenuRow {
+                objectName: "labelMenuSend"
+                icon: "send"
+                label: I18n.t("Gửi tin cho cả thẻ", "Message everyone here")
+                onTriggered: {
+                    labelMenu.close();
+                    ZaloClient.broadcast.openForLabel(root.labelMenuLabelId);
+                }
+            }
 
             ZMenuRow {
                 objectName: "labelMenuEdit"
@@ -646,7 +670,7 @@ Rectangle {
         objectName: "snipMenu"
         x: root.width + Theme.dp(6)
         sideOffset: root.width + Theme.dp(6)
-        y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y))
+        y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y - height / 2))
 
         ZHoverCloseTimer {
             id: snipLeaveTimer

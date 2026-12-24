@@ -7,6 +7,7 @@
 #include "network/bank_directory.h"
 #include "network/business_tools.h"
 #include "network/hidden_chats.h"
+#include "network/broadcast.h"
 #include "network/label_manager.h"
 #include "network/pin_board.h"
 #include "network/sticker_store.h"
@@ -1218,37 +1219,36 @@ void ZaloClient::sendForwardToMany(const QStringList& targets) {
     const QStringList msgIds = m_ui->forwardSourceMsgIds();
     const QString cardUid = m_ui->forwardCardUid();
     const QString filePath = m_ui->forwardFilePath();
-    m_ui->closeForwardModal();
-    auto queue = std::make_shared<QStringList>(targets);
-    auto step = std::make_shared<std::function<void()>>();
-    const std::weak_ptr<std::function<void()>> weakStep = step;
-    QPointer<ZaloClient> guard(this);
-    *step = [guard, queue, weakStep, mode, msgId, msgIds, cardUid, filePath]() {
-        if (!guard || queue->isEmpty()) return;
-        const QString target = queue->takeFirst();
-        if (mode == QLatin1String("card")) guard->sendContactCard(target, cardUid, QString());
-        else if (mode == QLatin1String("qrImage")) guard->sendFileToConversation(target, filePath);
-        else if (mode == QLatin1String("messages")) guard->forwardMessageIdsTo(target, msgIds);
-        else if (mode == QLatin1String("share")) guard->shareMessage(target, msgId);
-        else guard->forwardMessage(target, msgId);
-        if (queue->isEmpty()) return;
-        if (const auto next = weakStep.lock()) QTimer::singleShot(400, guard, [next]() { (*next)(); });
-    };
-    (*step)();
+    const bool started = m_broadcast->start(targets, [this, mode, msgId, msgIds, cardUid, filePath](const QString& target, Broadcast::Done done) {
+        const auto settled = [done](bool ok) { done(ok, ok ? 0 : -1); };
+        if (mode == QLatin1String("card")) {
+            startContactCard(target, cardUid, QString(), QString(), settled);
+        } else if (mode == QLatin1String("qrImage")) {
+            sendFileToConversation(target, filePath);
+            settled(true);
+        } else if (mode == QLatin1String("messages")) {
+            forwardMessageIdsTo(target, msgIds, settled);
+        } else {
+            sendForward(target, msgId, false, settled, mode == QLatin1String("share"));
+        }
+    });
+    if (started) m_ui->closeForwardModal();
 }
 
-void ZaloClient::forwardMessageIdsTo(const QString& targetThreadId, const QStringList& ids) {
+void ZaloClient::forwardMessageIdsTo(const QString& targetThreadId, const QStringList& ids, std::function<void(bool ok)> done) {
     QPointer<ZaloClient> guard(this);
     if (targetThreadId.isEmpty() || ids.isEmpty()) {
+        if (done) done(false);
         emit forwardResult(targetThreadId, false);
         return;
     }
     auto index = std::make_shared<int>(0);
     auto succeeded = std::make_shared<int>(0);
     auto step = std::make_shared<std::function<void()>>();
-    *step = [guard, ids, targetThreadId, index, succeeded, step]() {
+    *step = [guard, ids, targetThreadId, index, succeeded, step, done]() {
         if (!guard) return;
         if (*index >= ids.size()) {
+            if (done) done(*succeeded > 0);
             emit guard->forwardResult(targetThreadId, *succeeded > 0);
             return;
         }

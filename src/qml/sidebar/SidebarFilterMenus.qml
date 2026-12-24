@@ -65,7 +65,7 @@ ZPopupMenu {
                 icon: "chat"
                 checkable: true
                 label: I18n.t("Tất cả hội thoại", "All conversations")
-                checked: ZaloClient.conversationModel.labelFilter === 0
+                checked: ZaloClient.conversationModel.labelFilters.length === 0
                 onTriggered: { ZaloClient.conversationModel.setLabelFilter(0); typeFilterMenu.close(); }
             }
             Repeater {
@@ -77,9 +77,19 @@ ZPopupMenu {
                     checkable: true
                     dotColor: labelRow.modelData.dotColor
                     label: labelRow.modelData.text
-                    checked: ZaloClient.conversationModel.labelFilter === labelRow.modelData.id
-                    onTriggered: { ZaloClient.conversationModel.setLabelFilter(labelRow.modelData.id); typeFilterMenu.close(); }
+                    shortcut: labelRow.modelData.count > 0 ? "" + labelRow.modelData.count : ""
+                    checked: ZaloClient.conversationModel.labelFilters.includes(labelRow.modelData.id)
+                    onTriggered: ZaloClient.conversationModel.toggleLabelFilter(labelRow.modelData.id)
                 }
+            }
+            ZMenuRow {
+                objectName: "labelFilterNone"
+                visible: ZaloClient.labelRows.count > 0
+                icon: "tag"
+                checkable: true
+                label: I18n.t("Chưa gắn thẻ", "No label")
+                checked: ZaloClient.conversationModel.labelFilters.includes(ZaloClient.conversationModel.unlabelled)
+                onTriggered: ZaloClient.conversationModel.toggleLabelFilter(ZaloClient.conversationModel.unlabelled)
             }
             ZMenuDivider {}
             ZMenuRow {
@@ -133,6 +143,17 @@ ZPopupMenu {
                 onTriggered: { ZaloClient.conversationModel.setTypeFilter("stranger"); typeFilterMenu.close(); }
             }
             ZMenuDivider {}
+            ZMenuRow {
+                objectName: "viewModeDirect"
+                icon: "mention"
+                checkable: true
+                label: I18n.t("Nhắn riêng và nhắc tên tôi", "Direct and mentions")
+                checked: ZaloClient.conversationModel.viewMode === "direct"
+                onTriggered: {
+                    ZaloClient.conversationModel.setViewMode(ZaloClient.conversationModel.viewMode === "direct" ? "normal" : "direct");
+                    typeFilterMenu.close();
+                }
+            }
             ZMenuRow {
                 objectName: "markAllReadRow"
                 enabled: ZaloClient.conversationModel.totalUnreadCount > 0

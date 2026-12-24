@@ -52,10 +52,10 @@ cp -a %{zalos_stage}/. %{buildroot}/
 %license /usr/share/licenses/nola/LICENSE
 %license /usr/share/licenses/nola/THIRD_PARTY_NOTICES.md
 %license /usr/share/licenses/nola/licenses/*
-%license /usr/share/nola/fonts/NotoSans-OFL.txt
+%license /usr/share/nola/fonts/BeVietnamPro-OFL.txt
 %license /usr/share/nola/fonts/TwemojiMozilla-CC-BY-4.0.txt
 /usr/share/applications/nola.desktop
 /usr/share/icons/hicolor/scalable/apps/nola.svg
 /usr/share/metainfo/io.github.chocodev11.nola.metainfo.xml
 /usr/share/nola/fonts/TwemojiMozilla.ttf
-/usr/share/nola/fonts/NotoSans-VF.ttf
+/usr/share/nola/fonts/BeVietnamPro-*.ttf

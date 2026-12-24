@@ -178,7 +178,7 @@ Rectangle {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.dp(56)
+                    Layout.preferredHeight: Theme.dp(64)
                     Layout.leftMargin: Theme.dp(16)
                     Layout.rightMargin: Theme.dp(12)
                     spacing: Theme.dp(4)
@@ -187,7 +187,7 @@ Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.dp(36)
                         cornerRadius: Theme.dp(18)
-                        fillColor: ThemeManager.pinnedColor
+                        fillColor: ThemeManager.inputFillColor
                         focusFillColor: ThemeManager.surfaceColor
                         idleBorderColor: "transparent"
                         iconSize: 16
@@ -283,7 +283,7 @@ Rectangle {
                 Rectangle {
                     id: detailHeader
                     Layout.fillWidth: true
-                    implicitHeight: Math.max(Theme.dp(56), headerRow.implicitHeight + Theme.dp(12))
+                    implicitHeight: Math.max(Theme.dp(64), headerRow.implicitHeight + Theme.dp(12))
                     color: ThemeManager.chatChromeColor
 
                     RowLayout {

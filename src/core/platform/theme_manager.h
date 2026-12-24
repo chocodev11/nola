@@ -221,7 +221,8 @@ public:
         ListWide = 2
     };
     Q_ENUM(ListWidth)
-    static constexpr int kDefaultMessageText = 14;
+    static constexpr int kDefaultMessageText = 15;
+    static constexpr int kMessageScaleBase = 14;
     static constexpr int kMinMessageText = 12;
     static constexpr int kMaxMessageText = 22;
 
@@ -251,7 +252,7 @@ public:
     void setMessageTextSize(int size) {
         personalize(m_messageTextSize, size, kMinMessageText, kMaxMessageText, "appearance/messageTextSize");
     }
-    qreal messageScale() const { return m_uiScale * m_messageTextSize / kDefaultMessageText; }
+    qreal messageScale() const { return m_uiScale * m_messageTextSize / kMessageScaleBase; }
     bool coloredNames() const { return m_coloredNames != 0; }
     void setColoredNames(bool on) { personalize(m_coloredNames, on ? 1 : 0, 0, 1, "appearance/coloredNames"); }
     Q_INVOKABLE void resetAppearance();
@@ -308,7 +309,7 @@ public:
     QStringList titleBarRightButtons() const { return m_titleBarRightButtons; }
 
     static double contrastRatio(const QColor& fg, const QColor& bg);
-    static constexpr double kPopupBorderContrast = 1.4;
+    static constexpr double kPopupBorderContrast = 1.3;
     static constexpr double kPopupBorderContrastHigh = 3.0;
     static constexpr double kRailDividerContrast = 1.6;
     static constexpr double kRailDividerContrastHigh = 3.0;
@@ -500,6 +501,7 @@ private:
     void watchGtkConfigs();
     bool adwaitaStyleActive() const;
     bool gnomeStyleActive() const;
+    bool highContrastActive() const;
     QColor adwaitaAccentTextColor(const QColor& accent) const;
     void detectSystemFont();
     void detectWindowButtonLayout();

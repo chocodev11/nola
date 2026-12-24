@@ -18,6 +18,7 @@
 #include "network/error_catalog.h"
 #include "network/group_admin.h"
 #include "network/hidden_chats.h"
+#include "network/broadcast.h"
 #include "network/label_manager.h"
 #include "network/message_scheduler.h"
 #include "network/pin_board.h"
@@ -512,6 +513,16 @@ void ZaloClient::wireSocialServices() {
     m_composer = new Models::RichComposer(this);
     connect(m_composer, &Models::RichComposer::limitExceeded, this, &ZaloClient::noticeTextTooLong);
     m_chatController = new Views::ChatController(this);
+    {
+        Broadcast::Hooks hooks{baseHooks()};
+        hooks.sendText = [this](const QString& convId, const QString& text, Broadcast::Done done) {
+            sendTextTo(convId, isGroupThread(convId), text, {}, {}, {}, {}, 0, std::move(done));
+        };
+        hooks.candidates = [this]() { return broadcastCandidates(); };
+        hooks.nameOf = [this](const QString& convId) { return m_conversationModel->conversation(convId).name; };
+        hooks.account = [this]() { return m_myUid; };
+        m_broadcast = new Broadcast(std::move(hooks), this);
+    }
     {
         LabelManager::Hooks hooks{baseHooks()};
         hooks.isGroup = [this](const QString& id) { return isGroupThread(id); };
@@ -1128,6 +1139,7 @@ void ZaloClient::loadSession() {
     const QString conversationLabelStyle = settings.value("settings/conversationLabelStyle", QStringLiteral("icon")).toString();
     m_conversationLabelStyle = conversationLabelStyle == QLatin1String("pill") ? conversationLabelStyle : QStringLiteral("icon");
     m_composerCompact = settings.value("settings/composerCompact", true).toBool();
+    m_infoPanelDocked = settings.value("settings/infoPanelDocked", true).toBool();
     m_sendKey = settings.value("settings/sendKey", QStringLiteral("enter")).toString() == QLatin1String("ctrlEnter")
                     ? QStringLiteral("ctrlEnter") : QStringLiteral("enter");
     m_composer->setCtrlEnterSends(m_sendKey == QLatin1String("ctrlEnter"));
@@ -1209,6 +1221,7 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/labelFolderShowCount", m_labelFolderShowCount);
     settings.setValue("settings/conversationLabelStyle", m_conversationLabelStyle);
     settings.setValue("settings/composerCompact", m_composerCompact);
+    settings.setValue("settings/infoPanelDocked", m_infoPanelDocked);
     settings.setValue("settings/mapProvider", m_mapProvider);
     settings.setValue("settings/showBusinessButton", m_showBusinessButton);
     settings.setValue("settings/showKikiButton", m_showKikiButton);
@@ -1508,6 +1521,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_groupAdmin->reset();
     m_pinBoard->reset();
     m_translator->reset();
+    m_broadcast->reset();
     m_labelManager->reset();
     m_compositeLookups.clear();
     m_compositeAsked.clear();

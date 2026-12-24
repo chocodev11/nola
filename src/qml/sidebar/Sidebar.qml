@@ -148,8 +148,6 @@ Rectangle {
         width: stabRow.implicitWidth + Theme.dp(18)
         radius: Theme.radiusRound
         color: stab.selected ? Theme.zaloBlueLight : (stabMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
-        border.width: stab.selected ? 1 : 0
-        border.color: stab.selected ? Theme.zaloBlue : ThemeManager.borderColor
 
         Row {
             id: stabRow
@@ -194,13 +192,6 @@ Rectangle {
             }
         }
     }
-    component TabDivider: Rectangle {
-        anchors.verticalCenter: tabRow.verticalCenter
-        width: 1
-        height: 12
-        color: ThemeManager.borderColor
-        opacity: 0.85
-    }
 
     component ViewTab: LayerTab {
         id: vtab
@@ -220,7 +211,7 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.dp(56)
+            Layout.preferredHeight: Theme.dp(64)
             color: "transparent"
 
             RowLayout {
@@ -237,7 +228,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(36)
                     cornerRadius: Theme.dp(18)
-                    fillColor: ThemeManager.pinnedColor
+                    fillColor: ThemeManager.inputFillColor
                     focusFillColor: ThemeManager.surfaceColor
                     idleBorderColor: "transparent"
                     iconSize: 16
@@ -418,6 +409,13 @@ Rectangle {
                                 icon: "link"
                                 label: I18n.t("Vào nhóm qua link", "Join group via link")
                                 onTriggered: { friendMenu.close(); ZaloClient.groupAdmin.openJoin(""); }
+                            }
+                            ZMenuDivider {}
+                            ZMenuRow {
+                                objectName: "broadcastRow"
+                                icon: "send"
+                                label: I18n.t("Gửi cho nhiều người", "Send to many")
+                                onTriggered: { friendMenu.close(); ZaloClient.broadcast.openFor(); }
                             }
                         }
                     }
@@ -690,7 +688,7 @@ Rectangle {
             Flickable {
                 id: tabScroll
                 anchors.left: tabBar.left
-                anchors.leftMargin: Theme.dp(14)
+                anchors.leftMargin: Theme.dp(16)
                 anchors.right: labelFilterButton.left
                 anchors.rightMargin: Theme.dp(6)
                 anchors.top: tabBar.top
@@ -705,14 +703,12 @@ Rectangle {
                 Row {
                     id: tabRow
                     height: tabScroll.contentItem.height
-                    spacing: Theme.dp(8)
+                    spacing: Theme.dp(16)
 
                     ViewCategoryTab {
                         categoryKey: ""
                         title: tabBar.tabTitles[0]
                     }
-
-                    TabDivider {}
 
                     ViewTab {
                         visible: ZaloClient.splitPriorityInbox
@@ -722,16 +718,13 @@ Rectangle {
                         onClicked: ZaloClient.conversationModel.setViewMode("archived")
                     }
 
-                    TabDivider { visible: ZaloClient.splitPriorityInbox }
-
                     ViewCategoryTab {
                         categoryKey: "unread"
                         title: tabBar.tabTitles[1]
                     }
 
-                    TabDivider {}
-
                     ViewTab {
+                        visible: ZaloClient.conversationModel.viewMode === "direct"
                         viewKey: "direct"
                         title: tabBar.tabTitles[3]
                         onClicked: ZaloClient.conversationModel.setViewMode("direct")
@@ -745,11 +738,12 @@ Rectangle {
                 anchors.right: typeFilterButton.left
                 anchors.rightMargin: Theme.dp(4)
                 y: Math.round((tabBar.height - height) / 2)
+                readonly property list<int> filters: ZaloClient.conversationModel.labelFilters
                 readonly property LabelView currentLabel: {
                     ZaloClient.labelRows.revision;
-                    return ZaloClient.labelRows.labelById(ZaloClient.conversationModel.labelFilter);
+                    return labelFilterButton.filters.length === 1 ? ZaloClient.labelRows.labelById(labelFilterButton.filters[0]) : null;
                 }
-                readonly property bool hasCurrent: currentText !== ""
+                readonly property bool hasCurrent: labelFilterButton.filters.length > 0
                 readonly property string currentText: labelFilterButton.currentLabel ? labelFilterButton.currentLabel.text : ""
                 readonly property color currentColor: labelFilterButton.currentLabel ? labelFilterButton.currentLabel.dotColor : "transparent"
                 readonly property bool currentHasColor: labelFilterButton.currentLabel ? labelFilterButton.currentLabel.hasColor : false
@@ -764,11 +758,11 @@ Rectangle {
                     spacing: 4
 
                     ZIcon {
-                        visible: labelFilterButton.hasCurrent
+                        visible: labelFilterButton.currentText !== ""
                         anchors.verticalCenter: labelFilterRow.verticalCenter
                         name: "dot"
                         size: 7
-                        color: labelFilterButton.hasCurrent ? labelFilterButton.currentColor : "transparent"
+                        color: labelFilterButton.currentColor
                     }
 
                     ZIcon {
@@ -803,7 +797,7 @@ Rectangle {
                     ZTip {
                         shown: labelFilterMouse.containsMouse
                         openDelay: 350
-                        text: labelFilterButton.hasCurrent
+                        text: labelFilterButton.currentText !== ""
                                   ? (I18n.t("Thẻ: ", "Label: ") + labelFilterButton.currentText)
                                   : I18n.t("Phân loại thẻ", "Filter by label")
                     }
@@ -883,6 +877,15 @@ Rectangle {
                     onHeightChanged: if (opened) root.placeFilterMenu(typeFilterMenu, typeFilterButton)
                 }
             }
+        }
+
+        SidebarFilterStrip {
+            id: filterStrip
+            visible: !root.searching && filterStrip.active
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.dp(16)
+            Layout.rightMargin: Theme.dp(10)
+            Layout.bottomMargin: Theme.dp(4)
         }
 
         Rectangle {
@@ -1147,6 +1150,7 @@ Rectangle {
                     iconName: ZaloClient.conversationModel.searchQuery !== "" ? "search" : "chat"
                     title: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện…", "Loading conversations…")
                            : ZaloClient.conversationModel.searchQuery !== "" ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
+                           : filterStrip.active ? I18n.t("Không có hội thoại khớp bộ lọc", "No chats match these filters")
                            : ZaloClient.conversationModel.viewMode === "archived" ? I18n.t("Không có hội thoại trong mục khác", "No conversations in other")
                            : ZaloClient.conversationModel.viewMode === "direct" ? I18n.t("Không có tin nhắn trực tiếp", "No direct messages")
                            : ZaloClient.conversationModel.activeCategory === "unread" ? I18n.t("Không có tin nhắn chưa đọc", "No unread messages")
@@ -1157,7 +1161,16 @@ Rectangle {
                                     ? ""
                                     : I18n.t("Nhập số điện thoại hoặc @username để tìm người mới trên Zalo.",
                                              "Enter a phone number or @username to find new people on Zalo."))
-                                 : I18n.t("Bấm biểu tượng thêm bạn ở trên để bắt đầu trò chuyện", "Use the add-friend button above to start chatting"))
+                                 : (filterStrip.active ? ""
+                                    : I18n.t("Bấm biểu tượng thêm bạn ở trên để bắt đầu trò chuyện", "Use the add-friend button above to start chatting")))
+                }
+
+                ZButton {
+                    visible: !root.searching && filterStrip.active
+                    Layout.alignment: Qt.AlignHCenter
+                    variant: "tonal"
+                    text: I18n.t("Bỏ lọc", "Clear filters")
+                    onClicked: filterStrip.clear()
                 }
 
                 ZButton {

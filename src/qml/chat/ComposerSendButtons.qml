@@ -25,7 +25,7 @@ Item {
             anchors.centerIn: parent
             text: ZaloClient.defaultReactionEmoji
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontTitleLarge
+            font.pixelSize: Theme.fontEmojiPicker
             renderType: Text.NativeRendering
         }
 
@@ -55,7 +55,7 @@ Item {
         ZIcon {
             anchors.centerIn: parent
             name: "send"
-            size: 20
+            size: 22
             color: sendMouse.pressed ? Theme.zaloBlueHover : Theme.zaloBlue
         }
 
@@ -68,7 +68,7 @@ Item {
             ZTip {
                 shown: sendMouse.containsMouse
                 openDelay: 350
-                text: I18n.t("Gửi tin nhắn", "Send message")
+                text: I18n.t("Gửi tin nhắn", "Send message") + "\n" + ZaloClient.composerSendHint
             }
         }
     }

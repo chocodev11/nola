@@ -290,7 +290,7 @@ Rectangle {
             Layout.preferredHeight: Theme.dp(20)
             radius: Theme.dp(10)
             color: conversationRow.picked ? Theme.zaloBlue : ThemeManager.surfaceColor
-            border.color: conversationRow.picked ? Theme.zaloBlue : ThemeManager.borderColor
+            border.color: conversationRow.picked ? Theme.zaloBlue : ThemeManager.popupBorderColor
             border.width: 1
             ZIcon {
                 anchors.centerIn: parent
@@ -327,7 +327,7 @@ Rectangle {
                     text: conversationRow.name !== ""
                           ? conversationRow.name
                           : (conversationRow.isGroup ? I18n.t("Nhóm chưa đặt tên", "Unnamed group") : I18n.t("Người dùng Zalo", "Zalo user"))
-                    font.weight: (conversationRow.unreadCount > 0) ? Font.DemiBold : Font.Normal
+                    font.weight: (conversationRow.unreadCount > 0) ? Font.DemiBold : Font.Medium
                     font.pixelSize: Theme.fontBodyLarge
                     elide: Text.ElideRight
                     Layout.fillWidth: true

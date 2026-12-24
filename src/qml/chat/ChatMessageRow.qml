@@ -36,8 +36,8 @@ Item {
     Component.onCompleted: msgRow.sendEntering = msgRow.status === "sending"
     width: msgRow.listWidth
     visible: !msgRow.inMediaRun
-    readonly property real rowGap: Theme.dp(14)
-    height: msgRow.inMediaRun ? 0 : rowCol.implicitHeight + (msgRow.lastInGroup ? Theme.dp(10) : Theme.dp(2)) + msgRow.rowGap
+    readonly property real rowGap: msgRow.lastInGroup ? Theme.dp(14) : Theme.dp(3)
+    height: msgRow.inMediaRun ? 0 : rowCol.implicitHeight + msgRow.rowGap
     property real viewportY: 0
     property real viewportHeight: 0
     readonly property bool hasAnimatedMedia: extraView.hasAnimatedUrl
@@ -167,6 +167,12 @@ Item {
     readonly property bool contactBubbleless: msgRow.cardKind === ChatMessageRow.CardContact && !msgRow.isRecalled
     readonly property bool isJumboEmoji: (msgRow.layoutFlags & ChatMessageRow.FlagJumbo) !== 0
     readonly property real maxBubble: Math.min(Theme.dp(560), Math.max(Theme.dp(120), msgRow.listWidth - Theme.dp(72)), Math.max(msgRow.listWidth * 0.7, Math.min(msgRow.listWidth - Theme.dp(112), Theme.dp(420))))
+    readonly property bool filledBubble: !msgRow.bubbleless && !msgRow.isPhoto && !msgRow.isJumboEmoji && !msgRow.contactBubbleless
+    readonly property bool timeShown: msgRow.lastInGroup && msgRow.time !== ""
+    readonly property bool timeInside: msgRow.timeShown && (msgRow.filledBubble ? !msgRow.isCall : msgRow.isPhoto && !msgRow.bubbleless)
+    readonly property bool senderShown: !msgRow.mine && ZaloClient.currentConversationIsGroup && msgRow.firstInGroup
+                                        && (msgRow.senderName !== "" || (msgRow.senderId !== "" && msgRow.senderId !== "system"))
+    readonly property bool seenShown: msgRow.lastInGroup && msgRow.mine && ZaloClient.currentConversationIsGroup && msgRow.seenUids.length > 0
     readonly property bool isSearchHit: msgRow.searchFocusId !== "" && msgId === msgRow.searchFocusId
     readonly property string translationState: ZaloClient.translator.revision >= 0 && msgRow.messageType === "text" && !msgRow.isRecalled
                                               ? ZaloClient.translator.stateOf(msgRow.msgId) : ""
@@ -269,7 +275,7 @@ Item {
             height: Theme.dp(18)
             radius: Theme.dp(9)
             color: msgRow.selected ? Theme.zaloBlue : ThemeManager.surfaceColor
-            border.color: msgRow.selected ? Theme.zaloBlue : ThemeManager.borderColor
+            border.color: msgRow.selected ? Theme.zaloBlue : ThemeManager.popupBorderColor
             border.width: 1
             ZIcon { anchors.centerIn: parent; visible: msgRow.selected; name: "check"; size: 12; color: "#FFFFFF" }
         }
@@ -292,6 +298,14 @@ Item {
             NumberAnimation { target: flashRect; property: "opacity"; to: 0.75; duration: 180; easing.type: Easing.OutQuad }
             PauseAnimation { duration: 180 }
             NumberAnimation { target: flashRect; property: "opacity"; to: 0; duration: 420; easing.type: Easing.InQuad }
+        }
+    }
+
+    Component {
+        id: senderNameComponent
+        ChatSenderName {
+            senderId: msgRow.senderId
+            senderName: msgRow.senderName
         }
     }
 
@@ -678,26 +692,13 @@ Item {
                     }
                 }
 
-                ZText {
-                    id: senderNameText
-                    visible: !msgRow.mine && ZaloClient.currentConversationIsGroup && msgRow.firstInGroup
-                             && (msgRow.senderName !== "" || (msgRow.senderId !== "" && msgRow.senderId !== "system"))
+                Loader {
+                    id: outerSenderName
+                    active: msgRow.senderShown && !msgRow.filledBubble
+                    visible: active
                     Layout.bottomMargin: 4
-                    text: msgRow.senderName !== "" ? msgRow.senderName : I18n.t("Người dùng Zalo", "Zalo user")
-                    elide: Text.ElideRight
                     Layout.maximumWidth: Math.max(Theme.dp(120), msgRow.width * 0.7)
-                    font.pixelSize: Theme.fontSmall
-                    font.weight: Font.DemiBold
-                    font.underline: senderNameMouse.containsMouse
-                    color: ThemeManager.coloredNames ? Theme.nameColor(msgRow.senderName) : ThemeManager.secondaryTextColor
-
-                    MouseArea {
-                        id: senderNameMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: { if (msgRow.senderId !== "") ZaloClient.viewProfile(msgRow.senderId); }
-                    }
+                    sourceComponent: senderNameComponent
                 }
 
                 Loader {
@@ -803,9 +804,9 @@ Item {
                 Rectangle {
                     id: bubbleRect
                     visible: !msgRow.bubbleless
-                    readonly property real innerMax: msgRow.maxBubble - Theme.dp(24)
+                    readonly property real innerMax: msgRow.maxBubble - Theme.dp(28)
                     implicitWidth: msgRow.isPhoto ? mediaLoader.implicitWidth
-                                                  : Math.min(bubbleInner.implicitWidth + (msgRow.contactBubbleless ? 0 : (msgRow.isJumboEmoji ? Theme.dp(8) : Theme.dp(24))), msgRow.maxBubble)
+                                                  : Math.min(bubbleInner.implicitWidth + (msgRow.contactBubbleless ? 0 : (msgRow.isJumboEmoji ? Theme.dp(8) : Theme.dp(28))), msgRow.maxBubble)
                     implicitHeight: bubbleInner.implicitHeight + (msgRow.contactBubbleless ? 0 : (msgRow.isPhoto ? Theme.dp(17) : (msgRow.isJumboEmoji ? Theme.dp(4) : Theme.dp(16))))
                     Layout.preferredWidth: implicitWidth
                     Layout.preferredHeight: implicitHeight
@@ -831,16 +832,23 @@ Item {
 
                     ColumnLayout {
                         id: bubbleInner
-                        x: msgRow.contactBubbleless ? 0 : (msgRow.isJumboEmoji ? Theme.dp(4) : Theme.dp(12))
+                        x: msgRow.contactBubbleless ? 0 : (msgRow.isJumboEmoji ? Theme.dp(4) : Theme.dp(14))
                         y: msgRow.contactBubbleless ? 0 : (msgRow.isPhoto ? Theme.dp(7) : (msgRow.isJumboEmoji ? Theme.dp(2) : Theme.dp(8)))
-                        width: bubbleRect.width - (msgRow.contactBubbleless ? 0 : (msgRow.isJumboEmoji ? Theme.dp(8) : Theme.dp(24)))
+                        width: bubbleRect.width - (msgRow.contactBubbleless ? 0 : (msgRow.isJumboEmoji ? Theme.dp(8) : Theme.dp(28)))
                         spacing: Theme.dp(4)
+
+                        Loader {
+                            active: msgRow.senderShown && msgRow.filledBubble
+                            visible: active
+                            Layout.maximumWidth: bubbleRect.innerMax
+                            sourceComponent: senderNameComponent
+                        }
 
                         Loader {
                             active: msgRow.quoteMsgId !== "" || msgRow.quoteText !== ""
                             visible: active
                             Layout.fillWidth: true
-                            Layout.minimumWidth: Math.min(160, msgRow.isPhoto ? Math.max(0, bubbleRect.width - Theme.dp(24)) : bubbleRect.innerMax)
+                            Layout.minimumWidth: Math.min(160, msgRow.isPhoto ? Math.max(0, bubbleRect.width - Theme.dp(28)) : bubbleRect.innerMax)
                             Layout.maximumWidth: bubbleRect.innerMax
                             sourceComponent: Rectangle {
                                 id: quoteCard
@@ -897,7 +905,7 @@ Item {
                             id: msgText
                             visible: (!msgRow.hasCard && msgRow.text !== "") || msgRow.isRecalled
                             opacity: (selectLoader.active && selectLoader.status === Loader.Ready) ? 0 : 1
-                            Layout.maximumWidth: msgRow.isPhoto ? Math.max(0, bubbleRect.width - Theme.dp(24)) : bubbleRect.innerMax
+                            Layout.maximumWidth: msgRow.isPhoto ? Math.max(0, bubbleRect.width - Theme.dp(28)) : bubbleRect.innerMax
                             Layout.fillWidth: msgRow.isPhoto
                             textFormat: (!msgRow.isRecalled && msgRow.hasRichMarkup) ? Text.RichText : Text.PlainText
                             linkColor: Theme.linkColor
@@ -945,6 +953,15 @@ Item {
                                 sourceText: msgRow.text
                                 translationState: msgRow.translationState
                                 maxWidth: bubbleRect.innerMax
+                            }
+                        }
+
+                        Loader {
+                            active: msgRow.timeInside
+                            visible: active
+                            sourceComponent: ChatMessageTime {
+                                time: msgRow.time
+                                ts: msgRow.ts
                             }
                         }
                     }
@@ -1006,8 +1023,8 @@ Item {
                     z: 2
                     Row {
                         id: reactionPills
-                        x: Math.max(0, reactionRow.contentEdge - width - 6)
-                        y: -10
+                        x: Math.max(0, reactionRow.contentEdge - (msgRow.reaction !== "" ? width + 6 : width / 2))
+                        y: msgRow.reaction !== "" || msgRow.lastInGroup ? -10 : -19
                         spacing: 4
                         Loader {
                             active: msgRow.reaction !== ""
@@ -1064,12 +1081,12 @@ Item {
                 }
 
                 Loader {
-                    active: msgRow.lastInGroup || msgRow.showStatus
+                    active: (msgRow.timeShown && !msgRow.timeInside) || msgRow.showStatus || msgRow.seenShown
                     visible: active
                     Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
                     Layout.topMargin: 4
                     sourceComponent: ChatMessageStatusRow {
-                        lastInGroup: msgRow.lastInGroup
+                        showTime: msgRow.timeShown && !msgRow.timeInside
                         showStatus: msgRow.showStatus
                         mine: msgRow.mine
                         time: msgRow.time
@@ -1093,10 +1110,10 @@ Item {
     Loader {
         active: !msgRow.scrolling && (rowHover.hovered || msgRow.touchActionsShown) && msgRow.actionsAllowed
         visible: active
-        y: bubbleRow.y + (senderNameText.visible ? (senderNameText.height + 4) : 0) + 2
+        y: bubbleRow.y + (outerSenderName.active ? outerSenderName.height + 4 : 0) + 2
         x: Math.max(8, Math.min(msgRow.width - width - 8,
                                 msgRow.bubbleRight ? contentCol.x + Math.min(reactionRow.contentLeft, contentCol.width) - width - 8
-                                            : contentCol.x + Math.max(reactionRow.contentEdge, 0) + 8))
+                                            : contentCol.x + Math.max(reactionRow.contentEdge, 0) + 14))
         sourceComponent: Rectangle {
             objectName: "messageActions"
             width: actionRow.implicitWidth + Theme.dp(8)

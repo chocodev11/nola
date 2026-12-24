@@ -489,9 +489,10 @@ private slots:
         QVERIFY(!trayCtrl.offline());
 #endif
 
-        client.ui()->setShowConversationInfo(true);
         for (const QSize& size : sizes) {
             window->resize(size);
+            TestSupport::waitForUiSettled(window, 250);
+            client.ui()->setShowConversationInfo(true);
             TestSupport::waitForUiSettled(window, 250);
             auto* panel = window->findChild<QQuickItem*>("conversationInfoPanel");
             auto* list = window->findChild<QQuickItem*>("messageList");

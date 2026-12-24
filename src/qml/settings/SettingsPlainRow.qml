@@ -18,7 +18,10 @@ Flow {
         width: plainRow.titleSpace >= Theme.dp(150) ? plainRow.titleSpace : plainRow.width
         spacing: Theme.dp(4)
 
-        SettingsSectionTitle { text: plainRow.title }
+        SettingsSectionTitle {
+            text: plainRow.title
+            font.pixelSize: Theme.fontBodyLarge
+        }
 
         SettingsSectionHint { text: plainRow.hint }
     }

@@ -42,6 +42,7 @@ Q_MOC_INCLUDE("models/message_search_model.h")
 Q_MOC_INCLUDE("models/poll_view.h")
 Q_MOC_INCLUDE("models/rich_composer.h")
 Q_MOC_INCLUDE("network/bank_directory.h")
+Q_MOC_INCLUDE("network/broadcast.h")
 Q_MOC_INCLUDE("network/business_tools.h")
 Q_MOC_INCLUDE("network/group_admin.h")
 Q_MOC_INCLUDE("network/hidden_chats.h")
@@ -82,7 +83,7 @@ class FileStateView; class ChatController; class NotificationCenterModel;
 }
 namespace Zalos::Core::Sync { class MobileHistorySync; }
 namespace Zalos::Core::Network {
-class ZaloApiClient; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
+class ZaloApiClient; class GroupAdmin; class Broadcast; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
 class BusinessTools; class BankDirectory; class MessageTranslator; class UpdateController;
 class ZaloSession;
 struct DeepLink;
@@ -106,6 +107,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Offline::MediaArchive* mediaArchive READ mediaArchive CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Offline::DataTransfer* dataTransfer READ dataTransfer CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::GroupAdmin* groupAdmin READ groupAdmin CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::Broadcast* broadcast READ broadcast CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::LabelManager* labels READ labels CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::LabelRowsView* labelRows READ labelRows CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Views::ShortcutKeysView* screenshotShortcut READ screenshotShortcut CONSTANT FINAL)
@@ -269,6 +271,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString conversationLabelStyle READ conversationLabelStyle WRITE setConversationLabelStyle NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString currentDeviceSummary READ currentDeviceSummary CONSTANT FINAL)
     Q_PROPERTY(bool composerCompact READ composerCompact WRITE setComposerCompact NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool infoPanelDocked READ infoPanelDocked WRITE setInfoPanelDocked NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString sendKey READ sendKey WRITE setSendKey NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString composerSendHint READ composerSendHint NOTIFY composerSendHintChanged FINAL)
     Q_PROPERTY(QString mapProvider READ mapProvider WRITE setMapProvider NOTIFY settingsChanged FINAL)
@@ -405,6 +408,7 @@ public:
     Offline::MediaArchive* mediaArchive() const { return m_mediaArchive; }
     Offline::DataTransfer* dataTransfer() const { return m_dataTransfer; }
     GroupAdmin* groupAdmin() const { return m_groupAdmin; }
+    Broadcast* broadcast() const { return m_broadcast; }
     LabelManager* labels() const { return m_labelManager; }
     Zalos::Core::Views::LabelRowsView* labelRows() const { return m_labelRows; }
     Zalos::Core::Views::ShortcutKeysView* screenshotShortcut() const { return m_screenshotShortcut; }
@@ -636,6 +640,8 @@ public:
     QString currentDeviceSummary() const;
     bool composerCompact() const { return m_composerCompact; }
     Q_INVOKABLE void setComposerCompact(bool val);
+    bool infoPanelDocked() const { return m_infoPanelDocked; }
+    void setInfoPanelDocked(bool val);
     QString sendKey() const { return m_sendKey; }
     void setSendKey(const QString& key);
     QString composerSendHint() const;
@@ -908,7 +914,7 @@ public:
     Q_INVOKABLE QString copyMessages(const QStringList& msgIds);
     Q_INVOKABLE void openForwardModalMulti(const QStringList& msgIds);
     Q_INVOKABLE void forwardMessagesTo(const QString& targetThreadId);
-    void forwardMessageIdsTo(const QString& targetThreadId, const QStringList& ids);
+    void forwardMessageIdsTo(const QString& targetThreadId, const QStringList& ids, std::function<void(bool ok)> done = {});
     Q_INVOKABLE void sendForwardToMany(const QStringList& targets);
     Q_INVOKABLE void loadGifs(const QString& keyword);
     Q_INVOKABLE QString gifKeyword() const { return m_gifKeyword; }
@@ -1035,6 +1041,7 @@ public:
     Q_INVOKABLE void toggleUnreadMark(const QString& id);
     Q_INVOKABLE void markConversationRead(const QString& convId);
     Q_INVOKABLE QVariantList labelMemberCandidates() const;
+    QVariantList broadcastCandidates() const;
     Q_INVOKABLE QVariantList conversationStorageRows() const;
     Q_INVOKABLE void clearConversationMedia(const QStringList& ids);
     Q_INVOKABLE void markLabelConversationsRead(int labelId);
@@ -1407,16 +1414,17 @@ private:
         QJsonArray styles;
         QJsonObject quoted;
     };
+    using SendResult = std::function<void(bool ok, int code)>;
     bool sendTextTo(const QString& convId, bool isGroup, const QString& cleanText, const QJsonArray& mentions,
                     const QJsonObject& quoted, const QJsonArray& styles = QJsonArray(),
-                    const QVariantMap& quoteView = QVariantMap(), int urgency = -1);
-    void sendTextChain(const QString& convId, bool isGroup, QVector<PendingText> queue);
+                    const QVariantMap& quoteView = QVariantMap(), int urgency = -1, SendResult done = {});
+    void sendTextChain(const QString& convId, bool isGroup, QVector<PendingText> queue, SendResult done = {});
     void sendPlainChain(const QString& convId, bool isGroup, QStringList parts,
                         std::function<void(bool, const QString&)> done);
     void sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                      const QJsonObject& quoted,
                      const QString& localId, const QString& cliMsgId, const QJsonArray& styles = QJsonArray(),
-                     std::function<void()> next = {});
+                     SendResult next = {});
     void noticeTextTooLong();
     void loadGroupInfo(const QStringList& groupIds);
     void sendForward(const QString& targetThreadId, const QString& msgId, bool notifySuccess,
@@ -1721,6 +1729,7 @@ private:
     Offline::MediaArchive* m_mediaArchive{nullptr};
     Offline::DataTransfer* m_dataTransfer{nullptr};
     GroupAdmin* m_groupAdmin{nullptr};
+    Broadcast* m_broadcast{nullptr};
     LabelManager* m_labelManager{nullptr};
     Platform::UiState* m_ui{nullptr};
     Platform::ScreenshotService* m_screenshot{nullptr};
@@ -1830,6 +1839,7 @@ private:
     QString m_conversationLabelStyle{QStringLiteral("icon")};
     bool m_labelFolderShowCount{false};
     bool m_composerCompact{true};
+    bool m_infoPanelDocked{true};
     QString m_sendKey{QStringLiteral("enter")};
     QString m_mapProvider{QStringLiteral("google")};
     bool m_showBusinessButton{true};

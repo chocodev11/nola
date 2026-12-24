@@ -43,7 +43,8 @@ class ConversationModel : public QAbstractListModel {
 
     Q_PROPERTY(QString activeCategory READ activeCategory WRITE setCategoryFilter NOTIFY filterChanged FINAL)
     Q_PROPERTY(QString searchQuery READ searchQuery WRITE setSearchFilter NOTIFY filterChanged FINAL)
-    Q_PROPERTY(int labelFilter READ labelFilter WRITE setLabelFilter NOTIFY filterChanged FINAL)
+    Q_PROPERTY(QList<int> labelFilters READ labelFilters NOTIFY filterChanged FINAL)
+    Q_PROPERTY(int unlabelled READ unlabelled CONSTANT FINAL)
     Q_PROPERTY(QString typeFilter READ typeFilter WRITE setTypeFilter NOTIFY filterChanged FINAL)
     Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY filterChanged FINAL)
     Q_PROPERTY(int totalUnreadCount READ totalUnreadCount NOTIFY unreadCountChanged FINAL)
@@ -79,6 +80,8 @@ public:
         PreviewTextRole
     };
 
+    static constexpr int kUnlabelled = -1;
+
     explicit ConversationModel(QObject* parent = nullptr);
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
@@ -90,8 +93,10 @@ public:
 
     Q_INVOKABLE void setCategoryFilter(const QString& category);
     Q_INVOKABLE void setSearchFilter(const QString& query);
-    int labelFilter() const { return m_labelFilter; }
+    QList<int> labelFilters() const { return m_labelFilters; }
+    int unlabelled() const { return kUnlabelled; }
     Q_INVOKABLE void setLabelFilter(int labelId);
+    Q_INVOKABLE void toggleLabelFilter(int labelId);
     QString typeFilter() const { return m_typeFilter; }
     Q_INVOKABLE void setTypeFilter(const QString& filter);
     QString viewMode() const { return m_viewMode; }
@@ -184,7 +189,7 @@ private:
     QString m_activeCategory{"priority"};
     QString m_searchQuery;
     QStringList m_searchTerms;
-    int m_labelFilter{0};
+    QList<int> m_labelFilters;
     QString m_typeFilter{QStringLiteral("all")};
     QString m_viewMode{QStringLiteral("normal")};
     StringSet m_hiddenIds;

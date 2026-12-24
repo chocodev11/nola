@@ -13,13 +13,12 @@ ColumnLayout {
     readonly property int sharedLinksCount: previews.sharedLinks.length
     signal sectionRequested(string section)
     signal openViewerRequested(string msgId)
-    spacing: 8
+    spacing: Theme.dp(8)
 
     InfoSectionHeader {
         objectName: "infoSectionMedia"
         Layout.leftMargin: Theme.dp(12)
         Layout.rightMargin: Theme.dp(12)
-        iconName: "image"
         title: I18n.t("Ảnh/Video", "Photos/Videos")
         count: previews.sharedMediaCount
         onActivated: previews.sectionRequested("media")
@@ -82,22 +81,12 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
-        Layout.leftMargin: Theme.dp(8)
-        Layout.rightMargin: Theme.dp(8)
-        Layout.fillWidth: true
-        Layout.topMargin: 8
-        Layout.bottomMargin: 8
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
+    InfoSectionBand { Layout.topMargin: Theme.dp(4) }
 
     InfoSectionHeader {
         objectName: "infoSectionFiles"
         Layout.leftMargin: Theme.dp(12)
         Layout.rightMargin: Theme.dp(12)
-        iconName: "file"
         title: I18n.t("File", "Files")
         count: previews.sharedFilesCount
         onActivated: previews.sectionRequested("files")
@@ -125,22 +114,12 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
-        antialiasing: true
-        Layout.leftMargin: Theme.dp(8)
-        Layout.rightMargin: Theme.dp(8)
-        Layout.fillWidth: true
-        Layout.topMargin: 8
-        Layout.bottomMargin: 8
-        Layout.preferredHeight: 1
-        color: ThemeManager.borderColor
-    }
+    InfoSectionBand { Layout.topMargin: Theme.dp(4) }
 
     InfoSectionHeader {
         objectName: "infoSectionLinks"
         Layout.leftMargin: Theme.dp(12)
         Layout.rightMargin: Theme.dp(12)
-        iconName: "link"
         title: I18n.t("Link", "Links")
         count: previews.sharedLinksCount
         onActivated: previews.sectionRequested("links")

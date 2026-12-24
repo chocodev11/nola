@@ -178,6 +178,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: cardContent.implicitHeight + 40
                     radius: Theme.corner(20)
+                    border.width: 0
                     id: loginCard
 
                     ColumnLayout {
@@ -208,9 +209,19 @@ Rectangle {
                                     Layout.minimumWidth: 0
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.WordWrap
-                                    text: I18n.t("Đăng nhập qua mã QR", "Sign in with QR code")
-                                    font.weight: Font.DemiBold
-                                    font.pixelSize: Theme.fontSubtitle
+                                    text: I18n.t("Đăng nhập bằng mã QR", "Sign in with QR code")
+                                    font.weight: Font.Bold
+                                    font.pixelSize: root.compact ? Theme.fontTitle : Theme.fontHeadline
+                                }
+
+                                ZText {
+                                    visible: ZaloClient.qrLoginStep === 0
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: -Theme.dp(6)
+                                    horizontalAlignment: Text.AlignHCenter
+                                    wrapMode: Text.WordWrap
+                                    text: I18n.t("Mở Zalo trên điện thoại và quét mã này", "Open Zalo on your phone and scan this code")
+                                    color: ThemeManager.secondaryTextColor
                                 }
 
                                 ColumnLayout {
@@ -225,8 +236,6 @@ Rectangle {
                                         Layout.preferredHeight: qrCardColumn.implicitHeight + Theme.dp(20)
                                         radius: Theme.corner(12)
                                         color: "#FFFFFF"
-                                        border.color: ThemeManager.borderColor
-                                        border.width: 1
 
                                         ColumnLayout {
                                             id: qrCardColumn
@@ -304,17 +313,6 @@ Rectangle {
                                                         text: I18n.t("Đang tải mã QR…", "Loading QR code…")
                                                         font.pixelSize: Theme.fontSmall
                                                         color: ThemeManager.secondaryTextColor
-                                                    }
-                                                }
-
-                                                MouseArea {
-                                                    id: qrHoverArea
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    acceptedButtons: Qt.NoButton
-                                                    ZTip {
-                                                        shown: qrHoverArea.containsMouse && ZaloClient.qrSecondsRemaining > 0
-                                                        text: I18n.t("Mở Zalo trên điện thoại và quét mã này", "Open Zalo on your phone and scan this code")
                                                     }
                                                 }
 

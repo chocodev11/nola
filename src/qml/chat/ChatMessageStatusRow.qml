@@ -5,7 +5,7 @@ import Zalos
 
 RowLayout {
     id: root
-    required property bool lastInGroup
+    required property bool showTime
     required property bool showStatus
     required property bool mine
     required property string time
@@ -19,10 +19,6 @@ RowLayout {
 
     signal seenDetailsRequested(var uids)
 
-    function fullTimestamp(ts: real, fallback: string): string {
-        return TextUtils.fullTimestamp(ts, fallback);
-    }
-
     function statusLabel(status: string): string {
         if (status === "sending") return I18n.t("Đang gửi", "Sending");
         if (status === "seen") return I18n.t("Đã xem", "Seen");
@@ -31,26 +27,10 @@ RowLayout {
     }
 
     spacing: 6
-    ZText {
-        id: messageTimeLabel
-        visible: root.lastInGroup
-        text: root.time
-        font.pixelSize: Theme.fontSmall
-        color: ThemeManager.secondaryTextColor
-
-        MouseArea {
-            id: timeHoverArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.ArrowCursor
-        }
-
-        ZLazyTip {
-            host: messageTimeLabel
-            shown: timeHoverArea.containsMouse && messageTimeLabel.text !== ""
-            openDelay: 300
-            text: timeHoverArea.containsMouse ? root.fullTimestamp(root.ts, root.time) : ""
-        }
+    ChatMessageTime {
+        visible: root.showTime
+        time: root.time
+        ts: root.ts
     }
     Loader {
         active: root.mine && ZaloClient.currentConversationIsGroup
@@ -155,7 +135,7 @@ RowLayout {
         linkColor: ThemeManager.uiLinkColor
         onLinkActivated: ZaloClient.resendFailedText(root.msgId, root.text)
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSmall
+        font.pixelSize: Theme.fontCaption
         color: root.status === "failed" ? Theme.badgeRed
                : root.status === "seen" ? ThemeManager.uiLinkColor : ThemeManager.secondaryTextColor
     }

@@ -23,9 +23,9 @@ Item {
         ZText {
             anchors.verticalCenter: layerRow.verticalCenter
             text: layerTab.title
-            font.weight: layerTab.selected ? Font.DemiBold : Font.Normal
+            font.weight: layerTab.selected ? Font.DemiBold : Font.Medium
             font.pixelSize: layerTab.fontPx
-            color: layerTab.selected ? Theme.activeness : ThemeManager.secondaryTextColor
+            color: layerTab.selected ? Theme.activeness : (layerMouse.containsMouse ? ThemeManager.textColor : ThemeManager.secondaryTextColor)
         }
 
         Rectangle {
@@ -48,14 +48,18 @@ Item {
     }
 
     Rectangle {
+        visible: layerTab.selected
         anchors.bottom: layerTab.bottom
         width: layerTab.width
-        height: 2
-        color: layerTab.selected ? Theme.activeness : "transparent"
+        height: Theme.dp(2)
+        radius: height / 2
+        color: Theme.activeness
     }
 
     MouseArea {
+        id: layerMouse
         anchors.fill: parent
+        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: layerTab.clicked()
     }

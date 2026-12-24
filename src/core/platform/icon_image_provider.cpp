@@ -75,7 +75,7 @@ QByteArray IconImageProvider::svgFor(bool filled, const QColor& color, const QSt
     const QString alpha = QString::number(color.alphaF(), 'f', 3);
     const QString paint = filled
         ? QStringLiteral("fill=\"%1\" fill-opacity=\"%2\"").arg(rgb, alpha)
-        : QStringLiteral("fill=\"none\" stroke=\"%1\" stroke-opacity=\"%2\" stroke-width=\"1.5\" "
+        : QStringLiteral("fill=\"none\" stroke=\"%1\" stroke-opacity=\"%2\" stroke-width=\"1.75\" "
                          "stroke-linejoin=\"round\" stroke-linecap=\"round\"").arg(rgb, alpha);
     QString escaped = pathData;
     escaped.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;");

@@ -9,11 +9,14 @@ Rectangle {
     readonly property int phoneState: ZaloClient.mobileSyncState
     readonly property bool phoneActive: banner.phoneState >= 1 && banner.phoneState <= 3
     readonly property bool transferActive: ZaloClient.dataTransfer.busy
-    readonly property real fraction: banner.phoneActive ? ZaloClient.mobileSyncProgress / 100.0 : ZaloClient.dataTransfer.progress
+    readonly property bool broadcastActive: ZaloClient.broadcast.running || (ZaloClient.broadcast.unsent > 0 && !ZaloClient.broadcast.isOpen)
+    readonly property real fraction: banner.phoneActive ? ZaloClient.mobileSyncProgress / 100.0
+                                     : banner.transferActive ? ZaloClient.dataTransfer.progress
+                                     : (ZaloClient.broadcast.sent + ZaloClient.broadcast.failed) / Math.max(1, ZaloClient.broadcast.total)
     readonly property bool waiting: banner.phoneActive && banner.phoneState !== 3
     readonly property int percent: Math.round(Math.max(0, Math.min(1, banner.fraction)) * 100)
 
-    visible: banner.phoneActive || banner.transferActive
+    visible: banner.phoneActive || banner.transferActive || banner.broadcastActive
     implicitHeight: bannerCol.implicitHeight + Theme.dp(16)
     radius: Theme.corner(8)
     color: bannerMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.cardBackgroundColor
@@ -37,6 +40,7 @@ Rectangle {
             ZBusyIndicator {
                 Layout.preferredWidth: Theme.dp(16)
                 Layout.preferredHeight: Theme.dp(16)
+                visible: banner.phoneActive || banner.transferActive || ZaloClient.broadcast.running
                 running: banner.visible && UiWindow.showing
             }
 
@@ -53,9 +57,13 @@ Rectangle {
                          : (banner.phoneState === 2
                             ? I18n.t("Điện thoại đang chuẩn bị tin nhắn", "Your phone is preparing messages")
                             : I18n.t("Đang đồng bộ từ điện thoại", "Syncing from phone")))
-                      : (ZaloClient.dataTransfer.exporting
-                         ? I18n.t("Đang xuất dữ liệu", "Exporting data")
-                         : I18n.t("Đang nhập dữ liệu", "Importing data"))
+                      : banner.transferActive
+                        ? (ZaloClient.dataTransfer.exporting
+                           ? I18n.t("Đang xuất dữ liệu", "Exporting data")
+                           : I18n.t("Đang nhập dữ liệu", "Importing data"))
+                        : (ZaloClient.broadcast.running
+                           ? I18n.t("Đang gửi %1/%2 hội thoại", "Sending to %1/%2 chats").arg(ZaloClient.broadcast.sent).arg(ZaloClient.broadcast.total)
+                           : I18n.t("Còn %1 hội thoại chưa gửi", "%1 chats not sent yet").arg(ZaloClient.broadcast.unsent))
             }
 
             ZText {
@@ -90,6 +98,9 @@ Rectangle {
         anchors.fill: banner
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: ZaloClient.openSettings(banner.phoneActive ? "data" : "data:backup")
+        onClicked: {
+            if (banner.phoneActive || banner.transferActive) ZaloClient.openSettings(banner.phoneActive ? "data" : "data:backup");
+            else ZaloClient.broadcast.showProgress();
+        }
     }
 }

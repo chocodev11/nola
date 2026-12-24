@@ -39,11 +39,7 @@ Rectangle {
     readonly property bool showDeleteHistory: root.hasConversation && !ZaloClient.currentConversationIsCloud
     readonly property bool showBlockReport: root.hasConversation && !ZaloClient.currentConversationIsGroup
         && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
-    readonly property int actionCount: 2 + (root.showHide ? 1 : 0) + (root.showManage ? 1 : 0) + (root.showAdd ? 1 : 0)
-        + (root.showDeleteHistory ? 1 : 0) + (root.showBlockReport ? 2 : 0) + (root.showDisband ? 1 : 0) + (root.showLeave ? 1 : 0)
-    readonly property int actionRows: Math.max(1, Math.ceil(root.actionCount / 3))
-    readonly property int actionCols: Math.max(1, Math.ceil(root.actionCount / root.actionRows))
-    readonly property int quickActionCount: root.actionCols
+    readonly property int quickActionCount: 2 + (root.showAdd ? 1 : 0) + (root.showManage ? 1 : 0)
     readonly property int quickActionWidth: Math.max(Theme.dp(48), Math.min(Theme.dp(84), Math.floor((width - Theme.dp(24) - Theme.dp(6) * (quickActionCount - 1)) / quickActionCount)))
     property double curAutoDeleteTtl: 0
     readonly property list<int> ttlOptions: [0, 86400000, 604800000, 1209600000]
@@ -807,8 +803,7 @@ Rectangle {
         property string caption: ""
         property bool active: false
         property bool actionEnabled: true
-        property bool danger: false
-        readonly property int circleSize: Math.min(Theme.dp(36), Math.max(Theme.dp(28), root.quickActionWidth - Theme.dp(6)))
+        readonly property int circleSize: Math.min(Theme.dp(40), Math.max(Theme.dp(28), root.quickActionWidth - Theme.dp(6)))
         signal triggered()
 
         spacing: Theme.dp(6)
@@ -831,8 +826,8 @@ Rectangle {
             ZIcon {
                 anchors.centerIn: parent
                 name: qa.iconName
-                size: 18
-                color: qa.danger ? Theme.badgeRed : (qa.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor)
+                size: 20
+                color: qa.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor
             }
 
             MouseArea {
@@ -856,6 +851,52 @@ Rectangle {
             elide: Text.ElideRight
             Layout.preferredHeight: Math.ceil(font.pixelSize * 2.8)
             verticalAlignment: Text.AlignTop
+        }
+    }
+
+    component ActionRow: Rectangle {
+        id: actionRow
+        property string iconName: ""
+        property string caption: ""
+        property bool danger: false
+        signal triggered()
+
+        Layout.fillWidth: true
+        Layout.leftMargin: Theme.dp(8)
+        Layout.rightMargin: Theme.dp(8)
+        implicitHeight: Theme.dp(44)
+        radius: Theme.corner(8)
+        color: actionRowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+        Accessible.role: Accessible.Button
+        Accessible.name: actionRow.caption
+        Accessible.onPressAction: actionRow.triggered()
+
+        RowLayout {
+            anchors.fill: actionRow
+            anchors.leftMargin: Theme.dp(8)
+            anchors.rightMargin: Theme.dp(8)
+            spacing: Theme.dp(12)
+
+            ZIcon {
+                name: actionRow.iconName
+                size: 20
+                color: actionRow.danger ? Theme.badgeRed : ThemeManager.iconColor
+            }
+
+            ZText {
+                Layout.fillWidth: true
+                text: actionRow.caption
+                elide: Text.ElideRight
+                color: actionRow.danger ? Theme.badgeRed : ThemeManager.textColor
+            }
+        }
+
+        MouseArea {
+            id: actionRowMouse
+            anchors.fill: actionRow
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: actionRow.triggered()
         }
     }
 
@@ -925,6 +966,46 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
+        Item {
+            visible: root.detailSection === ""
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.dp(64)
+
+            ZIconButton {
+                objectName: "infoBackButton"
+                visible: root.compactWindow
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.dp(8)
+                anchors.verticalCenter: parent.verticalCenter
+                iconName: "arrow_left"
+                iconSize: 16
+                tooltip: I18n.t("Quay lại cuộc trò chuyện", "Back to the chat")
+                onClicked: ZaloClient.ui.toggleConversationInfo()
+            }
+
+            ZText {
+                objectName: "infoPanelTitle"
+                anchors.fill: parent
+                anchors.leftMargin: Theme.dp(48)
+                anchors.rightMargin: Theme.dp(48)
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+                text: ZaloClient.currentConversationIsGroup ? I18n.t("Thông tin nhóm", "Group info")
+                                                            : I18n.t("Thông tin hội thoại", "Conversation info")
+                font.pixelSize: Theme.fontSubtitle
+                font.weight: Font.DemiBold
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 1
+                color: ThemeManager.dividerColor
+            }
+        }
+
         ZScrollView {
             id: bodyScroll
             objectName: "infoScroll"
@@ -937,28 +1018,11 @@ Rectangle {
 
             ColumnLayout {
                 width: bodyScroll.width
-                spacing: Theme.dp(16)
-
-                RowLayout {
-                    visible: root.compactWindow
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(16)
-                    spacing: 0
-
-                    ZIconButton {
-                        objectName: "infoBackButton"
-                        visible: root.compactWindow
-                        iconName: "arrow_left"
-                        iconSize: 16
-                        tooltip: I18n.t("Quay lại cuộc trò chuyện", "Back to the chat")
-                        onClicked: ZaloClient.ui.toggleConversationInfo()
-                    }
-                }
+                spacing: Theme.dp(12)
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: Theme.dp(24)
+                    Layout.topMargin: Theme.dp(16)
                     Layout.leftMargin: Theme.dp(16)
                     Layout.rightMargin: Theme.dp(16)
                     spacing: Theme.dp(8)
@@ -1085,7 +1149,7 @@ Rectangle {
                             id: communityBadgeRow
                             anchors.centerIn: parent
                             spacing: Theme.dp(4)
-                            ZIcon { name: "group"; size: 12; color: Theme.zaloBlue }
+                            ZIcon { name: "group"; size: 12; color: Theme.activeness }
                             ZText {
                                 font.pixelSize: Theme.fontCaption
                                 font.weight: Font.Medium
@@ -1109,13 +1173,11 @@ Rectangle {
                     }
                 }
 
-                GridLayout {
+                RowLayout {
                     objectName: "infoQuickActions"
+                    Layout.fillWidth: false
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: Theme.dp(8)
-                    columns: root.actionCols
-                    rowSpacing: Theme.dp(8)
-                    columnSpacing: Theme.dp(6)
+                    spacing: Theme.dp(6)
 
                     QuickAction {
                         Layout.preferredWidth: root.quickActionWidth
@@ -1133,17 +1195,6 @@ Rectangle {
                         active: root.isPinned
                         caption: root.isPinned ? I18n.t("Bỏ ghim", "Unpin") : I18n.t("Ghim hội thoại", "Pin chat")
                         onTriggered: ZaloClient.pinConversation(ZaloClient.currentConversationId)
-                    }
-
-                    QuickAction {
-                        objectName: "infoHideRow"
-                        Layout.preferredWidth: root.quickActionWidth
-                        visible: root.showHide
-                        actionEnabled: root.hasConversation
-                        iconName: root.hideHiddenNow ? "eye" : "eye_off"
-                        caption: root.hideHiddenNow ? I18n.t("Bỏ ẩn", "Unhide") : I18n.t("Ẩn trò chuyện", "Hide chat")
-                        onTriggered: ZaloClient.requestHiddenFlow(root.hideHiddenNow ? "unhide" : "hide",
-                                                                  ZaloClient.currentConversationId, true)
                     }
 
                     QuickAction {
@@ -1165,80 +1216,9 @@ Rectangle {
                         caption: I18n.t("Quản lý nhóm", "Manage group")
                         onTriggered: ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId)
                     }
-
-                    QuickAction {
-                        id: blockAction
-                        objectName: "infoBlockAction"
-                        Layout.preferredWidth: root.quickActionWidth
-                        visible: root.showBlockReport
-                        actionEnabled: root.hasConversation
-                        active: ZaloClient.currentConversationBlocked
-                        iconName: "block"
-                        caption: ZaloClient.currentConversationBlocked ? I18n.t("Bỏ chặn", "Unblock") : I18n.t("Chặn", "Block")
-                        onTriggered: {
-                            if (ZaloClient.currentConversationBlocked) ZaloClient.unblockUser(ZaloClient.currentConversationId);
-                            else blockUserConfirm.open();
-                        }
-                    }
-
-                    QuickAction {
-                        objectName: "infoDeleteHistoryAction"
-                        Layout.preferredWidth: root.quickActionWidth
-                        visible: root.showDeleteHistory
-                        actionEnabled: root.hasConversation
-                        danger: true
-                        iconName: "trash"
-                        caption: I18n.t("Xóa hội thoại", "Delete conversation")
-                        onTriggered: deleteHistoryConfirm.open()
-                    }
-
-                    QuickAction {
-                        id: reportAction
-                        objectName: "infoReportAction"
-                        Layout.preferredWidth: root.quickActionWidth
-                        visible: root.showBlockReport
-                        actionEnabled: root.hasConversation
-                        danger: true
-                        iconName: "flag"
-                        caption: I18n.t("Báo xấu", "Report")
-                        onTriggered: {
-                            PopupPlacement.placeMenuAtItem(reportMenu, reportAction, root, reportAction.width / 2, reportAction.height);
-                            reportMenu.open();
-                        }
-                    }
-
-                    QuickAction {
-                        objectName: "infoDisbandGroupAction"
-                        Layout.preferredWidth: root.quickActionWidth
-                        visible: root.showDisband
-                        actionEnabled: root.hasConversation
-                        danger: true
-                        iconName: "group_disband"
-                        caption: I18n.t("Giải tán", "Disband")
-                        onTriggered: root.askConfirm("disperse", "", "")
-                    }
-
-                    QuickAction {
-                        objectName: "infoLeaveGroupAction"
-                        Layout.preferredWidth: root.quickActionWidth
-                        visible: root.showLeave
-                        actionEnabled: root.hasConversation
-                        danger: true
-                        iconName: "logout"
-                        caption: I18n.t("Rời nhóm", "Leave group")
-                        onTriggered: root.askConfirm("leave", "", "")
-                    }
                 }
 
-                Rectangle {
-                    antialiasing: true
-                    visible: root.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
-                }
+                InfoSectionBand { visible: root.hasConversation }
 
                 RowLayout {
                     objectName: "autoDeleteSection"
@@ -1248,11 +1228,10 @@ Rectangle {
                     Layout.rightMargin: Theme.dp(16)
                     spacing: Theme.dp(8)
 
-                    ZIcon { name: "timer"; size: 16; color: Theme.zaloBlue }
+                    ZIcon { name: "timer"; size: 20; color: ThemeManager.iconColor }
                     ZText {
                         Layout.fillWidth: true
                         text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")
-                        font.weight: Font.DemiBold
                         wrapMode: Text.Wrap
                         Layout.minimumWidth: Theme.dp(90)
                     }
@@ -1265,16 +1244,6 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
-                    antialiasing: true
-                    visible: root.hasConversation
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
-                }
-
                 ColumnLayout {
                     visible: root.hasConversation
                     Layout.fillWidth: true
@@ -1284,7 +1253,6 @@ Rectangle {
 
                     InfoSectionHeader {
                         objectName: "infoSectionReminders"
-                        iconName: "reminder"
                         title: I18n.t("Nhắc hẹn", "Reminders")
                         count: ZaloClient.reminders.length
                         showAdd: true
@@ -1377,15 +1345,7 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
-                    antialiasing: true
-                    visible: ZaloClient.currentConversationIsGroup && root.hasConversation
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
-                }
+                InfoSectionBand { visible: ZaloClient.currentConversationIsGroup && root.hasConversation }
 
                 InfoMembersSection {
                     visible: ZaloClient.currentConversationIsGroup && root.hasConversation
@@ -1402,15 +1362,7 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
-                    antialiasing: true
-                    visible: root.hasConversation
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ThemeManager.borderColor
-                }
+                InfoSectionBand { visible: root.hasConversation }
 
                 InfoSharedPreviews {
                     visible: root.hasConversation
@@ -1422,7 +1374,74 @@ Rectangle {
                     onOpenViewerRequested: function(msgId: string): void { root.openViewer(msgId); }
                 }
 
-                Item { Layout.preferredHeight: 12 }
+                InfoSectionBand { visible: root.showDeleteHistory }
+
+                ColumnLayout {
+                    visible: root.showDeleteHistory
+                    Layout.fillWidth: true
+                    Layout.topMargin: -Theme.dp(4)
+                    spacing: 0
+
+                    ActionRow {
+                        objectName: "infoHideRow"
+                        visible: root.showHide
+                        iconName: root.hideHiddenNow ? "eye" : "eye_off"
+                        caption: root.hideHiddenNow ? I18n.t("Bỏ ẩn trò chuyện", "Unhide chat") : I18n.t("Ẩn trò chuyện", "Hide chat")
+                        onTriggered: ZaloClient.requestHiddenFlow(root.hideHiddenNow ? "unhide" : "hide",
+                                                                  ZaloClient.currentConversationId, true)
+                    }
+
+                    ActionRow {
+                        objectName: "infoBlockAction"
+                        visible: root.showBlockReport
+                        iconName: "block"
+                        caption: ZaloClient.currentConversationBlocked ? I18n.t("Bỏ chặn", "Unblock") : I18n.t("Chặn người này", "Block this person")
+                        onTriggered: {
+                            if (ZaloClient.currentConversationBlocked) ZaloClient.unblockUser(ZaloClient.currentConversationId);
+                            else blockUserConfirm.open();
+                        }
+                    }
+
+                    ActionRow {
+                        id: reportAction
+                        objectName: "infoReportAction"
+                        visible: root.showBlockReport
+                        iconName: "flag"
+                        caption: I18n.t("Báo xấu", "Report")
+                        onTriggered: {
+                            PopupPlacement.placeMenuAtItem(reportMenu, reportAction, root, reportAction.width / 2, reportAction.height);
+                            reportMenu.open();
+                        }
+                    }
+
+                    ActionRow {
+                        objectName: "infoDeleteHistoryAction"
+                        danger: true
+                        iconName: "trash"
+                        caption: I18n.t("Xóa hội thoại", "Delete conversation")
+                        onTriggered: deleteHistoryConfirm.open()
+                    }
+
+                    ActionRow {
+                        objectName: "infoDisbandGroupAction"
+                        visible: root.showDisband
+                        danger: true
+                        iconName: "group_disband"
+                        caption: I18n.t("Giải tán nhóm", "Disband group")
+                        onTriggered: root.askConfirm("disperse", "", "")
+                    }
+
+                    ActionRow {
+                        objectName: "infoLeaveGroupAction"
+                        visible: root.showLeave
+                        danger: true
+                        iconName: "logout"
+                        caption: I18n.t("Rời nhóm", "Leave group")
+                        onTriggered: root.askConfirm("leave", "", "")
+                    }
+                }
+
+                Item { Layout.preferredHeight: Theme.dp(4) }
             }
         }
 

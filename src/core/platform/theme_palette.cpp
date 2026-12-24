@@ -68,13 +68,13 @@ constexpr ZaloPalette kLightAtmosphere{
 
 constexpr ZaloPalette kDaybreakLight{
     .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE0EDFF, .accentTonalText = 0xFF004FC4,
-    .rail = 0xFF005AE0, .chat = 0xFFE1EDFF, .surface = 0xFFFFFFFF, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFF4F8FF,
+    .rail = 0xFF005AE0, .chat = 0xFFEEF1F6, .surface = 0xFFFFFFFF, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFF6F8FB,
     .text = 0xFF081B3A, .secondaryText = 0xFF4C6178, .border = 0x1A0A2F5C, .bubbleMine = 0xFFBFDCFF,
-    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F0A2F5C, .selected = 0xFFD9E9FF, .pinned = 0xFFE7EEF8,
-    .inputFill = 0xFFEAF2FF, .inputFillHover = 0xFFDEEEFF, .controlFill = 0xFFE3EDFC, .controlFillHover = 0xFFD5E8FF,
-    .controlBorder = 0x2E0A2F5C, .mediaPlaceholder = 0xFFCBE0F5, .divider = 0x180A2F5C, .placeholder = 0xFF54697F,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F0A2F5C, .selected = 0xFFE5F0FF, .pinned = 0xFFE7EEF8,
+    .inputFill = 0xFFF1F4F9, .inputFillHover = 0xFFE8EDF4, .controlFill = 0xFFE6EBF2, .controlFillHover = 0xFFDCE3EC,
+    .controlBorder = 0x2E0A2F5C, .mediaPlaceholder = 0xFFD9E1EC, .divider = 0x180A2F5C, .placeholder = 0xFF54697F,
     .icon = 0xFF4C6178, .link = 0xFF0050C8, .focusRing = 0xFF0068FF, .railHover = 0x26000000, .railSelected = 0x40000000,
-    .timestamp = 0xCC35588A, .uiAccent = 0xFF0068FF, .activeness = 0xFF0068FF, .uiLink = 0xFF0050C8,
+    .timestamp = 0xCC44566E, .uiAccent = 0xFF0068FF, .activeness = 0xFF0068FF, .uiLink = 0xFF0050C8,
     .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF718295, .inactiveDisabled = 0xFFD3DDEC, .activeDisabled = 0xFFADD1FF,
     .dropOverlay = 0xFFEFF6FF, .badge = 0xFFD8342A, .success = 0xFF1F9254, .errorBackground = 0xFFFFE3E0,
     .warningBackground = 0xFFFFF2D0
@@ -94,8 +94,8 @@ constexpr ZaloPalette kDaybreakDark{
     .warningBackground = 0xFF42371A
 };
 
-constexpr QRgb kDaybreakTop[] = {0xFFD8E8FF, 0xFF0E203D};
-constexpr QRgb kDaybreakBottom[] = {0xFFE9F2FF, 0xFF17243C};
+constexpr QRgb kDaybreakTop[] = {0xFFEEF1F6, 0xFF0E203D};
+constexpr QRgb kDaybreakBottom[] = {0xFFEEF1F6, 0xFF17243C};
 
 QColor tintLightBase(QRgb baseRgba, const QColor& accent, double ratio) {
     const QColor base = QColor::fromRgba(baseRgba);
@@ -273,12 +273,12 @@ QColor ThemeManager::daybreakTint(QRgb base, double ratio) const {
 
 QColor ThemeManager::chatBackdropTopColor() const {
     if (m_themeMode != DaybreakTheme) return chatBackgroundColor();
-    return daybreakTint(kDaybreakTop[m_isDarkMode ? 1 : 0], 0.15);
+    return daybreakTint(kDaybreakTop[m_isDarkMode ? 1 : 0], 0.07);
 }
 
 QColor ThemeManager::chatBackdropBottomColor() const {
     if (m_themeMode != DaybreakTheme) return chatBackgroundColor();
-    return daybreakTint(kDaybreakBottom[m_isDarkMode ? 1 : 0], 0.08);
+    return daybreakTint(kDaybreakBottom[m_isDarkMode ? 1 : 0], 0.07);
 }
 
 QColor ThemeManager::previewColor(int mode, int variant, const QString& role) const {
@@ -292,7 +292,7 @@ QColor ThemeManager::previewColor(int mode, int variant, const QString& role) co
         const bool light = variant == 0;
         if (role == QLatin1String("bubbleMine")) return tintLightBase(light ? p->surface : p->chat, acc, light ? 0.21 : 0.29);
         if (light && role == QLatin1String("rail")) return liftLightness(acc, -0.05);
-        if (light && role == QLatin1String("chat")) return tintLightBase(p->surface, acc, 0.12);
+        if (light && role == QLatin1String("chat")) return tintLightBase(p->surface, acc, 0.07);
     }
     if (role == QLatin1String("surface")) {
         return atmosphere ? tintLightBase(p->surface, acc, 0.045) : QColor::fromRgba(p->surface);
@@ -410,17 +410,22 @@ void ThemeManager::refreshThemeTokens() {
     QColor warning(0xF5, 0x9E, 0x0B);
     warning.setAlphaF(0.2f);
     m_warningTintColor = warning;
-    const bool highContrast = (m_themeMode == ZaloLight && m_lightVariant == LightHighContrast)
-                              || (m_themeMode == ZaloDark && m_darkVariant == DarkHighContrast);
+    const bool highContrast = highContrastActive();
     const QColor fill = surfaceColor();
     const auto opaque = [&fill](const QColor& c) { return c.alpha() < 255 ? compositeOver(c, fill) : c; };
-    m_popupBorderColor = mixUntilContrast(fill, textColor(),
-        {fill, opaque(elevatedSurfaceColor()), opaque(chatBackgroundColor()), opaque(chatChromeColor()), opaque(chatBubbleTheir()),
-         opaque(chatBubbleMine()), opaque(inputFillColor()), opaque(selectedColor())},
-        highContrast ? kPopupBorderContrastHigh : kPopupBorderContrast);
+    m_popupBorderColor = highContrast
+        ? mixUntilContrast(fill, textColor(),
+              {fill, opaque(elevatedSurfaceColor()), opaque(chatBackgroundColor()), opaque(chatChromeColor()), opaque(chatBubbleTheir()),
+               opaque(chatBubbleMine()), opaque(inputFillColor()), opaque(selectedColor())}, kPopupBorderContrastHigh)
+        : mixUntilContrast(fill, textColor(), {fill, elevatedSurfaceColor()}, kPopupBorderContrast);
     const QColor rail = railBackgroundColor();
     m_railDividerColor = mixUntilContrast(rail, railForegroundColor(), {rail},
                                           highContrast ? kRailDividerContrastHigh : kRailDividerContrast);
+}
+
+bool ThemeManager::highContrastActive() const {
+    return (m_themeMode == ZaloLight && m_lightVariant == LightHighContrast)
+           || (m_themeMode == ZaloDark && m_darkVariant == DarkHighContrast);
 }
 
 QColor ThemeManager::mixUntilContrast(const QColor& base, const QColor& ink, std::initializer_list<QColor> regions,
@@ -736,7 +741,7 @@ QColor ThemeManager::railSurfaceActiveTint() const {
 
 QColor ThemeManager::chatBackgroundColor() const {
     if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == DaybreakTheme) return daybreakTint(p->chat, 0.12);
+        if (m_themeMode == DaybreakTheme) return daybreakTint(p->chat, 0.07);
         if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
             return tintLightBase(p->chat, accentColor(), 0.09);
         }
@@ -779,6 +784,7 @@ QColor ThemeManager::surfaceColor() const {
 
 QColor ThemeManager::chatChromeColor() const {
     const QColor surf = surfaceColor();
+    if (m_themeMode == DaybreakTheme && !m_isDarkMode) return surf;
     const QColor chat = chatBackgroundColor();
     return QColor::fromRgbF((surf.redF() + chat.redF()) * 0.5, (surf.greenF() + chat.greenF()) * 0.5,
                             (surf.blueF() + chat.blueF()) * 0.5, 1.0);
@@ -829,7 +835,7 @@ QColor ThemeManager::secondaryTextColor() const {
 }
 
 QColor ThemeManager::borderColor() const {
-    if (m_popupBorderColor.isValid()) return m_popupBorderColor;
+    if (highContrastActive()) return m_popupBorderColor;
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->border);
     return m_isDarkMode ? QColor(255, 255, 255, 28) : QColor(0, 0, 0, 28);
 }
@@ -928,7 +934,7 @@ QColor ThemeManager::pinBarColor() const {
 
 QColor ThemeManager::inputFillColor() const {
     if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == DaybreakTheme) return daybreakTint(p->inputFill, 0.11);
+        if (m_themeMode == DaybreakTheme) return daybreakTint(p->inputFill, 0.06);
         if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
             return tintLightBase(p->inputFill, accentColor(), 0.08);
         }
@@ -948,7 +954,7 @@ QColor ThemeManager::inputFillColor() const {
 
 QColor ThemeManager::inputFillHoverColor() const {
     if (const ZaloPalette* p = zaloPalette()) {
-        if (m_themeMode == DaybreakTheme) return daybreakTint(p->inputFillHover, 0.16);
+        if (m_themeMode == DaybreakTheme) return daybreakTint(p->inputFillHover, 0.10);
         if (m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
             return tintLightBase(p->inputFillHover, accentColor(), 0.11);
         }

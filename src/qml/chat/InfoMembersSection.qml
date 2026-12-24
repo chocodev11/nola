@@ -15,7 +15,6 @@ ColumnLayout {
 
     InfoSectionHeader {
         objectName: "infoSectionMembers"
-        iconName: "group"
         title: I18n.t("Thành viên", "Members")
         count: Math.max(ZaloClient.currentConversationMemberCount, section.membersCount)
         onActivated: section.detailRequested()
@@ -103,7 +102,7 @@ ColumnLayout {
                         visible: memberRow.memberRole !== "member"
                         text: memberRow.memberRole === "owner" ? I18n.t("Trưởng nhóm", "Owner") : I18n.t("Phó nhóm", "Deputy")
                         font.pixelSize: Theme.fontCaption
-                        color: Theme.zaloBlue
+                        color: Theme.activeness
                     }
                 }
                 Rectangle {

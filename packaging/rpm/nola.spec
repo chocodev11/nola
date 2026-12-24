@@ -93,8 +93,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 %{_datadir}/metainfo/io.github.chocodev11.nola.metainfo.xml
 %{_datadir}/%{name}/fonts/TwemojiMozilla.ttf
-%{_datadir}/%{name}/fonts/NotoSans-VF.ttf
-%license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
+%{_datadir}/%{name}/fonts/BeVietnamPro-*.ttf
+%license %{_datadir}/%{name}/fonts/BeVietnamPro-OFL.txt
 %license %{_datadir}/%{name}/fonts/TwemojiMozilla-CC-BY-4.0.txt
 
 %changelog

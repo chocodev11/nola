@@ -45,7 +45,7 @@ Rectangle {
         ZAvatar {
             id: headerAvatar
             objectName: "chatHeaderAvatar"
-            size: 40
+            size: 42
             avatarUrl: ZaloClient.currentConversationAvatar
             name: ZaloClient.currentConversationName
             isOnline: ZaloClient.currentConversationIsOnline
@@ -123,7 +123,7 @@ Rectangle {
                         if (ZaloClient.currentConversationStatus !== "") return ZaloClient.currentConversationStatus;
                         return ZaloClient.currentConversationHasPresence ? I18n.t("Truy cập gần đây", "Recently active") : "";
                     }
-                    font.pixelSize: Theme.fontCaption
+                    font.pixelSize: Theme.fontSmall
                     color: (!ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationIsOnline)
                            ? Theme.onlineGreen
                            : ThemeManager.secondaryTextColor
@@ -148,7 +148,7 @@ Rectangle {
                 objectName: "headerAddToGroupsButton"
                 visible: ZaloClient.currentConversationCanCreateGroup && !ZaloClient.currentConversationIsGroup && !bar.headerOverflow
                 iconName: "add_to_group"
-                iconSize: 20
+                iconSize: 22
                 tooltip: I18n.t("Thêm vào nhóm", "Add to groups")
                 onClicked: bar.openAddToGroups()
             }
@@ -158,7 +158,7 @@ Rectangle {
                 objectName: "headerShareCardButton"
                 visible: ZaloClient.currentConversationCanShareContact && !bar.headerOverflow
                 iconName: "contact_card"
-                iconSize: 20
+                iconSize: 22
                 tooltip: I18n.t("Chia sẻ danh thiếp", "Share contact card")
                 onClicked: ZaloClient.openShareCard(ZaloClient.currentConversationId, ZaloClient.currentConversationName)
             }
@@ -168,7 +168,7 @@ Rectangle {
                 objectName: "headerCopyGroupLinkButton"
                 visible: ZaloClient.currentConversationIsGroup && !bar.headerOverflow
                 iconName: "link"
-                iconSize: 20
+                iconSize: 22
                 tooltip: I18n.t("Sao chép link nhóm", "Copy group link")
                 onClicked: ZaloClient.groupAdmin.copyLinkFor(ZaloClient.currentConversationId)
             }
@@ -177,6 +177,7 @@ Rectangle {
                 id: btnSearch
                 visible: !bar.headerSearchOverflow
                 iconName: "search"
+                iconSize: 22
                 iconColor: bar.searchOpen ? Theme.zaloBlue : ThemeManager.textColor
                 highlighted: bar.searchOpen
                 pressTint: false
@@ -188,6 +189,7 @@ Rectangle {
                 id: btnVoiceCall
                 visible: TextUtils.callsSupported && ZaloClient.currentConversationCanCall && !ZaloClient.currentConversationIsGroup
                 iconName: "phone"
+                iconSize: 22
                 tooltip: I18n.t("Cuộc gọi thoại", "Voice call")
                 onClicked: ZaloClient.startVoiceCall()
             }
@@ -196,6 +198,7 @@ Rectangle {
                 id: btnVideoCall
                 visible: TextUtils.callsSupported && ZaloClient.currentConversationCanCall
                 iconName: "video"
+                iconSize: 22
                 tooltip: ZaloClient.currentConversationIsGroup
                     ? I18n.t("Cuộc gọi video nhóm", "Group video call")
                     : I18n.t("Cuộc gọi video", "Video call")
@@ -212,6 +215,7 @@ Rectangle {
                          && ZaloClient.currentConversationId === ZaloClient.myCloudId
                          && !bar.headerOverflow
                 iconName: "my_docs"
+                iconSize: 22
                 iconColor: bar.docsOpen ? Theme.zaloBlue : ThemeManager.textColor
                 highlighted: bar.docsOpen
                 pressTint: false
@@ -223,7 +227,8 @@ Rectangle {
                 id: btnInfo
                 visible: !bar.headerOverflow
                 iconName: "sidebar_panel"
-                iconColor: ZaloClient.ui.showConversationInfo ? Theme.zaloBlue : ThemeManager.textColor
+                iconSize: 22
+                iconColor: ZaloClient.ui.showConversationInfo ? Theme.activeness : ThemeManager.textColor
                 highlighted: ZaloClient.ui.showConversationInfo
                 pressTint: false
                 tooltip: I18n.t("Thông tin hội thoại", "Conversation info")
@@ -235,6 +240,7 @@ Rectangle {
                 objectName: "headerMoreButton"
                 visible: bar.headerOverflow
                 iconName: "more_horiz"
+                iconSize: 22
                 tooltip: I18n.t("Thêm", "More")
                 onClicked: bar.moreRequested(btnHeaderMore)
             }

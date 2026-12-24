@@ -50,7 +50,7 @@ Rectangle {
                 radius: width / 2
                 color: row.dotColor
                 border.width: row.dotColor.a === 0 ? 1 : 0
-                border.color: ThemeManager.borderColor
+                border.color: ThemeManager.popupBorderColor
             }
         }
         ZIcon {

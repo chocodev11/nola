@@ -677,7 +677,7 @@ Models::MessageItem ZaloClient::newLocalOutgoingItem(qint64 now) {
 
 bool ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& cleanText, const QJsonArray& mentions,
                             const QJsonObject& quoted, const QJsonArray& styles, const QVariantMap& quoteView,
-                            int urgency) {
+                            int urgency, SendResult done) {
     if (cleanText.size() > Models::MessageSplitter::kMaxComposerChars) {
         noticeTextTooLong();
         return false;
@@ -723,10 +723,12 @@ bool ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
     m_messageModel->mergeMessages(convId, locals);
     m_conversationModel->recordMessage(convId, pieces.constLast().text, L("Bạn: ", "You: "), locals.constLast().ts, false);
     if (m_offlineStore && m_conversationModel->contains(convId)) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
-    setDraft(convId, QString());
-    if (convId == m_currentConvId) m_messageModel->clearUnreadMarker();
-    if (!quoted.isEmpty() && fromComposer) clearReplyTarget();
-    emit messageSent(cleanText);
+    if (!done) {
+        setDraft(convId, QString());
+        if (convId == m_currentConvId) m_messageModel->clearUnreadMarker();
+        if (!quoted.isEmpty() && fromComposer) clearReplyTarget();
+        emit messageSent(cleanText);
+    }
 
     if (!m_isLoggedIn) {
         for (const PendingText& p : std::as_const(queue)) m_messageModel->setStatus(convId, p.localId, QStringLiteral("failed"));
@@ -734,24 +736,27 @@ bool ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
             emit notice(L("Đang ngoại tuyến nên chưa gửi được tin nhắn. Hãy gửi lại khi đã kết nối.",
                           "You're offline, so the message wasn't sent. Send it again once connected."));
         }
+        if (done) done(false, 0);
         return true;
     }
-    sendTextChain(convId, isGroup, std::move(queue));
+    sendTextChain(convId, isGroup, std::move(queue), std::move(done));
     return true;
 }
 
-void ZaloClient::sendTextChain(const QString& convId, bool isGroup, QVector<PendingText> queue) {
-    if (queue.isEmpty()) return;
+void ZaloClient::sendTextChain(const QString& convId, bool isGroup, QVector<PendingText> queue, SendResult done) {
     const PendingText head = queue.takeFirst();
     if (!m_isLoggedIn) {
         m_messageModel->setStatus(convId, head.localId, QStringLiteral("failed"));
-        sendTextChain(convId, isGroup, std::move(queue));
+        if (!queue.isEmpty()) sendTextChain(convId, isGroup, std::move(queue), std::move(done));
+        else if (done) done(false, 0);
         return;
     }
     QPointer<ZaloClient> self(this);
     sendTextNow(convId, isGroup, head.text, head.mentions, head.quoted, head.localId, head.cliMsgId, head.styles,
-                [self, convId, isGroup, queue]() {
-                    if (self) self->sendTextChain(convId, isGroup, queue);
+                [self, convId, isGroup, queue, done](bool ok, int code) {
+                    if (!self) return;
+                    if (!queue.isEmpty()) self->sendTextChain(convId, isGroup, queue, done);
+                    else if (done) done(ok, code);
                 });
 }
 
@@ -777,7 +782,7 @@ void ZaloClient::sendPlainChain(const QString& convId, bool isGroup, QStringList
 
 void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                              const QJsonObject& quoted, const QString& localId, const QString& cliMsgId,
-                             const QJsonArray& styles, std::function<void()> next) {
+                             const QJsonArray& styles, SendResult next) {
     auto done = [this, convId, localId, cliMsgId, isGroup, text, styles, next](
                     bool ok, const QJsonValue& data, const QString& error, int code) {
         if (ok) {
@@ -811,7 +816,7 @@ void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString&
                             + Models::leftWhole(text, 40));
             }
         }
-        if (next) next();
+        if (next) next(ok, code);
     };
     ZaloSession* session = m_apiClient->session();
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);

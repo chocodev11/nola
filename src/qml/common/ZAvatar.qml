@@ -60,13 +60,23 @@ Item {
     function paletteColor(key: string): color {
         if (key === "") return ThemeManager.inputFillHoverColor;
         switch (TextUtils.paletteIndex(key)) {
-        case 0: return "#0284C7";
-        case 1: return "#059669";
-        case 2: return "#EA580C";
-        case 3: return "#DC2626";
-        case 4: return "#7C3AED";
-        case 5: return "#2563EB";
-        default: return "#0D9488";
+        case 1: return ThemeManager.isDarkMode ? "#123F2C" : "#D5F0E2";
+        case 2: return ThemeManager.isDarkMode ? "#4F2A14" : "#FFE3D1";
+        case 3: return ThemeManager.isDarkMode ? "#4F1F22" : "#FDDEDD";
+        case 4: return ThemeManager.isDarkMode ? "#35245F" : "#E6DEFB";
+        case 6: return ThemeManager.isDarkMode ? "#0F3F3A" : "#D3EFEA";
+        default: return ThemeManager.isDarkMode ? "#17396B" : "#D9E8FF";
+        }
+    }
+
+    function paletteInk(key: string): color {
+        switch (TextUtils.paletteIndex(key)) {
+        case 1: return ThemeManager.isDarkMode ? "#8FE0B5" : "#0A6B47";
+        case 2: return ThemeManager.isDarkMode ? "#FFBF94" : "#A5440A";
+        case 3: return ThemeManager.isDarkMode ? "#FFB0AE" : "#B02626";
+        case 4: return ThemeManager.isDarkMode ? "#CDB9FF" : "#5B2BC4";
+        case 6: return ThemeManager.isDarkMode ? "#8FE3D5" : "#0B6B60";
+        default: return ThemeManager.isDarkMode ? "#A9CCFF" : "#0B56B8";
         }
     }
 
@@ -104,23 +114,13 @@ Item {
         visible: !root.composite && (root.imagePending ? root.loadSlow : (!root.hasImage || avatarImage.opacity < 1.0))
         color: root.showFallback ? (root.isMyDocs ? "#0068FF" : ((root.unnamed || root.iconName !== "") ? ThemeManager.accentColor : root.paletteColor(root.name))) : root.placeholderColor
 
-        Rectangle {
-            anchors.fill: parent
-            radius: fallbackDisc.radius
-            visible: root.showFallback
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#29FFFFFF" }
-                GradientStop { position: 1; color: "#14000000" }
-            }
-        }
-
         ZText {
             anchors.centerIn: parent
             visible: root.showFallback && !root.isGroup && !root.isMyDocs && !root.unnamed && root.iconName === "" && text !== ""
             text: root.initials(root.name)
             font.weight: Font.DemiBold
             font.pixelSize: Math.max(9, Math.floor(root.scaledSize * (text.length > 1 ? 0.36 : 0.42)))
-            color: Theme.textOnColor
+            color: root.paletteInk(root.name)
         }
 
         ZIcon {
@@ -129,7 +129,8 @@ Item {
             name: root.iconName !== "" ? root.iconName : (root.isMyDocs ? "my_docs" : (root.isGroup ? "group" : "user"))
             scaleWithUi: false
             size: Math.max(12, Math.floor(root.scaledSize * 0.5))
-            color: Theme.textOnColor
+            solid: true
+            color: root.isMyDocs || root.unnamed || root.iconName !== "" ? Theme.textOnColor : root.paletteInk(root.name)
         }
     }
 
@@ -281,6 +282,7 @@ Item {
                     name: "user"
                     scaleWithUi: false
                     size: Math.max(8, Math.floor(compositeBox.cell * 0.6))
+                    solid: true
                     color: Theme.textOnColor
                 }
                 ZText {
@@ -289,7 +291,7 @@ Item {
                     text: TextUtils.substring(TextUtils.avatarInitials(memberCell.modelData.name), 0, 1)
                     font.weight: Font.DemiBold
                     font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * 0.45))
-                    color: Theme.textOnColor
+                    color: root.paletteInk(memberCell.modelData.name)
                 }
                 Image {
                     id: memberImage

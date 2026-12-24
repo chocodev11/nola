@@ -35,8 +35,9 @@ private slots:
         QTRY_VERIFY((input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"))) != nullptr);
         auto findHint = [window]() -> QQuickItem* {
             for (QQuickItem* item : window->findChildren<QQuickItem*>()) {
-                if (item->inherits("QQuickText") && item->isVisible() && item->width() > 0
-                    && item->property("text").toString().contains(QStringLiteral("Shift + Enter")))
+                const QString text = item->property("text").toString();
+                if (item->inherits("QQuickText") && item->isVisible() && item->width() > 0 && text.contains(QLatin1Char('@'))
+                    && text.endsWith(QStringLiteral("Fixture Hint")))
                     return item;
             }
             return nullptr;
