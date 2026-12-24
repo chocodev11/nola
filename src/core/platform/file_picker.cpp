@@ -16,6 +16,7 @@
 #include <QProcess>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 namespace Zalos::Core::Platform::Detail {
@@ -327,6 +328,13 @@ bool FilePicker::openWithHelper() {
     });
     proc->start();
     return true;
+}
+
+bool FilePicker::writeText(const QString& text) const {
+    QSaveFile file(selectedFile().toLocalFile());
+    if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)) return false;
+    file.write(text.toUtf8());
+    return file.commit();
 }
 
 void FilePicker::finish(const QList<QUrl>& urls) {
