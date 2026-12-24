@@ -11,18 +11,20 @@ namespace Zalos::Core::Backup {
 
 namespace {
 
-constexpr int kManifestVersion = 1;
-
 QJsonObject toJson(const ObjectRef& ref) {
     return {{"object", ref.object}, {"rows", ref.rows}, {"expired", ref.expired}, {"gen", ref.gen}, {"epoch", ref.epoch}};
 }
 
-bool fromJson(const QJsonValue& value, ObjectRef* ref) {
+const QRegularExpression& objectShape() {
     static const QRegularExpression shape(QStringLiteral("^[0-9a-f]{32}$"));
+    return shape;
+}
+
+bool fromJson(const QJsonValue& value, ObjectRef* ref) {
     const QJsonObject obj = value.toObject();
     *ref = {obj.value("object").toString(), obj.value("rows").toInt(), obj.value("expired").toInt(),
             obj.value("gen").toInteger(), obj.value("epoch").toString()};
-    return shape.match(ref->object).hasMatch();
+    return objectShape().match(ref->object).hasMatch();
 }
 
 }
@@ -37,9 +39,11 @@ QByteArray encodeManifest(const Manifest& manifest) {
         if (!bases.isEmpty()) month.insert("bases", bases);
         months.insert(it.key(), month);
     }
-    return QJsonDocument(QJsonObject{{"version", kManifestVersion}, {"machine", manifest.machine}, {"seq", manifest.seq},
-                                     {"nonce", manifest.nonce}, {"time", manifest.time}, {"months", months}})
-        .toJson(QJsonDocument::Compact);
+    QJsonObject root{{"version", kManifestVersion}, {"machine", manifest.machine}, {"seq", manifest.seq},
+                     {"nonce", manifest.nonce}, {"time", manifest.time}, {"months", months}};
+    if (manifest.media)
+        root.insert("media", QJsonObject{{"object", manifest.media->object}, {"digest", manifest.media->digest}});
+    return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 
 ManifestParse parseManifest(const QByteArray& json, Manifest* manifest) {
@@ -48,7 +52,7 @@ ManifestParse parseManifest(const QByteArray& json, Manifest* manifest) {
     if (version > kManifestVersion) return ManifestParse::Newer;
     Manifest parsed{root.value("machine").toString(), root.value("seq").toInteger(), root.value("nonce").toString(),
                     root.value("time").toInteger(), {}};
-    if (version != kManifestVersion || parsed.machine.isEmpty() || parsed.seq <= 0 || !root.value("months").isObject())
+    if (version < 1 || parsed.machine.isEmpty() || parsed.seq <= 0 || !root.value("months").isObject())
         return ManifestParse::Invalid;
     const QJsonObject months = root.value("months").toObject();
     for (auto it = months.begin(); it != months.end(); ++it) {
@@ -66,6 +70,12 @@ ManifestParse parseManifest(const QByteArray& json, Manifest* manifest) {
         }
         parsed.months.insert(it.key(), entry);
     }
+    if (root.contains("media")) {
+        const QJsonObject media = root.value("media").toObject();
+        parsed.media = MediaList{media.value("object").toString(), media.value("digest").toString()};
+        if (!objectShape().match(parsed.media->object).hasMatch()) return ManifestParse::Invalid;
+    }
+    parsed.version = version;
     *manifest = parsed;
     return ManifestParse::Ok;
 }
@@ -137,14 +147,14 @@ bool lostTooMuch(const ObjectRef& before, int rows, int removed, int expired) {
 }
 
 QStringList garbage(const QStringList& listing, const Manifest& manifest, const QSet<QString>& journal) {
-    static const QRegularExpression shape(QStringLiteral("^[0-9a-f]{32}$"));
     const QString prefix = machinePrefix(manifest.machine);
-    const QSet<QString> live = objectsOf(manifest) + journal;
+    QSet<QString> live = objectsOf(manifest) + journal;
+    if (manifest.media) live.insert(manifest.media->object);
     QStringList out;
     for (const QString& name : listing) {
         if (!name.startsWith(prefix)) continue;
         const QString object = name.mid(prefix.size());
-        if (shape.match(object).hasMatch() && !live.contains(object)) out << name;
+        if (objectShape().match(object).hasMatch() && !live.contains(object)) out << name;
     }
     return out;
 }

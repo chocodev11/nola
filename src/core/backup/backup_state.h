@@ -29,6 +29,8 @@ struct AccountState {
     qint64 nextExpiry{0};
     int messages{0};
     bool collectPending{false};
+    bool mediaPending{false};
+    qint64 mediaChecked{0};
 };
 
 AccountState loadState(const QString& directory);

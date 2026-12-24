@@ -27,12 +27,21 @@ struct MonthEntry {
     QVector<ObjectRef> bases;
 };
 
+struct MediaList {
+    QString object;
+    QString digest;
+};
+
+inline constexpr int kManifestVersion = 2;
+
 struct Manifest {
     QString machine;
     qint64 seq{0};
     QString nonce;
     qint64 time{0};
     QMap<QString, MonthEntry> months;
+    std::optional<MediaList> media;
+    int version{kManifestVersion};
 };
 
 enum class ManifestParse { Ok, Invalid, Newer };

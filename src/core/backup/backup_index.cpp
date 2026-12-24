@@ -2,6 +2,7 @@
 
 #include "backup_state.h"
 #include "segment.h"
+#include "../offline/media_archive.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -35,6 +36,30 @@ private:
     bool m_ok;
 };
 
+QSet<QString> firstColumn(Db::Query& q) {
+    QSet<QString> out;
+    if (!q.exec()) return out;
+    while (q.next()) out.insert(q.textAt(0));
+    return out;
+}
+
+bool fillExcluded(const Db::Database& db, const QSet<QString>& excluded) {
+    if (!run(db, QStringLiteral("DELETE FROM temp.excluded;"))) return false;
+    for (const QString& id : excluded) {
+        if (!run(db, QStringLiteral("INSERT INTO temp.excluded VALUES (?);"), {id})) return false;
+    }
+    return true;
+}
+
+bool forEach(const Db::Database& db, const QString& sql, const QSet<QString>& hashes, const QVariantList& first = {}) {
+    if (hashes.isEmpty()) return true;
+    if (!db.isOpen() || !run(db, QStringLiteral("SAVEPOINT each;"))) return false;
+    bool ok = true;
+    for (const QString& hash : hashes) ok = ok && run(db, sql, first + QVariantList{hash});
+    if (!ok) run(db, QStringLiteral("ROLLBACK TO each;"));
+    return run(db, QStringLiteral("RELEASE each;")) && ok;
+}
+
 const QString kQuoteByCli = QStringLiteral(
     "FROM seg.message_tombstones t JOIN main.clis c ON c.conv = t.conv_id AND c.msg = t.msg_id "
     "JOIN main.refs r ON r.conv = c.conv AND r.msg = c.cli");
@@ -56,7 +81,26 @@ BackupIndex::BackupIndex(const QString& path) {
             "CREATE INDEX IF NOT EXISTS clis_object ON clis(object);"
             "CREATE TABLE IF NOT EXISTS applied (object TEXT, conv TEXT, msg TEXT, kind TEXT, "
             "PRIMARY KEY (object, conv, msg, kind)) WITHOUT ROWID;"
-            "CREATE TEMP TABLE excluded (id TEXT PRIMARY KEY);"))) {
+            "CREATE TABLE IF NOT EXISTS media_refs (conv TEXT, msg TEXT, hash TEXT, cli TEXT, sender TEXT, expire INTEGER, "
+            "PRIMARY KEY (conv, msg, hash)) WITHOUT ROWID;"
+            "CREATE INDEX IF NOT EXISTS media_refs_hash ON media_refs(hash);"
+            "CREATE TABLE IF NOT EXISTS media_released (hash TEXT PRIMARY KEY, tried INTEGER NOT NULL DEFAULT 0);"
+            "CREATE TABLE IF NOT EXISTS media_present (hash TEXT PRIMARY KEY);"
+            "CREATE TEMP TABLE excluded (id TEXT PRIMARY KEY);"
+            "CREATE TEMP TABLE recalled (conv TEXT, msg TEXT, PRIMARY KEY (conv, msg)) WITHOUT ROWID;"))) {
+        m_db.close();
+        return;
+    }
+    Db::Query version(m_db);
+    if (!version.exec(QStringLiteral("PRAGMA user_version;")) || !version.next()) {
+        m_db.close();
+        return;
+    }
+    const bool withoutMedia = version.int64At(0) < 1;
+    version.finish();
+    if (withoutMedia
+        && !m_db.execScript(QStringLiteral("DELETE FROM objects; DELETE FROM refs; DELETE FROM clis; DELETE FROM applied;"
+                                           "PRAGMA user_version = 1;"))) {
         m_db.close();
     }
 }
@@ -93,17 +137,105 @@ bool BackupIndex::add(const QString& object, const QString& segmentPath, const Q
                                                   "AND r.msg = t.msg_id WHERE r.object = ?;"), {object})
             && run(m_db, columns + kQuoteByCli + QStringLiteral(" WHERE r.object = ?;"), {object});
     }
+    ok = ok && addMedia();
     if (ok && m_db.commit()) return true;
     m_db.rollback();
     return false;
 }
 
+bool BackupIndex::addMedia() {
+    Db::Query read(m_db);
+    Db::Query insert(m_db);
+    if (!read.exec(QStringLiteral(
+            "SELECT conv_id, id, coalesce(cli_msg_id, ''), coalesce(sender_id, ''), coalesce(expire_on, 0), "
+            "coalesce(media_url, ''), coalesce(href, '') FROM content.messages "
+            "WHERE message_type IN ('image', 'video', 'voice', 'file') AND coalesce(is_recalled, 0) = 0;"))
+        || !insert.prepare(QStringLiteral(
+            "INSERT OR REPLACE INTO media_refs (conv, msg, hash, cli, sender, expire) VALUES (?1, ?2, ?3, ?4, ?5, ?6);")))
+        return false;
+    while (read.next()) {
+        for (const QString& url : {read.textAt(5), read.textAt(6)}) {
+            if (!url.startsWith(QLatin1String("http"))) continue;
+            insert.bindText(1, read.textAt(0));
+            insert.bindText(2, read.textAt(1));
+            insert.bindText(3, Offline::MediaArchive::urlHashOf(url));
+            insert.bindText(4, read.textAt(2));
+            insert.bindText(5, read.textAt(3));
+            insert.bindInt64(6, read.int64At(4));
+            if (!insert.exec()) return false;
+        }
+    }
+    return read.lastErrorText().isEmpty()
+        && run(m_db, QStringLiteral("INSERT OR IGNORE INTO temp.recalled SELECT conv_id, id FROM content.messages "
+                                    "WHERE is_recalled = 1;"));
+}
+
+bool BackupIndex::releaseMedia(const QString& tombstonesPath, const QSet<QString>& excluded, qint64 now) {
+    const Attached tombstones(m_db, tombstonesPath, QStringLiteral("seg"));
+    if (!tombstones || !fillExcluded(m_db, excluded) || !m_db.transaction()) return false;
+    const bool ok = run(m_db, QStringLiteral("CREATE TEMP TABLE gone (conv TEXT, msg TEXT, hash TEXT, cli TEXT, sender TEXT);"))
+        && run(m_db, QStringLiteral(
+                   "INSERT INTO temp.gone SELECT conv, msg, hash, cli, sender FROM main.media_refs r "
+                   "WHERE conv IN (SELECT id FROM temp.excluded) OR (expire > 0 AND expire <= ?) "
+                   "OR (conv, msg) IN (SELECT conv, msg FROM temp.recalled) "
+                   "OR EXISTS (SELECT 1 FROM seg.message_tombstones t WHERE t.conv_id = r.conv AND t.msg_id = r.msg "
+                   "AND t.actor = r.sender);"), {now})
+        && run(m_db, QStringLiteral(
+                   "INSERT INTO temp.gone SELECT r.conv, r.msg, r.hash, r.cli, r.sender FROM temp.gone g "
+                   "JOIN main.media_refs r ON r.hash = g.hash AND r.conv = g.conv AND r.cli = g.cli AND r.sender = g.sender "
+                   "WHERE g.cli <> '';"))
+        && run(m_db, QStringLiteral("DELETE FROM main.media_refs WHERE (conv, msg, hash) IN "
+                                    "(SELECT conv, msg, hash FROM temp.gone);"))
+        && run(m_db, QStringLiteral("INSERT OR IGNORE INTO main.media_released (hash) SELECT hash FROM temp.gone;"))
+        && run(m_db, QStringLiteral("DELETE FROM main.media_released WHERE hash IN (SELECT hash FROM main.media_refs);"))
+        && run(m_db, QStringLiteral("DELETE FROM main.media_present WHERE hash IN (SELECT hash FROM main.media_released);"))
+        && run(m_db, QStringLiteral("DROP TABLE temp.gone;"));
+    if (ok && m_db.commit()) return true;
+    m_db.rollback();
+    return false;
+}
+
+QSet<QString> BackupIndex::mediaHashes() const {
+    Db::Query q(m_db);
+    q.prepare(QStringLiteral("SELECT DISTINCT hash FROM media_refs;"));
+    return firstColumn(q);
+}
+
+QSet<QString> BackupIndex::releasedMedia(qint64 triedBefore) const {
+    Db::Query q(m_db);
+    q.prepare(QStringLiteral("SELECT hash FROM media_released WHERE tried <= ?1 "
+                             "AND hash NOT IN (SELECT hash FROM media_refs);"));
+    q.bindInt64(1, triedBefore);
+    return firstColumn(q);
+}
+
+bool BackupIndex::postponeReleased(const QSet<QString>& hashes, qint64 now) {
+    return forEach(m_db, QStringLiteral("UPDATE media_released SET tried = ? WHERE hash = ?;"), hashes, {now});
+}
+
+bool BackupIndex::forgetReleased(const QSet<QString>& hashes) {
+    return forEach(m_db, QStringLiteral("DELETE FROM media_released WHERE hash = ?;"), hashes);
+}
+
+QSet<QString> BackupIndex::presentMedia() const {
+    Db::Query q(m_db);
+    q.prepare(QStringLiteral("SELECT hash FROM media_present;"));
+    return firstColumn(q);
+}
+
+bool BackupIndex::setPresent(const QString& hash, bool present) {
+    return run(m_db, present ? QStringLiteral("INSERT OR IGNORE INTO media_present (hash) VALUES (?);")
+                             : QStringLiteral("DELETE FROM media_present WHERE hash = ?;"), {hash});
+}
+
+bool BackupIndex::clearMedia() {
+    return run(m_db, QStringLiteral("DELETE FROM media_refs;")) && run(m_db, QStringLiteral("DELETE FROM media_released;"))
+        && run(m_db, QStringLiteral("DELETE FROM media_present;"));
+}
+
 bool BackupIndex::stale(const QString& tombstonesPath, const QSet<QString>& excluded, qint64 now, QSet<QString>* objects) {
     const Attached tombstones(m_db, tombstonesPath, QStringLiteral("seg"));
-    if (!tombstones || !run(m_db, QStringLiteral("DELETE FROM temp.excluded;"))) return false;
-    for (const QString& id : excluded) {
-        if (!run(m_db, QStringLiteral("INSERT INTO temp.excluded VALUES (?);"), {id})) return false;
-    }
+    if (!tombstones || !fillExcluded(m_db, excluded)) return false;
     const QString pending = QStringLiteral(
         " WHERE NOT EXISTS (SELECT 1 FROM main.applied a WHERE a.object = r.object AND a.conv = t.conv_id "
         "AND a.msg = t.msg_id AND a.kind = t.kind)");

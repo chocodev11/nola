@@ -70,6 +70,8 @@ AccountState loadState(const QString& directory) {
     state.nextExpiry = root.value("nextExpiry").toInteger();
     state.messages = root.value("messages").toInt();
     state.collectPending = root.value("collectPending").toBool();
+    state.mediaPending = root.value("mediaPending").toBool();
+    state.mediaChecked = root.value("mediaChecked").toInteger();
     if (state.machine.isEmpty()) takeNewMachine(state);
     return state;
 }
@@ -87,7 +89,8 @@ bool saveState(const QString& directory, const AccountState& state) {
         {"hidden", toArray(state.hidden)}, {"purge", toArray(state.purge)}, {"keep", toArray(state.keep)},
         {"damaged", toArray(state.damaged)},
         {"lastSuccess", state.lastSuccess}, {"nextExpiry", state.nextExpiry}, {"messages", state.messages},
-        {"collectPending", state.collectPending}}).toJson(QJsonDocument::Compact);
+        {"collectPending", state.collectPending}, {"mediaPending", state.mediaPending},
+        {"mediaChecked", state.mediaChecked}}).toJson(QJsonDocument::Compact);
     return writePrivate(statePath(directory), json);
 }
 
