@@ -2620,7 +2620,7 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
         Db::Query seenQ(m_db);
         if (!seenQ.exec(QStringLiteral(
                 "SELECT m.id, coalesce(m.seen_uids, ''), i.seen_uids, m.is_mine, m.status "
-                "FROM messages m JOIN imp.messages i ON i.id = m.id "
+                "FROM imp.messages i CROSS JOIN messages m ON m.id = i.id "
                 "WHERE length(coalesce(i.seen_uids, '')) > 0 AND coalesce(m.seen_uids, '') <> i.seen_uids;"))) {
             return abortMerge(seenQ);
         }
@@ -2650,7 +2650,7 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
     if (!q.exec(QStringLiteral(
             "UPDATE messages SET status = 'seen' "
             "WHERE is_mine = 1 AND status IN ('', 'sent', 'delivered') "
-            "AND EXISTS (SELECT 1 FROM imp.messages i WHERE i.id = messages.id AND i.status = 'seen');"))) {
+            "AND id IN (SELECT id FROM imp.messages WHERE status = 'seen');"))) {
         return abortMerge(q);
     }
 

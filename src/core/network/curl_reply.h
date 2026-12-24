@@ -19,6 +19,8 @@ namespace Zalos::Core::Network {
 struct CurlReplyShared;
 struct CurlReplyWorker;
 
+QByteArray curlProxyUrl(const QUrl& target);
+
 class CurlReply : public QNetworkReply {
 public:
     using UrlCheck = std::function<bool(const QUrl& url)>;

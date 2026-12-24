@@ -18,6 +18,7 @@
 #include "network/bank_directory.h"
 #include "network/message_translator.h"
 #include "network/hidden_chats.h"
+#include "backup/backup_engine.h"
 #include "models/poll_view.h"
 #include "models/variant_row_model.h"
 #include "models/selection_set.h"
@@ -143,6 +144,17 @@ struct TrayControllerSingleton {
 public:
     static Zalos::Core::Platform::SystemTrayController* create(QQmlEngine*, QJSEngine*) {
         return existingInstance<Zalos::Core::Platform::SystemTrayController>();
+    }
+};
+
+struct CloudBackupSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Backup::BackupEngine)
+    QML_NAMED_ELEMENT(CloudBackup)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Backup::BackupEngine* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Backup::BackupEngine>();
     }
 };
 

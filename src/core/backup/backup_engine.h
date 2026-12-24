@@ -1,0 +1,224 @@
+#pragma once
+
+#include "backup_restore.h"
+#include "backup_run.h"
+#include "s3_store.h"
+
+#include <QObject>
+#include <QThread>
+#include <QTimer>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+#include <atomic>
+#include <functional>
+#include <memory>
+
+namespace Zalos::Core::Offline {
+class ZaloOfflineStore;
+}
+
+namespace Zalos::Core::Backup {
+
+class BackupEngine : public QObject {
+    Q_OBJECT
+    QML_ANONYMOUS
+
+    Q_PROPERTY(State state READ state NOTIFY changed FINAL)
+    Q_PROPERTY(bool busy READ busy NOTIFY changed FINAL)
+    Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(qint64 lastSuccessTime READ lastSuccessTime NOTIFY changed FINAL)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY changed FINAL)
+    Q_PROPERTY(int messageCount READ messageCount NOTIFY changed FINAL)
+    Q_PROPERTY(int damagedCount READ damagedCount NOTIFY changed FINAL)
+    Q_PROPERTY(int waitingDeletedChats READ waitingDeletedChats NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList suspiciousMonths READ suspiciousMonths NOTIFY changed FINAL)
+    Q_PROPERTY(bool keyringAvailable READ keyringAvailable NOTIFY changed FINAL)
+    Q_PROPERTY(bool versioningEnabled READ versioningEnabled NOTIFY changed FINAL)
+    Q_PROPERTY(QString endpoint READ endpoint NOTIFY changed FINAL)
+    Q_PROPERTY(QString region READ region NOTIFY changed FINAL)
+    Q_PROPERTY(QString bucket READ bucket NOTIFY changed FINAL)
+    Q_PROPERTY(QString prefix READ prefix NOTIFY changed FINAL)
+    Q_PROPERTY(QString accessKey READ accessKey NOTIFY changed FINAL)
+    Q_PROPERTY(bool pathStyle READ pathStyle NOTIFY changed FINAL)
+
+public:
+    enum class State {
+        Detached,
+        Unsupported,
+        NotConfigured,
+        DatabaseUnavailable,
+        NeedsCredentials,
+        NeedsPassphrase,
+        Locked,
+        WaitingForChats,
+        Offline,
+        Ready,
+        NeedsConfirmation,
+        Working,
+        BackingUp,
+        Restoring,
+    };
+    Q_ENUM(State)
+
+    struct Host {
+        Offline::ZaloOfflineStore* store{nullptr};
+        std::function<bool()> online;
+        std::function<QSet<QString>()> hidden;
+        std::function<bool()> hiddenLoaded;
+        std::function<QString()> language;
+        std::function<void()> refreshViews;
+    };
+
+    using StoreFactory = std::function<std::unique_ptr<BlobStore>(const S3Config& config, const QString& account,
+                                                                  std::function<bool()> cancelled)>;
+
+    explicit BackupEngine(QObject* parent = nullptr);
+    ~BackupEngine() override;
+
+    static inline BackupEngine* s_instance = nullptr;
+
+    void setHost(Host host);
+    void sessionChanged(bool loggedIn, const QString& uid);
+    void hiddenChanged();
+    void refresh();
+
+    State state() const;
+    bool busy() const { return !m_operation.isEmpty(); }
+    qreal progress() const { return m_progress; }
+    qint64 lastSuccessTime() const { return m_info.lastSuccess; }
+    QString lastError() const;
+    int messageCount() const { return m_info.messages; }
+    int damagedCount() const { return m_damaged; }
+    int waitingDeletedChats() const { return m_waiting; }
+    QVariantList suspiciousMonths() const;
+    bool keyringAvailable() const { return m_keyring; }
+    bool versioningEnabled() const { return m_versioning; }
+    QString endpoint() const { return m_info.store.endpoint; }
+    QString region() const { return m_info.store.region; }
+    QString bucket() const { return m_info.store.bucket; }
+    QString prefix() const { return m_info.store.prefix; }
+    QString accessKey() const { return m_info.store.accessKey; }
+    bool pathStyle() const { return m_info.store.pathStyle; }
+
+    Q_INVOKABLE void testConnection(const QVariantMap& config);
+    Q_INVOKABLE void setupStore(const QVariantMap& config);
+    Q_INVOKABLE void createPassphrase(const QString& passphrase);
+    Q_INVOKABLE void unlock(const QString& passphrase);
+    Q_INVOKABLE void useRecoveryKey(const QString& recoveryKey);
+    Q_INVOKABLE void changePassphrase(const QString& passphrase);
+    Q_INVOKABLE void backUpNow();
+    Q_INVOKABLE void continueBackup();
+    Q_INVOKABLE void answerDeletedChats(bool removeFromBackup);
+    Q_INVOKABLE void restore();
+    Q_INVOKABLE void cancel();
+    Q_INVOKABLE void disconnectStore();
+    Q_INVOKABLE void deleteRemoteBackup(bool confirmed);
+
+    void setDirectoryForTesting(const QString& directory) { m_directory = directory; }
+    void setStoreFactoryForTesting(StoreFactory factory) { m_factory = std::move(factory); }
+    void setPassphraseCostForTesting(PassphraseCost cost) { m_cost = cost; }
+    void setSliceRowsForTesting(int rows) { m_sliceRows = rows; }
+    void advanceClockForTesting(qint64 ms) { m_clockOffset += ms; }
+    qint64 longestMergeMsForTesting() const { return m_longestMerge; }
+
+signals:
+    void changed();
+    void progressChanged();
+    void operationFinished(const QString& operation, bool ok, const QString& message);
+    void recoveryKeyReady(const QString& recoveryKey);
+    void restoreFinished(bool ok, int messagesAdded, int damaged, const QString& message);
+
+private:
+    enum class Lock { NeedsCredentials, NeedsPassphrase, Locked, Unlocked };
+
+    struct Account {
+        QString uid;
+        QString id;
+        QString dbPath;
+        QString directory;
+        QString temp;
+        AccountState state;
+        SecretKey master;
+        QString secret;
+        PendingKey pending;
+    };
+
+    struct Outcome {
+        Status status;
+        AccountState state;
+        std::optional<Lock> lock;
+        std::optional<bool> keyring;
+        std::optional<bool> versioning;
+        QString recovery;
+        RunResult run;
+        PollResult poll;
+        RestoreResult restored;
+    };
+
+    struct Job {
+        Account& account;
+        std::function<bool()> cancelled;
+        std::function<std::unique_ptr<BlobStore>(const StoreSettings&, const QString& secret)> open;
+    };
+
+    using Work = std::function<void(const Job& job, Outcome& outcome)>;
+    using Done = std::function<void(const Outcome& outcome)>;
+
+    static StoreSettings settingsFrom(const QVariantMap& config);
+    void post(const QString& endpoint, Work work, Done done);
+    void start(const QString& operation, const QString& endpoint, Work work, Done done);
+    bool available(const QString& operation, bool unlocked);
+    void attach(const QString& uid);
+    void detach();
+    void report(const QString& operation, const Status& status);
+    void adopt(const Outcome& outcome);
+    void ensureTracking();
+    void tick();
+    void startRun();
+    void runFinished(const Outcome& outcome);
+    void forgetStore(const QString& operation, bool deleteRemote);
+    void mergeNextSlice();
+    void finishRestore(const Status& status);
+    void cleanTemp();
+    QString message(const Status& status) const;
+    QString localized(const char* vi, const char* en) const;
+    QString baseDirectory() const;
+    qint64 currentTime() const;
+
+    Host m_host;
+    QString m_directory;
+    StoreFactory m_factory;
+    PassphraseCost m_cost;
+    QThread m_thread;
+    QObject* m_worker{nullptr};
+    QTimer m_timer;
+    std::shared_ptr<Account> m_account;
+    std::shared_ptr<std::atomic<bool>> m_cancel;
+    QString m_clearedUid;
+    QString m_operation;
+    bool m_polling{false};
+    bool m_supported{true};
+    bool m_keyring{true};
+    bool m_versioning{false};
+    Lock m_lock{Lock::Locked};
+    AccountState m_info;
+    Status m_error;
+    Schedule m_schedule;
+    int m_failures{0};
+    qint64 m_notBefore{0};
+    qreal m_progress{0};
+    int m_damaged{0};
+    int m_waiting{0};
+    QVector<Loss> m_losses;
+    QHash<QString, int> m_confirmed;
+    QSet<QString> m_runHidden;
+    QStringList m_slices;
+    int m_sliceCount{0};
+    int m_sliceRows{kRestoreSliceRows};
+    int m_restoreAdded{0};
+    qint64 m_longestMerge{0};
+    qint64 m_clockOffset{0};
+};
+
+}

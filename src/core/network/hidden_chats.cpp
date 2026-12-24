@@ -123,6 +123,7 @@ void HiddenChats::dismissUnread() {
 }
 
 void HiddenChats::reset() {
+    m_loaded = false;
     m_threads.clear();
     m_pinHash.clear();
     m_unlockedId.clear();
@@ -133,7 +134,7 @@ void HiddenChats::reset() {
 void HiddenChats::load() {
     if (!loggedIn()) return;
     m_api->session()->fetchHiddenConversations([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
+        if (!ok || !data.isObject()) return;
         const QJsonObject obj = data.toObject();
         QSet<QString> ids;
         for (const QJsonValue& v : obj.value(QStringLiteral("threads")).toArray()) {
@@ -146,6 +147,8 @@ void HiddenChats::load() {
             emit pinChanged();
         }
         setThreads(ids);
+        m_loaded = true;
+        emit listLoaded();
         if (m_refreshTimer) m_refreshTimer->start();
     });
 }

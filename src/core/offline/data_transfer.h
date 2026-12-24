@@ -43,6 +43,9 @@ public:
     void setAppVersion(const QString& version) { m_appVersion = version; }
     static void setLanguage(const QString& language);
     void setImportRefreshHook(std::function<void()> hook) { m_importRefreshHook = std::move(hook); }
+    void runImportRefreshHook() const {
+        if (m_importRefreshHook) m_importRefreshHook();
+    }
     using AttachmentsRestoredHook = std::function<void(const QVector<ZaloOfflineStore::AttachmentCandidate>&)>;
     void setAttachmentsRestoredHook(AttachmentsRestoredHook hook) { m_attachmentsRestoredHook = std::move(hook); }
     using PcKeyResult = std::function<void(PcBackup::KeyPtr)>;

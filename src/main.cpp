@@ -61,6 +61,9 @@
 #include "core/platform/single_instance.h"
 #include "core/network/deep_link.h"
 #include "core/network/protocol_health_check.h"
+#include "core/network/hidden_chats.h"
+#include "core/offline/data_transfer.h"
+#include "core/backup/backup_engine.h"
 
 Q_IMPORT_QML_PLUGIN(ZalosPlugin)
 
@@ -543,6 +546,28 @@ void installGracefulQuitOnTerm(QCoreApplication& app, const std::function<void()
 #endif
 }
 
+void wireBackup(Zalos::Core::Backup::BackupEngine* backup, Zalos::Core::Network::ZaloClient* zaloClient) {
+    auto* hidden = zaloClient->hiddenChats();
+    backup->setHost({zaloClient->offlineStore(), [zaloClient]() { return zaloClient->isConnected(); },
+                     [hidden]() { return hidden->threads(); }, [hidden]() { return hidden->loaded(); },
+                     [zaloClient]() { return zaloClient->appLanguage(); },
+                     [zaloClient]() { zaloClient->dataTransfer()->runImportRefreshHook(); }});
+    const auto followSession = [backup, zaloClient]() {
+        backup->sessionChanged(zaloClient->isLoggedIn(), zaloClient->myUid());
+    };
+    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::loginStateChanged, backup, followSession);
+    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::connectionStateChanged, backup,
+                     [backup, hidden](bool connected) {
+        if (connected && !hidden->loaded()) hidden->load();
+        backup->refresh();
+    });
+    QObject::connect(hidden, &Zalos::Core::Network::HiddenChats::threadsChanged, backup,
+                     &Zalos::Core::Backup::BackupEngine::hiddenChanged);
+    QObject::connect(hidden, &Zalos::Core::Network::HiddenChats::listLoaded, backup,
+                     &Zalos::Core::Backup::BackupEngine::hiddenChanged);
+    followSession();
+}
+
 class ExposeWatcher : public QObject {
 public:
     ExposeWatcher(QWindow* window, std::function<void()> onChange)
@@ -809,6 +834,8 @@ int main(int argc, char* argv[]) {
     auto themeManager = new Zalos::Core::Platform::ThemeManager(&app);
     const auto zaloClientOwner = std::make_unique<Zalos::Core::Network::ZaloClient>();
     auto* zaloClient = zaloClientOwner.get();
+    const auto backupEngine = std::make_unique<Zalos::Core::Backup::BackupEngine>();
+    wireBackup(backupEngine.get(), zaloClient);
     QObject::connect(&inputActivity, &Zalos::Core::Platform::InputActivity::activity, zaloClient,
                      &Zalos::Core::Network::ZaloClient::userInputReceived);
     themeManager->setInterfaceScalePercent(zaloClient->interfaceScale());

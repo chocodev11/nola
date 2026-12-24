@@ -50,6 +50,7 @@ SealResult createKeyObject(const SecretKey& master, const QString& passphrase, c
                            QByteArray* object, PassphraseCost cost = {});
 SealResult unlockWithPassphrase(const QByteArray& object, const QString& passphrase, SecretKey* master);
 SealResult unlockWithRecoveryKey(const QByteArray& object, const SecretKey& recovery, SecretKey* master);
+SealResult checkKeyMaster(const QByteArray& object, const SecretKey& master);
 SealResult changePassphrase(const QByteArray& object, const SecretKey& master, const QString& passphrase,
                             QByteArray* changed, PassphraseCost cost = {});
 

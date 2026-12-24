@@ -45,6 +45,7 @@ public:
     void markUnread(qint64 ts);
     void reset();
 
+    bool loaded() const { return m_loaded; }
     void load();
     void setThreads(const QSet<QString>& ids);
     void setHidden(const QString& id, bool isGroup, bool hide, const QString& currentId, bool allowed);
@@ -62,6 +63,7 @@ signals:
     void pinChanged();
     void unreadChanged();
     void threadsChanged();
+    void listLoaded();
     void dropRequested(const QSet<QString>& ids);
     void opFinished(const QString& op, bool ok);
     void notice(const QString& message);
@@ -81,6 +83,7 @@ private:
     QString m_pinHash;
     QString m_unlockedId;
     bool m_unread{false};
+    bool m_loaded{false};
     qint64 m_dismissedAt{0};
     int m_failedAttempts{0};
     qint64 m_blockedUntil{0};
