@@ -1,6 +1,7 @@
 #include "network/epoch_time.h"
 #include "call_bridge.h"
 #include "platform/multimedia_support.h"
+#include "app_identity.h"
 
 #include "h264_codec.h"
 #include "peer_video.h"
@@ -85,7 +86,7 @@ QStringList CallBridge::engineArguments(quint16 recvPort, quint16 sendPort, quin
 }
 
 QString CallBridge::recordingFolder() {
-    return QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + QStringLiteral("/Zalos/CallRecordings");
+    return QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + QStringLiteral("/" ZALOS_APP_ASCII_NAME "/CallRecordings");
 }
 
 bool CallBridge::openRecordingsFolder() const {
@@ -488,7 +489,7 @@ bool CallBridge::videoSupported() { return OpenH264::instance().available(); }
 void CallBridge::startVideoPipeline() {
     if (m_videoThread || !videoSupported()) return;
     m_videoThread = new QThread(this);
-    m_videoThread->setObjectName(QStringLiteral("zalos-video"));
+    m_videoThread->setObjectName(QStringLiteral(ZALOS_APP_SLUG "-video"));
     m_videoDecoder = new PeerVideoDecoder;
     m_videoDecoder->setPendingCounter(&m_pendingVideoFrames);
     m_videoDecoder->moveToThread(m_videoThread);
@@ -616,7 +617,7 @@ void CallBridge::requestKeyFrame(const QString& why, int src) {
 
 QString CallBridge::findEngine() {
     const QString app = QCoreApplication::applicationDirPath();
-    QStringList candidates{app + QStringLiteral("/../libexec/zalos/zalos-call")};
+    QStringList candidates{app + QStringLiteral("/../libexec/" ZALOS_APP_SLUG "/" ZALOS_APP_SLUG "-call")};
 #ifdef ZALOS_CALL_BUILD_PATH
     candidates << QStringLiteral(ZALOS_CALL_BUILD_PATH);
 #endif
@@ -628,7 +629,7 @@ QString CallBridge::findEngine() {
 
 QString CallBridge::audioEngineFor(const QString& callEnginePath) {
     if (callEnginePath.isEmpty()) return {};
-    const QString candidate = QFileInfo(callEnginePath).absolutePath() + QStringLiteral("/zalos-call-audio");
+    const QString candidate = QFileInfo(callEnginePath).absolutePath() + QStringLiteral("/" ZALOS_APP_SLUG "-call-audio");
     return QFileInfo(candidate).isExecutable() ? candidate : QString();
 }
 
@@ -641,7 +642,7 @@ void CallBridge::refreshAvailability() {
                                              reinterpret_cast<quint32*>(key.data() + key.size()));
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
         m_keyFile = std::make_unique<QTemporaryFile>((dir.isEmpty() ? QDir::tempPath() : dir)
-                                                     + "/zalos-callv2-XXXXXX.key");
+                                                     + "/" ZALOS_APP_SLUG "-callv2-XXXXXX.key");
         if (writeKeyFile(m_keyFile.get(), key)) {
             m_key = key;
             m_keyFilePath = m_keyFile->fileName();

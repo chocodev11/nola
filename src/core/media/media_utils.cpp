@@ -1,4 +1,5 @@
 #include "media_utils.h"
+#include "app_identity.h"
 
 #include "fs/file_utils.h"
 
@@ -189,7 +190,7 @@ bool MediaUtils::isIrCamera(const QString& deviceLabel) {
 }
 
 QString MediaUtils::timestampedFileName(const QString& fileName, const QDateTime& when) {
-    const QString name = fileName.trimmed().isEmpty() ? QStringLiteral("zalos") : fileName.trimmed();
+    const QString name = fileName.trimmed().isEmpty() ? QStringLiteral(ZALOS_APP_SLUG) : fileName.trimmed();
     const QString suffix = QFileInfo(name).suffix();
     const QString base = suffix.isEmpty() ? name : name.left(name.size() - suffix.size() - 1);
     const QString stamped = base + QLatin1Char('_') + when.toString(QStringLiteral("yyyyMMdd_HHmmss"));

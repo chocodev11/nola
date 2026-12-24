@@ -19,12 +19,12 @@ Rectangle {
 
     function titleText(): string {
         if (root.showWhatsNew)
-            return I18n.t("Zalos đã được cập nhật lên %1", "Zalos was updated to %1").arg(ZaloClient.updates.whatsNewVersion);
+            return I18n.t("Tin Nhạn đã được cập nhật lên %1", "Tin Nhạn was updated to %1").arg(ZaloClient.updates.whatsNewVersion);
         if (root.restart)
-            return I18n.t("Đã cài xong Zalos %1", "Zalos %1 is installed").arg(ZaloClient.updates.latestVersion);
+            return I18n.t("Đã cài xong Tin Nhạn %1", "Tin Nhạn %1 is installed").arg(ZaloClient.updates.latestVersion);
         if (root.busy || root.failed)
             return ZaloClient.updates.updateStatus;
-        return I18n.t("Đã có Zalos %1", "Zalos %1 is available").arg(ZaloClient.updates.latestVersion);
+        return I18n.t("Đã có Tin Nhạn %1", "Tin Nhạn %1 is available").arg(ZaloClient.updates.latestVersion);
     }
 
     function subtitleText(): string {
@@ -33,9 +33,9 @@ Rectangle {
                                         "Restart to use the new version. Your messages stay as they are.");
         if (root.busy || root.failed) return "";
         return ZaloClient.updates.canInAppUpdate
-               ? I18n.t("Zalos sẽ tải, kiểm tra tệp rồi cài đặt. Bạn vẫn nhắn tin được trong lúc chờ.",
-                        "Zalos downloads, verifies and installs it. You can keep chatting meanwhile.")
-               : I18n.t("Tải bản mới từ trang phát hành của Zalos.", "Download it from the Zalos release page.");
+               ? I18n.t("Tin Nhạn sẽ tải, kiểm tra tệp rồi cài đặt. Bạn vẫn nhắn tin được trong lúc chờ.",
+                        "Tin Nhạn downloads, verifies and installs it. You can keep chatting meanwhile.")
+               : I18n.t("Tải bản mới từ trang phát hành của Tin Nhạn.", "Download it from the Tin Nhạn release page.");
     }
 
     ColumnLayout {
@@ -174,7 +174,7 @@ Rectangle {
 
                 ZText {
                     Layout.fillWidth: true
-                    text: I18n.t("Có gì mới trong Zalos %1", "What's new in Zalos %1").arg(ZaloClient.updates.latestVersion)
+                    text: I18n.t("Có gì mới trong Tin Nhạn %1", "What's new in Tin Nhạn %1").arg(ZaloClient.updates.latestVersion)
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSubtitle
                     font.weight: Font.DemiBold

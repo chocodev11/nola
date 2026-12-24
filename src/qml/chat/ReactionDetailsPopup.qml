@@ -64,8 +64,8 @@ ZDialog {
         visible: !reactionPopup.view.known
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        text: I18n.t("Chưa có danh sách người thả cảm xúc cho tin nhắn này (chỉ có với cảm xúc nhận được khi Zalos đang chạy).",
-                     "Who reacted is not known for this message (only reactions received while Zalos is running).")
+        text: I18n.t("Chưa có danh sách người thả cảm xúc cho tin nhắn này (chỉ có với cảm xúc nhận được khi Tin Nhạn đang chạy).",
+                     "Who reacted is not known for this message (only reactions received while Tin Nhạn is running).")
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor
     }

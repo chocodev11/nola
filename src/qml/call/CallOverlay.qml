@@ -876,8 +876,8 @@ Item {
                 text: {
                     const c = ZaloClient.calls;
                     if (!c.videoSupported)
-                        return I18n.t("Máy chưa có OpenH264 nên không gửi và xem được hình. Cài gói openh264 (Fedora) hoặc libopenh264 (Ubuntu/Debian) rồi mở lại Zalos. Cuộc gọi này chỉ có âm thanh.",
-                                      "OpenH264 is not installed, so no pictures are sent or shown. Install openh264 (Fedora) or libopenh264 (Ubuntu/Debian) and restart Zalos. This call is audio only.");
+                        return I18n.t("Máy chưa có OpenH264 nên không gửi và xem được hình. Cài gói openh264 (Fedora) hoặc libopenh264 (Ubuntu/Debian) rồi mở lại Tin Nhạn. Cuộc gọi này chỉ có âm thanh.",
+                                      "OpenH264 is not installed, so no pictures are sent or shown. Install openh264 (Fedora) or libopenh264 (Ubuntu/Debian) and restart Tin Nhạn. This call is audio only.");
                     if (c.cameraError === "no_screen")
                         return I18n.t("Không tìm thấy màn hình để chia sẻ.", "No screen found to share.");
                     if (c.isVideo && (c.cameraError === "no_camera" || (!c.cameraAvailable && !c.cameraOn && !c.screenShareOn)))

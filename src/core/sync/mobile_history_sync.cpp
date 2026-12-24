@@ -1196,8 +1196,8 @@ void MobileHistorySync::handleControl(const QJsonObject& content) {
             const bool en = m_lang == QLatin1String("en");
             const bool unmapped = Network::ErrorCatalog::phoneSyncName(phoneCode) == QLatin1String("UNMAPPED");
             fail(Network::ErrorCatalog::pick(Network::ErrorCatalog::phoneSyncError(phoneCode), en)
-                 + (unmapped ? L(" Nếu bạn dùng iPhone, Zalos có thể chưa hỗ trợ cách đồng bộ của Zalo trên iPhone.",
-                                 " If you use an iPhone, Zalos may not support the way Zalo on iPhone syncs yet.")
+                 + (unmapped ? L(" Nếu bạn dùng iPhone, Tin Nhạn có thể chưa hỗ trợ cách đồng bộ của Zalo trên iPhone.",
+                                 " If you use an iPhone, Tin Nhạn may not support the way Zalo on iPhone syncs yet.")
                              : QString()));
             break;
         }
@@ -1241,8 +1241,8 @@ void MobileHistorySync::onBackupReady(const QJsonObject& data) {
         return;
     }
     if (m_format != 1) {
-        fail(L("Bản sao lưu dùng định dạng cũ (0) mà Zalos chưa hỗ trợ.",
-               "The backup uses the old format (0), which Zalos doesn't support yet."));
+        fail(L("Bản sao lưu dùng định dạng cũ (0) mà Tin Nhạn chưa hỗ trợ.",
+               "The backup uses the old format (0), which Tin Nhạn doesn't support yet."));
         return;
     }
     if (m_url.isEmpty() || m_encryptedKey.isEmpty()) {

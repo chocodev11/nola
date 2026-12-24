@@ -7,6 +7,7 @@
 #include "proxy_resolver.h"
 #include "realtime_socket.h"
 #include "zalo_crypto.h"
+#include "app_identity.h"
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -161,7 +162,7 @@ void ZaloSession::connectRealtime() {
     for (const auto& item : QUrlQuery(req.url()).queryItems()) queryKeys << item.first;
     int headerBytes = 0;
     for (const QByteArray& name : req.rawHeaderList()) headerBytes += int(name.size() + req.rawHeader(name).size()) + 4;
-    m_wsAttempt = QStringLiteral("host=%1 path=%2 query=%3 cookies=%4 headerBytes=%5 client=zalos")
+    m_wsAttempt = QStringLiteral("host=%1 path=%2 query=%3 cookies=%4 headerBytes=%5 client=" ZALOS_APP_SLUG)
                       .arg(req.url().host(), req.url().path(), queryKeys.join(','))
                       .arg(cookieParts.size())
                       .arg(headerBytes);

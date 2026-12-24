@@ -21,6 +21,7 @@
 #include "guarded_network_access_manager.h"
 #include "file_name_policy.h"
 #include "core/platform/memory_tuning.h"
+#include "app_identity.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -698,7 +699,7 @@ void ZaloClient::rememberDownload(const QString& key, const QString& path) {
 QString ZaloClient::downloadDirectory() const {
     const QString chosen = Platform::AppSettings::value(QStringLiteral("settings/downloadDir")).toString();
     if (!chosen.isEmpty() && QFileInfo(chosen).isDir()) return chosen;
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath("Zalos");
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath(ZALOS_APP_ASCII_NAME);
 }
 
 void ZaloClient::setDownloadDirectory(const QString& urlOrPath) {

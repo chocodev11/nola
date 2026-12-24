@@ -25,6 +25,7 @@
 #include "platform/print_portal.h"
 #include "platform/qr_image_provider.h"
 #include "core/platform/memory_tuning.h"
+#include "app_identity.h"
 
 #include <QClipboard>
 #include <QCollator>
@@ -959,7 +960,7 @@ bool ZaloClient::pasteClipboardToDraft() {
         const QImage img = qvariant_cast<QImage>(mime->imageData());
         if (!img.isNull()) {
             const QString tempDir = Platform::StorageManager::privateTempDir();
-            const QString tempPath = QString("%1/zalos_paste_%2_%3.png")
+            const QString tempPath = QString("%1/" ZALOS_APP_SLUG "_paste_%2_%3.png")
                                          .arg(tempDir)
                                          .arg(QDateTime::currentMSecsSinceEpoch())
                                          .arg(++m_localSeq);
@@ -1013,7 +1014,7 @@ bool ZaloClient::tryPasteClipboardImage() {
         const QImage img = qvariant_cast<QImage>(mime->imageData());
         if (!img.isNull()) {
             const QString tempDir = Platform::StorageManager::privateTempDir();
-            const QString tempPath = QString("%1/zalos_paste_%2_%3.png")
+            const QString tempPath = QString("%1/" ZALOS_APP_SLUG "_paste_%2_%3.png")
                                          .arg(tempDir)
                                          .arg(QDateTime::currentMSecsSinceEpoch())
                                          .arg(++m_localSeq);
@@ -1330,7 +1331,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                                                           : QString();
             }
             const QString tempDir = QDir(Platform::StorageManager::privateTempDir())
-                                        .filePath(QStringLiteral("zalos_fwd_%1_%2").arg(now).arg(++m_localSeq));
+                                        .filePath(QStringLiteral(ZALOS_APP_SLUG "_fwd_%1_%2").arg(now).arg(++m_localSeq));
             QDir().mkpath(tempDir);
             const QString tempPath = QDir(tempDir).filePath(name);
             const auto sendFile = [this, targetThreadId, isGroup, cleanCaption, tempDir, cliId, finish](const QString& err, const QString& readyPath) {
@@ -1444,7 +1445,7 @@ void ZaloClient::requestMobileSync() {
     if (!m_myUid.isEmpty()) Platform::AppSettings::removeKey(QStringLiteral("mobileSync/neverAsk/") + m_myUid);
     const QString host = QHostInfo::localHostName();
     m_historySync->setLanguage(m_appLanguage);
-    m_historySync->start(m_myUid, host.isEmpty() ? QStringLiteral("zalos") : host);
+    m_historySync->start(m_myUid, host.isEmpty() ? QStringLiteral(ZALOS_APP_SLUG) : host);
 }
 
 void ZaloClient::cancelMobileSync() {
@@ -1624,7 +1625,7 @@ void ZaloClient::printMedia(const QString& url) {
             });
         }
         if (m_printPortal->busy()) return;
-        m_printPortal->print(image, L("Ảnh từ Zalos", "Picture from Zalos"));
+        m_printPortal->print(image, L("Ảnh từ Tin Nhạn", "Picture from Tin Nhạn"));
     });
 }
 

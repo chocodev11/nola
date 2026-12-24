@@ -53,11 +53,11 @@ Item {
         case "app.zoomIn": return I18n.t("Phóng to giao diện", "Zoom in interface");
         case "app.zoomOut": return I18n.t("Thu nhỏ giao diện", "Zoom out interface");
         case "app.zoomReset": return I18n.t("Đặt lại tỉ lệ giao diện (100%)", "Reset interface scale (100%)");
-        case "app.lock": return I18n.t("Khóa Zalos", "Lock Zalos");
+        case "app.lock": return I18n.t("Khóa Tin Nhạn", "Lock Tin Nhạn");
         case "app.screenshot": return I18n.t("Chụp màn hình", "Take a screenshot");
-        case "app.screenshotWindow": return I18n.t("Chụp cửa sổ Zalos", "Capture Zalos window");
+        case "app.screenshotWindow": return I18n.t("Chụp cửa sổ Tin Nhạn", "Capture Tin Nhạn window");
         case "app.hide": return I18n.t("Ẩn cửa sổ", "Hide window");
-        case "app.quit": return I18n.t("Thoát Zalos", "Quit Zalos");
+        case "app.quit": return I18n.t("Thoát Tin Nhạn", "Quit Tin Nhạn");
         case "app.shortcuts": return I18n.t("Xem phím tắt", "Show keyboard shortcuts");
         case "edit.undo": return I18n.t("Hoàn tác", "Undo");
         case "edit.redo": return I18n.t("Làm lại", "Redo");
@@ -210,8 +210,8 @@ Item {
             id: noteText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: I18n.t("Có thể đổi phím tắt trong tệp shortcuts-custom.json ở thư mục cấu hình Zalos",
-                         "Shortcuts can be changed in shortcuts-custom.json in the Zalos config folder")
+            text: I18n.t("Có thể đổi phím tắt trong tệp shortcuts-custom.json ở thư mục cấu hình TinNhan",
+                         "Shortcuts can be changed in shortcuts-custom.json in the TinNhan config folder")
             font.pixelSize: Theme.fontSmall
             color: ThemeManager.secondaryTextColor
         }

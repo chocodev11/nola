@@ -399,18 +399,18 @@ private slots:
         auto* process = bridge.findChild<QProcess*>();
         QVERIFY(process != nullptr);
         QVERIFY(process->waitForStarted(5000));
-        QCOMPARE(QFileInfo(process->program()).fileName(), QStringLiteral("zalos-call"));
+        QCOMPARE(QFileInfo(process->program()).fileName(), QStringLiteral("tinnhan-call"));
     }
 
     void testCallEngineDiscovery() {
         const QString engine = CallBridge::findEngine();
         QVERIFY(!engine.isEmpty());
-        QCOMPARE(QFileInfo(engine).fileName(), QStringLiteral("zalos-call"));
+        QCOMPARE(QFileInfo(engine).fileName(), QStringLiteral("tinnhan-call"));
         const QString audio = CallBridge::audioEngineFor(engine);
         QVERIFY(!audio.isEmpty());
-        QCOMPARE(QFileInfo(audio).fileName(), QStringLiteral("zalos-call-audio"));
+        QCOMPARE(QFileInfo(audio).fileName(), QStringLiteral("tinnhan-call-audio"));
         QVERIFY(CallBridge::audioEngineFor(QString()).isEmpty());
-        QVERIFY(CallBridge::audioEngineFor(QStringLiteral("/nonexistent/zalos-call")).isEmpty());
+        QVERIFY(CallBridge::audioEngineFor(QStringLiteral("/nonexistent/tinnhan-call")).isEmpty());
     }
 
     void testCameraFormatPrefersFullFrameRate() {

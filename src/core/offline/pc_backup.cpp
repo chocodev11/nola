@@ -19,6 +19,7 @@
 #include <array>
 #include <algorithm>
 #include <cstdio>
+#include "app_identity.h"
 #ifdef Q_OS_UNIX
 #include <unistd.h>
 #endif
@@ -506,7 +507,7 @@ bool pack(const QString& directory, const QString& destination, KeyPtr key,
     if (!key || !destinationInfo.isAbsolute() || destinationInfo.isSymLink()
         || (destinationInfo.exists() && !destinationInfo.isFile()))
         return fail(error, QStringLiteral("Invalid backup destination."));
-    QTemporaryFile out(QDir(destinationInfo.absolutePath()).filePath(QStringLiteral(".zalos-pc-backup-XXXXXX")));
+    QTemporaryFile out(QDir(destinationInfo.absolutePath()).filePath(QStringLiteral("." ZALOS_APP_SLUG "-pc-backup-XXXXXX")));
     if (!out.open() || !out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner))
         return fail(error, QStringLiteral("Cannot open export destination."));
     CipherWriter tar(out, key->bytes());

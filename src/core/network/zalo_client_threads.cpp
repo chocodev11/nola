@@ -15,6 +15,7 @@
 #include "json_view.h"
 #include "guarded_network_access_manager.h"
 #include "models/text_fold.h"
+#include "app_identity.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -279,7 +280,7 @@ void ZaloClient::syncReadPoints() {
 void ZaloClient::showMessageNotification(const QString& threadId, const QString& title, const QString& body) {
     Platform::DesktopNotifications::Request request;
     const bool hide = m_antiPeeking || m_appLock->locked();
-    request.title = hide || title.isEmpty() ? QStringLiteral("Zalos") : title;
+    request.title = hide || title.isEmpty() ? QStringLiteral(ZALOS_APP_NAME) : title;
     request.body = hide ? L("Bạn có tin nhắn mới", "You have a new message") : Models::leftWhole(body, 200);
     request.category = QStringLiteral("im.received");
     request.actions = {{QStringLiteral("default"), L("Mở", "Open")},
@@ -512,7 +513,7 @@ bool ZaloClient::scheduleMessage(const QString& text, qint64 sendAtMs) {
         if (error == QLatin1String("past")) emit notice(L("Hãy chọn thời điểm ở tương lai.", "Pick a time in the future."));
         return false;
     }
-    emit notice(L("Đã hẹn giờ gửi lúc %1. Zalos cần đang mở để gửi.", "Scheduled for %1. Zalos must be running to send it.")
+    emit notice(L("Đã hẹn giờ gửi lúc %1. Tin Nhạn cần đang mở để gửi.", "Scheduled for %1. Tin Nhạn must be running to send it.")
                     .arg(QDateTime::fromMSecsSinceEpoch(sendAtMs).toString("HH:mm dd/MM")));
     return true;
 }

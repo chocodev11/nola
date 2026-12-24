@@ -378,7 +378,7 @@ ColumnLayout {
 
                         ZIcon {
                             anchors.centerIn: parent
-                            name: "zalos"
+                            name: "tinnhan"
                             size: 17
                             color: Theme.zaloBlueTonalText
                         }
@@ -390,7 +390,7 @@ ColumnLayout {
 
                         ZText {
                             Layout.fillWidth: true
-                            text: "Zalos"
+                            text: "Tin Nhạn"
                             font.weight: Font.DemiBold
                         }
 
@@ -515,7 +515,7 @@ ColumnLayout {
                                 name: (!devRow.isCompanion || devRow.platformKind === "mobile")
                                       ? "smartphone"
                                       : (devRow.platformKind === "web" ? "globe"
-                                      : (devRow.platformKind === "pc" ? "zalos" : "laptop"))
+                                      : "laptop")
                                 size: 17
                                 color: Theme.zaloBlueTonalText
                             }

@@ -1,4 +1,5 @@
 #include "vulkan_probe.h"
+#include "app_identity.h"
 
 #include <QByteArray>
 #include <QDir>
@@ -139,7 +140,7 @@ Result probe(const QString& platform) {
         return r;
     }
 
-    VkApplicationInfo app{0, nullptr, "zalos", 1, "zalos", 1, kApiVersion10};
+    VkApplicationInfo app{0, nullptr, ZALOS_APP_SLUG, 1, ZALOS_APP_SLUG, 1, kApiVersion10};
     const char* exts[] = {"VK_KHR_surface", surfaceExt};
     VkInstanceCreateInfo info{1, nullptr, 0, &app, 0, nullptr, 2, exts};
     VkInstance instance = nullptr;

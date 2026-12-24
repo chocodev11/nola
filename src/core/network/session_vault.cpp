@@ -1,4 +1,5 @@
 #include "session_vault.h"
+#include "app_identity.h"
 
 #include "zalo_crypto.h"
 
@@ -56,6 +57,11 @@ Q_DECLARE_METATYPE(Zalos::Core::Network::SessionVault::Detail::SecretValue)
 
 namespace Zalos::Core::Network::SessionVault {
 
+QMap<QString, QString> keyAttributes() {
+    return {{QStringLiteral("application"), QStringLiteral(ZALOS_APP_SLUG)},
+            {QStringLiteral("purpose"), QStringLiteral("session-key")}};
+}
+
 namespace {
 
 using Detail::SecretValue;
@@ -99,11 +105,6 @@ QByteArray randomBytes(int size) {
     QByteArray bytes(size, Qt::Uninitialized);
     if (RAND_bytes(reinterpret_cast<unsigned char*>(bytes.data()), size) != 1) return {};
     return bytes;
-}
-
-QMap<QString, QString> keyAttributes() {
-    return {{QStringLiteral("application"), QStringLiteral("zalos")},
-            {QStringLiteral("purpose"), QStringLiteral("session-key")}};
 }
 
 bool serviceRegistered(const QDBusConnection& bus) {
@@ -181,7 +182,7 @@ bool createKeyItem(const QDBusConnection& bus, const QByteArray& key) {
     if (collection.path().isEmpty() || collection.path() == kRootPath) return false;
     QDBusInterface store(kServiceName, collection.path(), kCollectionIface, bus);
     store.setTimeout(kDbusTimeoutMs);
-    const QVariantMap properties{{kLabelProperty, QStringLiteral("Zalos session key")},
+    const QVariantMap properties{{kLabelProperty, QStringLiteral(ZALOS_APP_NAME " session key")},
                                  {kAttributesProperty, QVariant::fromValue(keyAttributes())}};
     const SecretValue secret{session.path(), QByteArray(), key, QStringLiteral("application/octet-stream")};
     const QDBusMessage created = store.call(QStringLiteral("CreateItem"), QVariant::fromValue(properties),

@@ -1,4 +1,5 @@
 #include "single_instance.h"
+#include "app_identity.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -24,7 +25,7 @@ constexpr qint64 kMaxLineBytes = 8192;
 
 SingleInstance::SingleInstance(const QString& id, const QString& runtimeDir, QObject* parent) : QObject(parent) {
     const QByteArray hash = QCryptographicHash::hash(id.toUtf8(), QCryptographicHash::Sha256).toHex().left(16);
-    m_serverName = QStringLiteral("zalos-%1-%2").arg(getuid()).arg(QString::fromLatin1(hash));
+    m_serverName = QStringLiteral(ZALOS_APP_SLUG "-%1-%2").arg(getuid()).arg(QString::fromLatin1(hash));
     QString dir = runtimeDir;
     if (dir.isEmpty()) dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     if (dir.isEmpty()) dir = QDir::tempPath();

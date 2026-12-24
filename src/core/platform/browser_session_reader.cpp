@@ -2,6 +2,7 @@
 #include "db/sqlite_db.h"
 #include "fs/file_utils.h"
 #include "network/user_agent.h"
+#include "app_identity.h"
 
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -82,7 +83,7 @@ QByteArray secretServiceLookup(const QString& application) {
 
 QByteArray kwalletLookup(const QString& folder, const QString& key) {
     QDBusConnection bus = QDBusConnection::sessionBus();
-    const QString appId = QStringLiteral("Zalos");
+    const QString appId = QStringLiteral(ZALOS_APP_ASCII_NAME);
     for (const auto& [service, path] : {std::pair{"org.kde.kwalletd6", "/modules/kwalletd6"},
                                         std::pair{"org.kde.kwalletd5", "/modules/kwalletd5"}}) {
         if (!serviceRegistered(bus, QString::fromLatin1(service))) continue;

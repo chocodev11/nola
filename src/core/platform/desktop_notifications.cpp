@@ -1,4 +1,5 @@
 #include "desktop_notifications.h"
+#include "app_identity.h"
 
 #include <QDBusConnection>
 #include <QGuiApplication>
@@ -54,7 +55,7 @@ void DesktopNotifications::show(const QString& key, const Request& request) {
     QVariantMap hints;
     if (!request.category.isEmpty()) hints["category"] = request.category;
     const QString desktopId = QGuiApplication::desktopFileName();
-    hints["desktop-entry"] = desktopId.isEmpty() ? QStringLiteral("zalos") : desktopId;
+    hints["desktop-entry"] = desktopId.isEmpty() ? QStringLiteral(ZALOS_APP_SLUG) : desktopId;
     hints["urgency"] = static_cast<uchar>(request.urgency);
     if (request.inlineReply && !request.replyPlaceholder.isEmpty()) {
         hints["x-kde-reply-placeholder-text"] = request.replyPlaceholder;
@@ -64,7 +65,7 @@ void DesktopNotifications::show(const QString& key, const Request& request) {
     const QString body = m_capabilities.contains(QStringLiteral("body-markup"))
         ? request.body.toHtmlEscaped()
         : request.body;
-    msg << QStringLiteral("Zalos") << replaces << request.icon << request.title << body << actionList(request)
+    msg << QStringLiteral(ZALOS_APP_NAME) << replaces << request.icon << request.title << body << actionList(request)
         << hints << request.timeoutMs;
     auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, key](QDBusPendingCallWatcher* w) {

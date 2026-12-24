@@ -37,6 +37,7 @@
 #include "bank_catalog.h"
 #include "vietqr.h"
 #include "../offline/search_query.h"
+#include "app_identity.h"
 
 namespace Zalos::Core::Network {
 
@@ -932,11 +933,11 @@ void ZaloClient::showReactionNotification(const QString& convId, const QString& 
     const QString who = displayNameOf(uid);
     Platform::DesktopNotifications::Request request;
     if (hide) {
-        request.title = QStringLiteral("Zalos");
+        request.title = QStringLiteral(ZALOS_APP_NAME);
         request.body = L("Bạn có tương tác mới", "You have a new interaction");
     } else {
         request.title = group ? m_groups.value(convId).name : who;
-        if (request.title.isEmpty()) request.title = QStringLiteral("Zalos");
+        if (request.title.isEmpty()) request.title = QStringLiteral(ZALOS_APP_NAME);
         const QString snippet = messageSnippet(convId, msgId);
         const QString emoji = reactionEmoji(icon);
         request.body = (who.isEmpty() ? L("Có người", "Someone") : who)
@@ -2034,7 +2035,7 @@ void ZaloClient::notifyIncomingFriendRequest(const QString& uid, const QString& 
 
     if (m_notifications) {
         Platform::DesktopNotifications::Request request;
-        request.title = hide ? QStringLiteral("Zalos") : displaySender;
+        request.title = hide ? QStringLiteral(ZALOS_APP_NAME) : displaySender;
         request.body = hide ? L("Có lời mời kết bạn mới", "New friend request") : displayMsg;
         request.category = QStringLiteral("im.received");
         request.actions = {{QStringLiteral("default"), L("Xem lời mời", "View request")}};
@@ -2200,8 +2201,8 @@ bool ZaloClient::currentConversationHasPresence() const {
 
 void ZaloClient::noticeCallUnavailable(const QString& reason) {
     const QString why = reason == QLatin1String("engine_missing")
-        ? L("thiếu thành phần gọi đi kèm Zalos (hãy cài lại Zalos)",
-            "a bundled component needed for calls is missing (reinstall Zalos)")
+        ? L("thiếu thành phần gọi đi kèm Tin Nhạn (hãy cài lại Tin Nhạn)",
+            "a bundled component needed for calls is missing (reinstall Tin Nhạn)")
         : L("không tạo được khóa truyền tin nội bộ cho cuộc gọi", "the local call transport key could not be created");
     emit notice(L("Chưa gọi được: ", "Calls unavailable: ") + why);
 }
@@ -2896,7 +2897,7 @@ void ZaloClient::resolveZInstantBankCard(const QString& convId, const QString& m
         if (card.binBank <= 0) {
             QStringList paths;
             collectJsonKeyPaths(doc.isObject() ? QJsonValue(doc.object()) : QJsonValue(doc.array()), QString(), &paths);
-            qInfo().noquote() << "[zalos] bank card has no recognised bank; payload keys (names and types only):"
+            qInfo().noquote() << "[" ZALOS_APP_SLUG "] bank card has no recognised bank; payload keys (names and types only):"
                               << paths.join(QStringLiteral(", "));
         }
         QString bankName = card.bankName;

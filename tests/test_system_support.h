@@ -156,8 +156,8 @@ void loadMainWindow(QQmlApplicationEngine& engine) {
 
 inline void systemTestSetup() {
     Zalos::Core::Network::ZaloClient::disableVulkanProbeForTesting();
-    QCoreApplication::setOrganizationName("Zalos");
-    QCoreApplication::setApplicationName("ZalosApp");
+    QCoreApplication::setOrganizationName("TinNhan");
+    QCoreApplication::setApplicationName("TinNhanTest");
     QSettings settings;
     settings.setValue("auth/isLoggedIn", false);
     settings.setValue("auth/userName", "");

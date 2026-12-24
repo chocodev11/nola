@@ -104,7 +104,7 @@ Rectangle {
 
                         Image {
                             objectName: "loginLogo"
-                            source: "qrc:/Zalos/assets/icons/zalos.svg"
+                            source: "qrc:/Zalos/assets/icons/tinnhan.svg"
                             sourceSize.width: Math.ceil(36 * Screen.devicePixelRatio)
                             sourceSize.height: Math.ceil(36 * Screen.devicePixelRatio)
                             Layout.preferredWidth: 36
@@ -114,7 +114,7 @@ Rectangle {
                         }
 
                         ZText {
-                            text: "Zalos"
+                            text: "Tin Nhạn"
                             color: Theme.zaloBlue
                             font.weight: Font.DemiBold
                             font.pixelSize: Theme.fontDisplay
@@ -439,7 +439,7 @@ Rectangle {
                     objectName: "loginVersion"
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 4
-                    text: "Zalos v" + ZaloClient.appVersion
+                    text: "Tin Nhạn v" + ZaloClient.appVersion
                     font.pixelSize: Theme.fontCaption
                     color: ThemeManager.secondaryTextColor
                 }

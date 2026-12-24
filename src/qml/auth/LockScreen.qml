@@ -24,7 +24,7 @@ Rectangle {
 
         Image {
             Layout.alignment: Qt.AlignHCenter
-            source: "qrc:/Zalos/assets/icons/zalos.svg"
+            source: "qrc:/Zalos/assets/icons/tinnhan.svg"
             sourceSize.width: Math.ceil(72 * Screen.devicePixelRatio)
             sourceSize.height: Math.ceil(72 * Screen.devicePixelRatio)
             width: 72
@@ -32,7 +32,7 @@ Rectangle {
         }
         ZText {
             Layout.alignment: Qt.AlignHCenter
-            text: I18n.t("Zalos đã khóa", "Zalos is locked")
+            text: I18n.t("Tin Nhạn đã khóa", "Tin Nhạn is locked")
             font.pixelSize: Theme.fontHeadline
             font.weight: Font.DemiBold
         }
@@ -91,8 +91,8 @@ Rectangle {
         ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: I18n.t("Zalos sẽ xóa mã khóa, đăng xuất và xóa tin nhắn đã lưu trên máy này. Đăng nhập lại để tải lại tin nhắn.",
-                         "Zalos removes the passcode, signs you out and deletes the messages saved on this computer. Sign in again to reload your messages.")
+            text: I18n.t("Tin Nhạn sẽ xóa mã khóa, đăng xuất và xóa tin nhắn đã lưu trên máy này. Đăng nhập lại để tải lại tin nhắn.",
+                         "Tin Nhạn removes the passcode, signs you out and deletes the messages saved on this computer. Sign in again to reload your messages.")
         }
         onAccepted: ZaloClient.forgetPasscodeAndLogout()
     }
