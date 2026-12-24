@@ -36,7 +36,8 @@ these files can hold more errors. Nothing was linked or run.
 | --- | --- | --- |
 | `call/h264_codec.cpp` | `dlfcn.h` | `QLibrary`, with the Windows DLL name |
 | `network/curl_runtime.cpp` | `dlfcn.h` | `QLibrary`; ship `libcurl.dll` |
-| `network/session_vault.cpp` | QtDBus, `fsync` | DPAPI, `FlushFileBuffers` |
+| `network/session_vault.cpp` | `fsync` | `FlushFileBuffers` |
+| `network/secret_store.cpp` (built on Linux only) | QtDBus Secret Service | A Windows file for `secret_store.h` with DPAPI |
 | `platform/single_instance.cpp` | `getuid` | User SID |
 | `platform/storage_manager.cpp` | `getuid` | User SID |
 | `platform/render_profile.cpp` | `sys/syscall.h`, `unistd.h`, `/proc` | `GetCurrentThreadId`, `GlobalMemoryStatusEx` |
@@ -74,7 +75,8 @@ Nothing here has been compiled. Expected compile failures:
 
 | File under `src/core/` | Reason | Planned replacement |
 | --- | --- | --- |
-| `network/session_vault.cpp` | QtDBus Secret Service | Keychain |
+| `network/secret_store.cpp` (built on Linux only) | QtDBus Secret Service | A macOS file for `secret_store.h` with Keychain |
+| `network/session_vault.cpp` | `unistd.h` `fsync` | Keep; POSIX |
 | `platform/desktop_notifications.cpp` | QtDBus | `UNUserNotificationCenter` |
 | `platform/file_picker.cpp` | QtDBus file chooser portal | `QFileDialog` |
 | `platform/screenshot_service.cpp` | QtDBus screenshot portal | `QScreen::grabWindow`, needs the screen recording permission |

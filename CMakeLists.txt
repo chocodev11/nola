@@ -289,6 +289,8 @@ if(ZALOS_LINUX)
         src/core/platform/media_controls.cpp
         src/core/platform/system_tray_dbus_p.h
         src/core/platform/system_tray.cpp
+        src/core/network/secret_store.h
+        src/core/network/secret_store.cpp
     )
     set(ZALOS_PLATFORM_APP_SOURCES
         src/core/platform/theme_system.cpp
