@@ -147,9 +147,10 @@ private slots:
         m_window = qobject_cast<QQuickWindow*>(m_engine->rootObjects().value(0));
         QVERIFY(m_window != nullptr);
         m_window->resize(1280, 800);
+        if (delivery == Delivery::WindowMessages) m_window->setFlag(Qt::WindowDoesNotAcceptFocus);
         m_window->show();
         QVERIFY(QTest::qWaitForWindowExposed(m_window));
-        m_window->requestActivate();
+        if (delivery != Delivery::WindowMessages) m_window->requestActivate();
         TestSupport::waitForUiSettled(m_window, 200);
     }
 
