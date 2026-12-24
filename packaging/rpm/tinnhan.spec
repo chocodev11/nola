@@ -24,6 +24,7 @@ BuildRequires:  zlib-devel
 BuildRequires:  openssl-devel
 BuildRequires:  xz-devel
 BuildRequires:  libzstd-devel
+BuildRequires:  libsodium-devel
 BuildRequires:  desktop-file-utils
 
 Requires:       mesa-libGL
@@ -41,6 +42,7 @@ Requires:       libcurl.so.4()(64bit)
 Requires:       xz-libs
 Requires:       zlib
 Requires:       libzstd
+Requires:       libsodium
 Requires:       libbrotli
 Requires:       libdrm
 Requires:       libicu

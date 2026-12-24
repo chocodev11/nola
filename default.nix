@@ -44,6 +44,7 @@ pkgs.stdenv.mkDerivation rec {
     openssl
     xz
     zstd
+    libsodium
     openh264
     libopus
     yyjson

@@ -99,6 +99,7 @@ find_package(ZLIB REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LZMA REQUIRED liblzma)
 pkg_check_modules(ZSTD REQUIRED IMPORTED_TARGET libzstd)
+pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
 
 include(CheckIncludeFileCXX)
 check_include_file_cxx(wels/codec_api.h ZALOS_HAVE_OPENH264)
@@ -169,6 +170,10 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/window_frame.cpp
     src/core/network/error_catalog.h
     src/core/network/error_catalog.cpp
+    src/core/network/protocol_drift.h
+    src/core/network/protocol_drift.cpp
+    src/core/network/endpoint_switch.h
+    src/core/network/endpoint_switch.cpp
     src/core/network/url_policy.h
     src/core/network/url_policy.cpp
     src/core/network/guarded_network_access_manager.h
@@ -220,6 +225,9 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/user_agent.cpp
     src/core/network/qr_encoder.h
     src/core/network/qr_encoder.cpp
+    src/core/backup/blob_store.h
+    src/core/backup/s3_store.h
+    src/core/backup/s3_store.cpp
     src/core/models/list_diff.h
     src/core/models/conversation_model.h
     src/core/models/conversation_model.cpp
@@ -278,6 +286,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/notification_icon.cpp
     src/core/offline/pc_backup.h
     src/core/offline/pc_backup.cpp
+    src/core/backup/seal.h
+    src/core/backup/seal.cpp
 )
 
 if(ZALOS_LINUX)
@@ -289,6 +299,8 @@ if(ZALOS_LINUX)
         src/core/platform/media_controls.cpp
         src/core/platform/system_tray_dbus_p.h
         src/core/platform/system_tray.cpp
+        src/core/network/secret_store.h
+        src/core/network/secret_store.cpp
     )
     set(ZALOS_PLATFORM_APP_SOURCES
         src/core/platform/theme_system.cpp
@@ -391,6 +403,7 @@ target_link_libraries(zalos_core_common PUBLIC
     ZLIB::ZLIB
     ${LZMA_LIBRARIES}
     PkgConfig::ZSTD
+    PkgConfig::SODIUM
     ${ZALOS_YYJSON_TARGET}
     ${CMAKE_DL_LIBS}
 )
@@ -452,9 +465,9 @@ set(ZALOS_APP_SOURCES
     src/core/network/zalo_client.h
     src/core/network/zalo_client.cpp
     src/core/network/zalo_client_messages.cpp
-    src/core/network/zalo_client_message_parser.cpp
+    src/core/network/message_decoder.h
+    src/core/network/message_decoder.cpp
     src/core/network/zalo_client_files.cpp
-    src/core/network/zalo_client_message_helpers.cpp
     src/core/network/zalo_client_threads.cpp
     src/core/network/zalo_client_sync.cpp
     src/core/network/zalo_client_cache.cpp
@@ -888,11 +901,20 @@ if(BUILD_TESTING)
         LIBS OpenSSL::Crypto ${LZMA_LIBRARIES} PkgConfig::ZSTD ${CMAKE_DL_LIBS})
 
     zalos_add_unit_test(test_qr_encoder APP_DEFINES)
+    add_executable(test_seal tests/test_seal.cpp)
+    target_include_directories(test_seal PRIVATE src)
+    target_link_libraries(test_seal PRIVATE zalos_app Qt6::Test)
+    if(ZALOS_LINUX)
+        add_test(NAME test_seal COMMAND dbus-run-session -- $<TARGET_FILE:test_seal>)
+    else()
+        add_test(NAME test_seal COMMAND test_seal)
+    endif()
     zalos_add_unit_test(test_models APP_DEFINES LIBS Qt6::Qml)
     zalos_add_unit_test(test_chat_scroll_policy)
 
     zalos_add_unit_test(test_protocol APP_DEFINES LIBS OpenSSL::Crypto ZLIB::ZLIB)
     zalos_add_unit_test(test_errors APP_DEFINES)
+    zalos_add_unit_test(test_wire APP_DEFINES INCLUDE_DIRS tests LIBS zalos_app)
     zalos_add_unit_test(test_message_translator NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network Qt6::Qml)
     zalos_add_unit_test(test_sync_v2 APP_DEFINES LIBS OpenSSL::Crypto PkgConfig::ZSTD)
 
@@ -923,6 +945,8 @@ if(BUILD_TESTING)
     add_test(NAME test_spec COMMAND test_spec)
     zalos_add_unit_test(test_ws_codec NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)
     zalos_add_unit_test(test_realtime_socket NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)
+    zalos_add_unit_test(test_s3_store NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network)
+    zalos_add_unit_test(test_s3_minio NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network)
     add_executable(test_sqlite_db tests/test_sqlite_db.cpp)
     target_link_libraries(test_sqlite_db PRIVATE zalos_core_common Qt6::Core Qt6::Test)
     if(ZALOS_SQLITE_INCLUDE_DIR)

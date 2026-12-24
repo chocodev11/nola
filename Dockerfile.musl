@@ -17,6 +17,7 @@ RUN apk add --no-cache \
     zlib-dev \
     xz-dev \
     zstd-dev \
+    libsodium-dev \
     linux-headers \
     dbus \
     dbus-dev \

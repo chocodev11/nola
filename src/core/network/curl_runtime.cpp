@@ -1,5 +1,7 @@
 #include "curl_runtime.h"
 
+#include <QVersionNumber>
+
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
@@ -13,6 +15,15 @@ namespace Zalos::Core::Network::Curl {
 namespace {
 
 constexpr int kOptWriteData = 10001;
+constexpr int kOptUserPassword = 10005;
+constexpr int kOptReadData = 10009;
+constexpr int kOptReadFunction = 20012;
+constexpr int kOptCustomRequest = 10036;
+constexpr int kOptUpload = 46;
+constexpr int kOptInFileSizeLarge = 30115;
+constexpr int kOptSeekFunction = 20167;
+constexpr int kOptSeekData = 10168;
+constexpr int kOptAwsSigV4 = 10305;
 constexpr int kOptUrl = 10002;
 constexpr int kOptProxy = 10004;
 constexpr int kOptErrorBuffer = 10010;
@@ -46,9 +57,13 @@ constexpr long kGlobalDefault = 3;
 constexpr long kProtoHttp = 1;
 constexpr long kProtoHttps = 2;
 constexpr int kErrorSize = 256;
+constexpr size_t kReadAbort = 0x10000000;
+constexpr int kSeekOk = 0;
+constexpr int kSeekFail = 1;
 
 using WriteFn = size_t (*)(char*, size_t, size_t, void*);
 using XferInfoFn = int (*)(void*, qint64, qint64, qint64, qint64);
+using SeekFn = int (*)(void*, qint64, int);
 
 struct CurlMsg {
     int msg;
@@ -168,8 +183,23 @@ size_t onHeader(char* ptr, size_t size, size_t count, void* user) {
     return total;
 }
 
-int onProgress(void* user, qint64, qint64, qint64, qint64) {
-    return static_cast<Context*>(user)->stop() ? 1 : 0;
+size_t onRead(char* ptr, size_t size, size_t count, void* user) {
+    auto* ctx = static_cast<Context*>(user);
+    if (ctx->stop()) return kReadAbort;
+    const qint64 copied = ctx->callbacks->read(ptr, qint64(size * count));
+    return copied < 0 ? kReadAbort : size_t(copied);
+}
+
+int onSeek(void* user, qint64 offset, int) {
+    const auto* ctx = static_cast<Context*>(user);
+    return ctx->callbacks->seek && ctx->callbacks->seek(offset) ? kSeekOk : kSeekFail;
+}
+
+int onProgress(void* user, qint64, qint64, qint64 uploadTotal, qint64 uploaded) {
+    auto* ctx = static_cast<Context*>(user);
+    if (ctx->callbacks && ctx->callbacks->uploadProgress && uploadTotal > 0)
+        ctx->callbacks->uploadProgress(uploaded, uploadTotal);
+    return ctx->stop() ? 1 : 0;
 }
 
 struct Job {
@@ -184,7 +214,7 @@ struct Job {
     long status{0};
 };
 
-void configure(Api& api, Job& job, const Transfer& transfer, const Callbacks& callbacks) {
+bool configure(Api& api, Job& job, const Transfer& transfer, const Callbacks& callbacks) {
     void* easy = job.easy;
     for (const QByteArray& line : transfer.headers) {
         void* next = api.slistAppend(job.headerList, line.constData());
@@ -197,16 +227,27 @@ void configure(Api& api, Job& job, const Transfer& transfer, const Callbacks& ca
     const XferInfoFn progressFn = &onProgress;
 
     api.easySetopt(easy, kOptUrl, transfer.url.constData());
-    if (!transfer.proxy.isEmpty()) api.easySetopt(easy, kOptProxy, transfer.proxy.constData());
+    if (!transfer.proxy.isEmpty() || transfer.direct) api.easySetopt(easy, kOptProxy, transfer.proxy.constData());
     api.easySetopt(easy, kOptNoSignal, 1L);
     api.easySetopt(easy, kOptSuppressConnectHeaders, 1L);
     api.easySetopt(easy, kOptFollowLocation, 0L);
     if (api.easySetopt(easy, kOptProtocolsStr, "http,https") != Ok)
         api.easySetopt(easy, kOptProtocols, kProtoHttp | kProtoHttps);
-    if (transfer.headOnly)
+    if (transfer.uploadSize >= 0) {
+        const SeekFn seekFn = &onSeek;
+        const WriteFn readFn = &onRead;
+        api.easySetopt(easy, kOptUpload, 1L);
+        api.easySetopt(easy, kOptInFileSizeLarge, transfer.uploadSize);
+        api.easySetopt(easy, kOptReadFunction, readFn);
+        api.easySetopt(easy, kOptReadData, &job.ctx);
+        api.easySetopt(easy, kOptSeekFunction, seekFn);
+        api.easySetopt(easy, kOptSeekData, &job.ctx);
+    } else if (transfer.headOnly) {
         api.easySetopt(easy, kOptNoBody, 1L);
-    else
+    } else {
         api.easySetopt(easy, kOptHttpGet, 1L);
+    }
+    if (!transfer.method.isEmpty()) api.easySetopt(easy, kOptCustomRequest, transfer.method.constData());
     if (transfer.decodeContent) api.easySetopt(easy, kOptAcceptEncoding, "");
     api.easySetopt(easy, kOptConnectTimeoutMs, long(qMax(1, transfer.connectTimeoutMs)));
     if (transfer.stallTimeoutMs > 0) {
@@ -222,6 +263,9 @@ void configure(Api& api, Job& job, const Transfer& transfer, const Callbacks& ca
     api.easySetopt(easy, kOptNoProgress, 0L);
     api.easySetopt(easy, kOptXferInfoFunction, progressFn);
     api.easySetopt(easy, kOptXferInfoData, &job.ctx);
+    if (transfer.awsSigV4.isEmpty()) return true;
+    return api.easySetopt(easy, kOptAwsSigV4, transfer.awsSigV4.constData()) == Ok
+           && api.easySetopt(easy, kOptUserPassword, transfer.userPassword.constData()) == Ok;
 }
 
 void collect(Api& api, Job& job, int code) {
@@ -416,6 +460,12 @@ QString unavailableReason() {
     return loaded().reason;
 }
 
+bool supportsSigning(const QString& versionText) {
+    const qsizetype start = versionText.indexOf(QLatin1String("libcurl/"));
+    if (start < 0) return false;
+    return QVersionNumber::fromString(QStringView(versionText).mid(start + 8)) >= QVersionNumber(7, 87, 0);
+}
+
 void setDisabledForTesting(bool disabled) {
     g_disabled.store(disabled);
 }
@@ -433,6 +483,11 @@ Result perform(const Transfer& transfer, const Callbacks& callbacks) {
         result.message = QString::fromUtf8(api.easyStrerror(AbortedByCallback));
         return result;
     }
+    if (!transfer.awsSigV4.isEmpty() && !supportsSigning(version())) {
+        result.code = NotBuiltIn;
+        result.message = QStringLiteral("libcurl 7.87 or newer is required, found %1").arg(version().section(QLatin1Char(' '), 0, 0));
+        return result;
+    }
     Job job;
     job.easy = api.easyInit();
     if (!job.easy) {
@@ -442,7 +497,12 @@ Result perform(const Transfer& transfer, const Callbacks& callbacks) {
     }
 
     const bool multi = api.multiOk;
-    configure(api, job, transfer, callbacks);
+    if (!configure(api, job, transfer, callbacks)) {
+        release(api, job);
+        result.code = NotBuiltIn;
+        result.message = QStringLiteral("this libcurl cannot sign storage requests");
+        return result;
+    }
 
     if (multi) {
         const MultiWorker::SubmitStatus status = MultiWorker::trySubmit(&job);

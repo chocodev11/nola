@@ -11,6 +11,8 @@
 #include "platform/sound_engine.h"
 #include <QGuiApplication>
 #include "zalo_client_internal.h"
+#include "network/bank_directory.h"
+#include "network/sticker_store.h"
 #include "bank_catalog.h"
 #include "platform/app_settings.h"
 #include "json_view.h"
@@ -92,6 +94,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
 
     for (qsizetype i = 0; i < messages.size(); ++i) {
         const QJsonObject msg = messages.at(i).toObject();
+        if (!m_phoneImporting) reportMessageDrift(msg, isGroup, m_myUid);
 
         if (jsonStringIs(msg.value("msgType"), QLatin1StringView("chat.delete"))) {
             const QJsonValue content = msg.value("content");
@@ -928,24 +931,27 @@ QString ZaloClient::undoTargetOf(const QJsonObject& msg) {
 }
 
 QString ZaloClient::linkHrefOf(const QJsonObject& obj, const QJsonObject& params) {
-    static const QRegularExpression url(QStringLiteral(R"((?:https?://|www\.)[^\s<>"']+)"),
-                                        QRegularExpression::CaseInsensitiveOption);
-    QString href = pickString(obj, {"href", "url", "link"});
-    if (href.isEmpty()) href = pickString(params, {"href", "url", "link", "src", "mediaUrl"});
-    if (href.isEmpty()) {
-        for (const QString& text : {obj.value(QLatin1String("title")).toString(),
-                                    obj.value(QLatin1String("description")).toString(),
-                                    params.value(QLatin1String("mediaTitle")).toString()}) {
-            const QRegularExpressionMatch m = url.match(text);
-            if (m.hasMatch()) {
-                href = m.captured(0);
-                break;
-            }
-        }
-    }
-    while (!href.isEmpty() && QStringLiteral(".,;:!?)]}").contains(href.back())) href.chop(1);
-    if (href.startsWith(QLatin1String("www."), Qt::CaseInsensitive)) href.prepend(QStringLiteral("https://"));
-    return href;
+    return Detail::linkHrefOf(obj, params);
+}
+
+Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGroup, QString* threadId, QString* preview) const {
+    MessageContext context;
+    context.myUid = m_myUid;
+    context.language = m_appLanguage;
+    context.userName = [this](const QString& uid) -> std::optional<QString> {
+        const auto user = m_users.constFind(uid);
+        if (user == m_users.cend()) return std::nullopt;
+        return user->name;
+    };
+    context.alias = [this](const QString& uid) { return m_aliases.value(uid); };
+    context.displayName = [this](const QString& uid) { return displayNameOf(uid); };
+    context.senderName = [this](const Models::MessageItem& item) { return resolvedSenderName(item); };
+    context.avatar = [this](const QString& uid) { return m_users.value(uid).avatar; };
+    context.message = [this](const QString& thread, const QString& msgId) { return m_messageModel->message(thread, msgId); };
+    context.sticker = [this](const QString& stickerId) { return m_stickerStore->info(stickerId); };
+    context.banks = [this] { return m_bankDirectory->banks(); };
+    context.poll = [this](qint64 pollId) { return m_pollDetails.contains(pollId) ? pollView(pollId) : QVariantMap(); };
+    return decodeMessage(context, msg, isGroup, threadId, preview);
 }
 
 Offline::ZaloOfflineStore::ArchivedFn ZaloClient::archivedUrl() const {
@@ -970,30 +976,6 @@ bool ZaloClient::isQuietMessageType(const QString& msgType) {
                                      QStringLiteral("chat.livelocation"), QStringLiteral("chat.video.live.msg"),
                                      QStringLiteral("chat.list.action")};
     return quiet.contains(msgType);
-}
-
-QString ZaloClient::fillHighlights(const QString& text, const QJsonArray& highlights) const {
-    static const QRegularExpression placeholder(QStringLiteral("%(\\d+)\\$s"));
-    if (!text.contains(QLatin1Char('%'))) return text;
-    QString out;
-    qsizetype last = 0;
-    auto it = placeholder.globalMatch(text);
-    while (it.hasNext()) {
-        const QRegularExpressionMatch m = it.next();
-        out += text.mid(last, m.capturedStart() - last);
-        last = m.capturedEnd();
-        const int index = m.captured(1).toInt() - 1;
-        if (index < 0 || index >= highlights.size()) continue;
-        const QJsonObject h = highlights.at(index).toObject();
-        const QString uid = idOf(h.value("uid"));
-        QString name;
-        if (!uid.isEmpty() && uid == m_myUid) name = L("Bạn", "You");
-        if (name.isEmpty() && !uid.isEmpty()) name = displayNameOf(uid);
-        if (name.isEmpty()) name = h.value("dpn").toString();
-        out += name;
-    }
-    out += text.mid(last);
-    return out.simplified();
 }
 
 QString ZaloClient::displayNameOf(const QString& uid) const {
