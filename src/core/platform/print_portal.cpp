@@ -1,4 +1,5 @@
 #include "print_portal.h"
+#include "app_identity.h"
 
 #include "fs/file_utils.h"
 #include "portal_request.h"
@@ -51,7 +52,7 @@ PrintPortal::~PrintPortal() {
 
 QString PrintPortal::newPdfPath() const {
     return StorageManager::privateTempDir()
-           + QStringLiteral("/zalos_print_%1_%2.pdf").arg(QDateTime::currentMSecsSinceEpoch()).arg(m_seq);
+           + QStringLiteral("/" ZALOS_APP_SLUG "_print_%1_%2.pdf").arg(QDateTime::currentMSecsSinceEpoch()).arg(m_seq);
 }
 
 bool PrintPortal::writePdf(const QImage& image, const QString& path, const QString& title, const QVariantMap& pageSetup) {
@@ -70,7 +71,7 @@ bool PrintPortal::writePdf(const QImage& image, const QString& path, const QStri
                             marginMm(pageSetup, "MarginRight"), marginMm(pageSetup, "MarginBottom"));
 
     QPdfWriter writer(path);
-    writer.setCreator(QStringLiteral("Zalos"));
+    writer.setCreator(QStringLiteral(ZALOS_APP_NAME));
     writer.setTitle(title);
     writer.setResolution(300);
     if (!writer.setPageLayout(QPageLayout(size, layoutOrientation, margins, QPageLayout::Millimeter))) return false;
@@ -122,7 +123,7 @@ void PrintPortal::print(const QImage& image, const QString& title) {
 
 QString PrintPortal::beginRequest(const char* slot) {
     clearRequest();
-    const QString token = QStringLiteral("zalos_print_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(++m_seq);
+    const QString token = QStringLiteral(ZALOS_APP_SLUG "_print_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(++m_seq);
     m_requestPath = PortalRequest::objectPath(token);
     m_requestSlot = slot;
     PortalRequest::listen(m_requestPath, this, slot);
@@ -209,7 +210,7 @@ void PrintPortal::printWithLp() {
             finish(Result::Sent);
             return;
         }
-        qWarning().noquote() << "[zalos] lp failed:" << err.left(300);
+        qWarning().noquote() << "[" ZALOS_APP_SLUG "] lp failed:" << err.left(300);
         finish(classifyLpFailure(err));
     });
     connect(m_lp, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {

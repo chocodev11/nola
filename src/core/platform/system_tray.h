@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtQml/qqmlregistration.h>
+#include "app_identity.h"
 
 class QQmlEngine;
 class QJSEngine;
@@ -81,7 +82,7 @@ public:
     static QImage symbolicIconImage(const QColor& tint);
     static QString installSymbolicIcon(const QString& baseDir);
     static bool installUserSymbolicIcon();
-    static constexpr const char* kSymbolicIconName = "zalos-symbolic";
+    static constexpr const char* kSymbolicIconName = ZALOS_APP_SLUG "-symbolic";
     void setIconAppearance(bool monochrome, bool panelDark);
     void setAntiPeeking(bool on);
     void setHideStrangers(bool on);

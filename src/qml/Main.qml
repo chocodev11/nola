@@ -11,7 +11,7 @@ T.ApplicationWindow {
     height: 680
     minimumWidth: Theme.dp(360)
     minimumHeight: Theme.dp(420)
-    title: "Zalos"
+    title: "Tin Nhạn"
     color: ThemeManager.backgroundColor
     font.family: Theme.fontFamily
 
@@ -311,7 +311,7 @@ T.ApplicationWindow {
 
             Image {
                 Layout.alignment: Qt.AlignHCenter
-                source: "qrc:/Zalos/assets/icons/zalos.svg"
+                source: "qrc:/Zalos/assets/icons/tinnhan.svg"
                 sourceSize.width: Math.ceil(80 * Screen.devicePixelRatio)
                 sourceSize.height: Math.ceil(80 * Screen.devicePixelRatio)
                 width: 80
@@ -328,7 +328,7 @@ T.ApplicationWindow {
 
             ZText {
                 Layout.alignment: Qt.AlignHCenter
-                text: "Zalos"
+                text: "Tin Nhạn"
                 font.pixelSize: Theme.fontDisplay
                 font.weight: Font.DemiBold
                 color: Theme.zaloBlue
@@ -903,13 +903,13 @@ T.ApplicationWindow {
         objectName: "logoutConfirmDialog"
         maxWidth: 380
         danger: true
-        title: I18n.t("Đăng xuất khỏi Zalos?", "Sign out of Zalos?")
+        title: I18n.t("Đăng xuất khỏi Tin Nhạn?", "Sign out of Tin Nhạn?")
         okText: I18n.t("Đăng xuất", "Log out")
         ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: I18n.t("Zalos sẽ xóa lịch sử tin nhắn tạm trên máy. Bạn có thể giữ lại các ảnh, video và tệp đã tự lưu để không bị mất khi đăng nhập lại.",
-                         "Zalos will clear temporary message history on this device. You can keep auto-saved photos, videos and files so nothing is lost when you sign back in.")
+            text: I18n.t("Tin Nhạn sẽ xóa lịch sử tin nhắn tạm trên máy. Bạn có thể giữ lại các ảnh, video và tệp đã tự lưu để không bị mất khi đăng nhập lại.",
+                         "Tin Nhạn will clear temporary message history on this device. You can keep auto-saved photos, videos and files so nothing is lost when you sign back in.")
         }
         ZCheckBox {
             id: clearMediaOnLogoutCheck

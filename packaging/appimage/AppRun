@@ -60,7 +60,7 @@ if [ "${_detach}" -eq 1 ]; then
     fi
     export ZALOS_NO_DETACH=1
     if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --quiet true >/dev/null 2>&1; then
-        systemd-run --user --scope --quiet --unit="zalos-$$" setsid "${APPIMAGE}" "$@" </dev/null >/dev/null 2>&1 &
+        systemd-run --user --scope --quiet --unit="tinnhan-$$" setsid "${APPIMAGE}" "$@" </dev/null >/dev/null 2>&1 &
     else
         setsid "${APPIMAGE}" "$@" </dev/null >/dev/null 2>&1 &
     fi
@@ -81,4 +81,4 @@ if [ "$#" -gt 0 ]; then
     done
 fi
 
-exec "${APPDIR}/usr/bin/zalos" "$@"
+exec "${APPDIR}/usr/bin/tinnhan" "$@"

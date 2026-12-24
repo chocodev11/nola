@@ -6,7 +6,7 @@ else()
     set(ZALOS_LINUX OFF)
 endif()
 option(BUILD_TESTING "Build unit tests" ON)
-option(ZALOS_USE_MIMALLOC "Embed static mimalloc allocator in zalos" ${ZALOS_LINUX})
+option(ZALOS_USE_MIMALLOC "Embed static mimalloc allocator in the app" ${ZALOS_LINUX})
 option(ZALOS_WITH_CALLS "Build the call engine and Wayland screen sharing" ${ZALOS_LINUX})
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
 option(ZALOS_COVERAGE "Instrument every target for gcov coverage" OFF)
@@ -35,6 +35,13 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
+
+set(APP_NAME "Tin Nhạn")
+set(APP_ASCII_NAME "TinNhan")
+set(APP_SLUG "tinnhan")
+set(APP_ID "io.github.chocodev11.tinnhan")
+configure_file(src/core/app_identity.h.in generated/app_identity.h @ONLY)
+include_directories(${CMAKE_CURRENT_BINARY_DIR}/generated)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-ffunction-sections -fdata-sections -fstack-protector-strong)
@@ -714,8 +721,8 @@ qt_add_qml_module(zalos_app
         src/qml/modals/BusinessToolsAutoReplyTab.qml
         src/qml/modals/BusinessToolsPackageTab.qml
     RESOURCES
-        assets/icons/zalos.svg
-        assets/icons/zalos-symbolic.svg
+        assets/icons/tinnhan.svg
+        assets/icons/tinnhan-symbolic.svg
         assets/emoticons/annoyed.svg
         assets/emoticons/bandit.svg
         assets/emoticons/bye.svg
@@ -770,7 +777,7 @@ target_link_libraries(zalos_app PUBLIC
 )
 
 qt_add_executable(zalos src/main.cpp)
-set_target_properties(zalos PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
+set_target_properties(zalos PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF OUTPUT_NAME ${APP_SLUG})
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
@@ -816,28 +823,28 @@ if(ZALOS_WITH_CALLS)
         VERBATIM)
 endif()
 
-install(FILES assets/zalos.desktop
+install(FILES assets/${APP_SLUG}.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
 )
 
-install(FILES assets/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
+install(FILES assets/metainfo/${APP_ID}.metainfo.xml
     DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo
 )
 
-install(FILES assets/icons/zalos.svg
+install(FILES assets/icons/${APP_SLUG}.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
 )
 
 install(FILES assets/fonts/TwemojiMozilla.ttf assets/fonts/TwemojiMozilla-CC-BY-4.0.txt assets/fonts/NotoSans-VF.ttf assets/fonts/NotoSans-OFL.txt
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/zalos/fonts
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/${APP_SLUG}/fonts
 )
 
 install(FILES LICENSE THIRD_PARTY_NOTICES.md
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/zalos
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/${APP_SLUG}
 )
 
 install(DIRECTORY licenses/
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/zalos/licenses
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/${APP_SLUG}/licenses
 )
 
 if(BUILD_TESTING)
@@ -889,7 +896,7 @@ if(BUILD_TESTING)
 
     set(zalos_app_tests test_pc_transfer test_e2e test_qr_login test_fuzz test_spec)
     if(ZALOS_LINUX)
-        list(APPEND zalos_app_tests test_mpris_bus)
+        list(APPEND zalos_app_tests test_mpris_bus test_identity)
     endif()
     foreach(zalos_test IN LISTS zalos_app_tests)
         add_executable(${zalos_test} tests/${zalos_test}.cpp)
@@ -901,6 +908,7 @@ if(BUILD_TESTING)
     add_test(NAME test_qr_login COMMAND test_qr_login)
     if(ZALOS_LINUX)
         add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
+        add_test(NAME test_identity COMMAND test_identity)
     endif()
     add_test(NAME test_fuzz COMMAND test_fuzz)
     add_test(NAME test_spec COMMAND test_spec)
@@ -983,7 +991,7 @@ if(BUILD_TESTING)
             --std=c++20 --library=qt --library=posix
             --enable=warning,portability --inline-suppr --suppress=missingIncludeSystem --suppress=unmatchedSuppression
             --suppressions-list=${CMAKE_CURRENT_SOURCE_DIR}/tests/cppcheck.suppressions
-            --error-exitcode=1 --max-configs=1 -I ${CMAKE_CURRENT_SOURCE_DIR}/src -I ${CMAKE_CURRENT_SOURCE_DIR}/src/core
+            --error-exitcode=1 --max-configs=1 -I ${CMAKE_CURRENT_SOURCE_DIR}/src -I ${CMAKE_CURRENT_SOURCE_DIR}/src/core -I ${CMAKE_CURRENT_BINARY_DIR}/generated
             "-DZALOS_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"" "-DZALOS_APP_VERSION=\"${PROJECT_VERSION}\"" "-DZALOS_CALL_BUILD_PATH=\"zalos-call\""
             ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
         set_tests_properties(cppcheck_core PROPERTIES PROCESSORS 4)

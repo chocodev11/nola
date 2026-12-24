@@ -3,6 +3,7 @@
 #include "../media/media_utils.h"
 #include "../network/guarded_network_access_manager.h"
 #include "memory_tuning.h"
+#include "app_identity.h"
 
 #include <QDateTime>
 #include <QFileInfo>
@@ -301,9 +302,9 @@ public:
         QNetworkRequest req(url);
         if (url.host().endsWith(QLatin1String("openstreetmap.org"), Qt::CaseInsensitive)) {
 #ifdef ZALOS_APP_VERSION
-            req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Zalos/") + QLatin1String(ZALOS_APP_VERSION));
+            req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral(ZALOS_APP_ASCII_NAME "/") + QLatin1String(ZALOS_APP_VERSION));
 #else
-            req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Zalos/1.0"));
+            req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral(ZALOS_APP_ASCII_NAME "/1.0"));
 #endif
             req.setRawHeader("Accept", "image/png,image/*;q=0.8");
         } else {

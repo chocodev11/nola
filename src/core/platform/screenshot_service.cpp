@@ -1,4 +1,5 @@
 #include "platform/screenshot_service.h"
+#include "app_identity.h"
 
 #include "fs/file_utils.h"
 #include "platform/app_settings.h"
@@ -250,7 +251,7 @@ void ScreenshotService::executeChatAreaCapture() {
 void ScreenshotService::executeRegionCapture() {
     const quint64 token = m_captureToken;
     const QString tempPath = StorageManager::privateTempDir()
-        + QStringLiteral("/zalos_shot_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
+        + QStringLiteral("/" ZALOS_APP_SLUG "_shot_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
     m_pendingTempFile = tempPath;
 
     auto runFileCapture = [this, token, tempPath](const QString& program, const QStringList& args, bool readStdout) {
@@ -351,7 +352,7 @@ void ScreenshotService::captureViaPortal() {
     }
 
     disconnectPortal();
-    const QString token = QStringLiteral("zalos_shot_%1").arg(QDateTime::currentMSecsSinceEpoch());
+    const QString token = QStringLiteral(ZALOS_APP_SLUG "_shot_%1").arg(QDateTime::currentMSecsSinceEpoch());
     m_portalRequestPath = PortalRequest::objectPath(token);
     PortalRequest::listen(m_portalRequestPath, this, SLOT(onPortalResponse(uint,QVariantMap)));
 
@@ -525,7 +526,7 @@ bool ScreenshotService::copyToClipboard() {
 
 void ScreenshotService::sendToChat() {
     if (m_renderedImage.isNull()) return;
-    const QString path = writeTempPng(flattenedImage(), QStringLiteral("zalos_shot_send"));
+    const QString path = writeTempPng(flattenedImage(), QStringLiteral(ZALOS_APP_SLUG "_shot_send"));
     if (path.isEmpty()) {
         emit noticeRequested(L(QStringLiteral("Không thể lưu ảnh chụp để gửi"), QStringLiteral("Unable to save screenshot for sending")));
         return;
@@ -536,7 +537,7 @@ void ScreenshotService::sendToChat() {
 
 void ScreenshotService::addToDraft() {
     if (m_renderedImage.isNull()) return;
-    const QString path = writeTempPng(flattenedImage(), QStringLiteral("zalos_shot_draft"));
+    const QString path = writeTempPng(flattenedImage(), QStringLiteral(ZALOS_APP_SLUG "_shot_draft"));
     if (path.isEmpty()) {
         emit noticeRequested(L(QStringLiteral("Không thể lưu ảnh chụp vào ô soạn thảo"), QStringLiteral("Unable to save screenshot to composer")));
         return;
@@ -631,7 +632,7 @@ void ScreenshotService::renderPreview() {
         m_renderedImage = edited;
     }
     m_annotations->setPlacement(m_contentNormRect, contentInBase(), m_renderedImage.size());
-    const QString path = writeTempPng(m_renderedImage, QStringLiteral("zalos_shot_preview_%1").arg(++m_previewSeq));
+    const QString path = writeTempPng(m_renderedImage, QStringLiteral(ZALOS_APP_SLUG "_shot_preview_%1").arg(++m_previewSeq));
     cleanupPreviewTempFiles();
     if (!path.isEmpty()) {
         m_previewTempFiles.append(path);

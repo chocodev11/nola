@@ -7,7 +7,7 @@ ColumnLayout {
     id: aboutTab
     spacing: 16
 
-    SettingsSectionTitle { text: I18n.t("Về ứng dụng", "About Zalos") }
+    SettingsSectionTitle { text: I18n.t("Về ứng dụng", "About Tin Nhạn") }
 
     Rectangle {
         id: aboutHeaderCard
@@ -27,7 +27,7 @@ ColumnLayout {
             Image {
                 Layout.preferredWidth: 48
                 Layout.preferredHeight: 48
-                source: "qrc:/Zalos/assets/icons/zalos.svg"
+                source: "qrc:/Zalos/assets/icons/tinnhan.svg"
                 sourceSize.width: Math.ceil(48 * Screen.devicePixelRatio)
                 sourceSize.height: Math.ceil(48 * Screen.devicePixelRatio)
             }
@@ -37,7 +37,7 @@ ColumnLayout {
                 spacing: 3
 
                 ZText {
-                    text: "Zalos v" + ZaloClient.appVersion
+                    text: "Tin Nhạn v" + ZaloClient.appVersion
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
                 }
@@ -135,12 +135,13 @@ ColumnLayout {
 
     SettingsRow {
         objectName: "updateCheckRow"
+        visible: ZaloClient.updates.inAppUpdateSupported
         title: I18n.t("Tự động kiểm tra cập nhật", "Check for updates automatically")
         subtitle: ZaloClient.updates.lastUpdateCheckText
         ZComboBox {
             id: updateFreqBox
             readonly property list<int> hours: [0, 1, 24, 168]
-            readonly property list<var> labels: [I18n.t("Tắt", "Off"), I18n.t("Mỗi lần mở Zalos", "Every launch"),
+            readonly property list<var> labels: [I18n.t("Tắt", "Off"), I18n.t("Mỗi lần mở Tin Nhạn", "Every launch"),
                     I18n.t("Hằng ngày", "Daily"), I18n.t("Hằng tuần", "Weekly")]
             model: labels
             currentIndex: Math.max(0, hours.indexOf(ZaloClient.updates.updateCheckHours))
@@ -255,29 +256,24 @@ ColumnLayout {
         color: ThemeManager.borderColor
     }
 
+    ZText {
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: I18n.t("Tin Nhạn được phát triển từ Zalos, dự án mã nguồn mở theo giấy phép MIT.",
+                     "Tin Nhạn is built on Zalos, an open-source project under the MIT license.")
+        font.pixelSize: Theme.fontSmall
+        color: ThemeManager.secondaryTextColor
+    }
+
     Flow {
         Layout.fillWidth: true
         spacing: 10
 
         ZButton {
             variant: "secondary"
-            iconName: "open_external"
-            text: I18n.t("Nhật ký thay đổi", "Changelog")
-            onClicked: ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos/releases")
-        }
-
-        ZButton {
-            variant: "secondary"
             iconName: "globe"
-            text: "GitHub"
+            text: I18n.t("Dự án gốc Zalos", "Original Zalos project")
             onClicked: ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos")
-        }
-
-        ZButton {
-            variant: "secondary"
-            iconName: "help"
-            text: I18n.t("Báo lỗi", "Report issue")
-            onClicked: ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos/issues")
         }
     }
 }

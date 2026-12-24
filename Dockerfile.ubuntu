@@ -3,8 +3,8 @@ FROM docker.io/library/ubuntu:24.04
 
 ARG TARGETARCH
 
-LABEL maintainer="Zalos Developers"
-LABEL description="Ubuntu 24.04 + Qt 6.12.1 (glibc 2.39) build of Zalos: builds .deb, AppImage, and Qt 6.12 tests"
+LABEL maintainer="TinNhan Contributors"
+LABEL description="Ubuntu 24.04 + Qt 6.12.1 (glibc 2.39) build of TinNhan: builds .deb, AppImage, and Qt 6.12 tests"
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV QT_QPA_PLATFORM=offscreen

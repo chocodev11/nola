@@ -2,16 +2,10 @@
 
 #include <QtQml/qqmlregistration.h>
 
-#include "platform/app_updater.h"
-
-#include <QJsonArray>
 #include <QObject>
 #include <QString>
 
 #include <functional>
-
-class QNetworkAccessManager;
-class QTimer;
 
 namespace Zalos::Core::Network {
 
@@ -41,29 +35,30 @@ class UpdateController : public QObject {
 public:
     explicit UpdateController(std::function<QString(const QString&, const QString&)> tr, QObject* parent = nullptr);
 
-    bool updateAvailable() const { return m_updateAvailable; }
-    QString latestVersion() const { return m_latestVersion; }
-    QString updateUrl() const { return m_updateUrl; }
+    bool updateAvailable() const { return false; }
+    QString latestVersion() const { return {}; }
+    QString updateUrl() const { return {}; }
     QString updateStatus() const;
-    QString packageKind() const;
-    bool canInAppUpdate() const;
-    bool updatingApp() const { return m_updatingApp; }
-    qreal updateProgress() const { return m_updateProgress; }
-    bool updateInstalledRestartRequired() const { return m_updateInstalledRestartRequired; }
-    QString updateNotes() const { return m_updateNotes; }
-    bool updateBannerVisible() const;
-    bool updateFailed() const;
+    QString packageKind() const { return {}; }
+    bool canInAppUpdate() const { return false; }
+    bool inAppUpdateSupported() const { return false; }
+    bool updatingApp() const { return false; }
+    qreal updateProgress() const { return 0.0; }
+    bool updateInstalledRestartRequired() const { return false; }
+    QString updateNotes() const { return {}; }
+    bool updateBannerVisible() const { return false; }
+    bool updateFailed() const { return false; }
     static bool updateManagedByStore();
-    QString whatsNewVersion() const { return m_whatsNewVersion; }
-    QString whatsNewUrl() const;
-    void noteWhatsNewVersion(const QString& version) { m_whatsNewVersion = version; }
+    QString whatsNewVersion() const { return {}; }
+    QString whatsNewUrl() const { return {}; }
+    QString lastUpdateCheckText() const { return {}; }
 
-    Q_INVOKABLE void dismissUpdateBanner();
-    Q_INVOKABLE void dismissWhatsNew();
-    Q_INVOKABLE void checkForUpdates();
+    Q_INVOKABLE void dismissUpdateBanner() {}
+    Q_INVOKABLE void dismissWhatsNew() {}
+    Q_INVOKABLE void checkForUpdates() { emit updateCheckChanged(); }
     Q_INVOKABLE void setUpdateCheckHours(int hours);
     Q_INVOKABLE void setAutoInstallUpdates(bool on);
-    Q_INVOKABLE void installAvailableUpdate();
+    Q_INVOKABLE void installAvailableUpdate() {}
 
     static QString releaseNotesText(const QString& markdown);
     static bool updateBannerDue(bool available, bool busy, bool storeManaged, const QString& latest,
@@ -74,61 +69,13 @@ public:
 
     int updateCheckHours() const;
     bool autoInstallUpdates() const;
-    bool inAppUpdateSupported() const;
-    QString lastUpdateCheckText() const;
-    void maybeAutoCheckUpdates(bool atStartup);
-    void startUpdateSchedule();
-    void handleUpdateFound();
 
 signals:
     void updateCheckChanged();
     void settingsChanged();
 
 private:
-    QString L(const QString& vi, const QString& en) const;
-    QString appVersion() const;
-    QNetworkAccessManager* ensureUpdateNam();
-    void applyPackageKind(Platform::PackageKind kind);
-    void selectReleaseAssets();
-
-    enum class UpdateCheckState {
-        Idle,
-        Checking,
-        NetworkError,
-        NoRelease,
-        Available,
-        UpToDate,
-        Downloading,
-        Verifying,
-        Installing,
-        InstalledRestartRequired,
-        DownloadFailed,
-        VerifyFailed,
-        InstallFailed,
-        SavedToDownloads
-    };
-
     std::function<QString(const QString&, const QString&)> m_tr;
-    QTimer* m_updateTimer{nullptr};
-    QNetworkAccessManager* m_updateNam{nullptr};
-    bool m_checkingUpdate{false};
-    bool m_updateAvailable{false};
-    bool m_updatingApp{false};
-    bool m_updateInstalledRestartRequired{false};
-    qreal m_updateProgress{0.0};
-    QString m_latestVersion;
-    QString m_updateUrl;
-    QString m_updateAssetName;
-    QString m_updateAssetUrl;
-    QString m_updateShaSumsUrl;
-    Platform::PackageKind m_packageKind{Platform::PackageKind::Unknown};
-    bool m_packageKindReady{false};
-    QJsonArray m_releaseAssets;
-    bool m_releaseAssetsPending{false};
-    QString m_updateSavedPath;
-    QString m_updateNotes;
-    QString m_whatsNewVersion;
-    UpdateCheckState m_updateState{UpdateCheckState::Idle};
 };
 
 }

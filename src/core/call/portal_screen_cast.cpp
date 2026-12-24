@@ -1,4 +1,5 @@
 #include "portal_screen_cast.h"
+#include "app_identity.h"
 
 #include <QDateTime>
 #include <QDBusArgument>
@@ -579,8 +580,8 @@ void PortalScreenCast::closePortalSession() {
 void PortalScreenCast::callCreateSession() {
     QDBusConnection bus = QDBusConnection::sessionBus();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const QString token = QStringLiteral("zalos_sc_req_%1_%2").arg(now).arg(m_generation.load());
-    const QString sessionToken = QStringLiteral("zalos_sc_sess_%1_%2").arg(now).arg(m_generation.load());
+    const QString token = QStringLiteral(ZALOS_APP_SLUG "_sc_req_%1_%2").arg(now).arg(m_generation.load());
+    const QString sessionToken = QStringLiteral(ZALOS_APP_SLUG "_sc_sess_%1_%2").arg(now).arg(m_generation.load());
     m_stage = Stage::CreateSession;
     bindPortalRequest(QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2")
                           .arg(portalSenderName(bus), token));
@@ -613,7 +614,7 @@ void PortalScreenCast::callCreateSession() {
 
 void PortalScreenCast::callSelectSources() {
     QDBusConnection bus = QDBusConnection::sessionBus();
-    const QString token = QStringLiteral("zalos_sc_sel_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(m_generation.load());
+    const QString token = QStringLiteral(ZALOS_APP_SLUG "_sc_sel_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(m_generation.load());
     m_stage = Stage::SelectSources;
     bindPortalRequest(QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2")
                           .arg(portalSenderName(bus), token));
@@ -649,7 +650,7 @@ void PortalScreenCast::callSelectSources() {
 
 void PortalScreenCast::callStart() {
     QDBusConnection bus = QDBusConnection::sessionBus();
-    const QString token = QStringLiteral("zalos_sc_start_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(m_generation.load());
+    const QString token = QStringLiteral(ZALOS_APP_SLUG "_sc_start_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(m_generation.load());
     m_stage = Stage::Start;
     bindPortalRequest(QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2")
                           .arg(portalSenderName(bus), token));
@@ -780,7 +781,7 @@ void PortalScreenCast::startPipeWireStream(int fd, quint32 nodeId) {
     }
 
     m_stage = Stage::Streaming;
-    m_pwLoop = api.threadLoopNew("zalos-pw-screen", nullptr);
+    m_pwLoop = api.threadLoopNew(ZALOS_APP_SLUG "-pw-screen", nullptr);
     if (!m_pwLoop) {
         ::close(fd);
         stop();
@@ -808,7 +809,7 @@ void PortalScreenCast::startPipeWireStream(int fd, quint32 nodeId) {
                                     "media.category", "Capture",
                                     "media.role", "Screen",
                                     nullptr);
-    m_pwStream = api.streamNew(m_pwCore, "zalos-screencast", props);
+    m_pwStream = api.streamNew(m_pwCore, ZALOS_APP_SLUG "-screencast", props);
     if (!m_pwStream) {
         if (props) api.propertiesFree(props);
         stop();

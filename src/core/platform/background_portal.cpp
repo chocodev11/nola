@@ -1,5 +1,6 @@
 #include "background_portal.h"
 #include "portal_request.h"
+#include "app_identity.h"
 
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -36,7 +37,7 @@ void BackgroundPortal::requestAutostart(bool enable, const QString& reason) {
         return;
     }
     clearRequest();
-    const QString token = QStringLiteral("zalos_bg_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(++m_seq);
+    const QString token = QStringLiteral(ZALOS_APP_SLUG "_bg_%1_%2").arg(QDateTime::currentMSecsSinceEpoch()).arg(++m_seq);
     m_requestPath = PortalRequest::objectPath(token);
     PortalRequest::listen(m_requestPath, this, SLOT(onResponse(uint,QVariantMap)));
 
@@ -46,7 +47,7 @@ void BackgroundPortal::requestAutostart(bool enable, const QString& reason) {
     msg << QString() << QVariantMap{{QStringLiteral("handle_token"), token},
                                     {QStringLiteral("reason"), reason},
                                     {QStringLiteral("autostart"), enable},
-                                    {QStringLiteral("commandline"), QStringList{QStringLiteral("zalos"), QStringLiteral("--autostart")}},
+                                    {QStringLiteral("commandline"), QStringList{QStringLiteral(ZALOS_APP_SLUG), QStringLiteral("--autostart")}},
                                     {QStringLiteral("dbus-activatable"), false}};
     auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher* w) {

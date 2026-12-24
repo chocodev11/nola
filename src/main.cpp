@@ -34,10 +34,10 @@
 #include <cstdlib>
 #include <fstream>
 #include <string>
+#include "app_identity.h"
 
 #include "core/network/zalo_client.h"
 #include "core/call/call_bridge.h"
-#include "core/network/update_controller.h"
 #include "core/platform/storage_manager.h"
 #include "core/fs/file_utils.h"
 #include "core/platform/theme_manager.h"
@@ -255,7 +255,7 @@ void setupMinimalPluginPath() {
 #else
     const QString uidStr = QStringLiteral("0");
 #endif
-    const QString runtimeDir = runtimeBase + QStringLiteral("/zalos-qt-plugins-%1-%2")
+    const QString runtimeDir = runtimeBase + QStringLiteral("/" ZALOS_APP_SLUG "-qt-plugins-%1-%2")
                                                  .arg(uidStr, QString::fromLatin1(qVersion()));
     QDir root(runtimeDir);
     if (!root.exists() && !root.mkpath(QStringLiteral("."))) return;
@@ -368,8 +368,8 @@ void configureBundledQtEnv() {
     const QString exeDir = QFileInfo(QStringLiteral("/proc/self/exe")).canonicalPath();
     if (exeDir.isEmpty()) return;
     const QStringList candidates{
-        QDir::cleanPath(exeDir + QStringLiteral("/../lib/zalos/qt6")),
-        QDir::cleanPath(exeDir + QStringLiteral("/../lib64/zalos/qt6")),
+        QDir::cleanPath(exeDir + QStringLiteral("/../lib/" ZALOS_APP_SLUG "/qt6")),
+        QDir::cleanPath(exeDir + QStringLiteral("/../lib64/" ZALOS_APP_SLUG "/qt6")),
         QDir::cleanPath(exeDir + QStringLiteral("/../lib/qt6-fallback")),
     };
     for (const QString& cand : candidates) {
@@ -395,16 +395,6 @@ void keepPrecompiledQml() {
     if (!options.isEmpty()) options.append(',');
     qputenv("QML_DISK_CACHE", options.append("aot"));
 #endif
-}
-
-void migrateLegacySettings() {
-    QSettings current;
-    if (current.value(QStringLiteral("migration/fromZalosApp")).toBool()) return;
-    QSettings legacy(QStringLiteral("Zalos"), QStringLiteral("ZalosApp"));
-    for (const QString& key : legacy.allKeys()) {
-        if (!current.contains(key)) current.setValue(key, legacy.value(key));
-    }
-    current.setValue(QStringLiteral("migration/fromZalosApp"), true);
 }
 
 void wireTrayController(Zalos::Core::Platform::SystemTrayController* trayController,
@@ -539,7 +529,7 @@ void installGracefulQuitOnTerm(QCoreApplication& app, const std::function<void()
         char byte = 0;
         [[maybe_unused]] const ssize_t got = ::read(g_quitSignalFds[1], &byte, 1);
         notifier->setEnabled(false);
-        std::cerr << "[zalos] quit requested by SIGTERM" << std::endl;
+        std::cerr << "[" ZALOS_APP_SLUG "] quit requested by SIGTERM" << std::endl;
         quitApp();
     });
     struct sigaction action {};
@@ -616,7 +606,7 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
         const char* name = api == QSGRendererInterface::Vulkan ? "vulkan"
                          : api == QSGRendererInterface::OpenGL ? "opengl"
                          : api == QSGRendererInterface::Software ? "software" : "other";
-        std::cerr << "[zalos] renderer active: " << name << " (first frame " << startupClock.elapsed() << " ms)" << std::endl;
+        std::cerr << "[" ZALOS_APP_SLUG "] renderer active: " << name << " (first frame " << startupClock.elapsed() << " ms)" << std::endl;
     });
     auto* bgTrimTimer = new QTimer(window);
     bgTrimTimer->setSingleShot(true);
@@ -632,7 +622,7 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
         Zalos::Core::Platform::trimProcessHeap();
         markColdAnonymousMappings();
         if (const QString usage = Zalos::Core::Platform::allocatorUsage(); !usage.isEmpty()) {
-            std::cerr << "[zalos] heap after background trim: " << usage.toStdString() << std::endl;
+            std::cerr << "[" ZALOS_APP_SLUG "] heap after background trim: " << usage.toStdString() << std::endl;
         }
     });
     zaloClient->setWindowVisible(window->isVisible());
@@ -659,7 +649,7 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
     if (!window->isVisible()) bgTrimTimer->start();
     QObject::connect(window, &QQuickWindow::sceneGraphError, window,
                      [renderProfile, performRestart](QQuickWindow::SceneGraphError, const QString& message) {
-        std::cerr << "[zalos] scene graph error: " << message.toStdString() << std::endl;
+        std::cerr << "[" ZALOS_APP_SLUG "] scene graph error: " << message.toStdString() << std::endl;
         if (!renderProfile.guarded()) return;
         Zalos::Core::Platform::RenderGuard::recordFailure(renderProfile.backend);
         performRestart();
@@ -681,9 +671,7 @@ int main(int argc, char* argv[]) {
 
     configureBundledQtEnv();
     keepPrecompiledQml();
-    QCoreApplication::setOrganizationName("Zalos");
-    QCoreApplication::setApplicationName("Zalos");
-    migrateLegacySettings();
+    Zalos::Core::applyAppIdentity();
     if (qEnvironmentVariableIsSet("ZALOS_OWN_SCALE_FACTOR")) {
         qunsetenv("QT_SCALE_FACTOR");
         qunsetenv("ZALOS_OWN_SCALE_FACTOR");
@@ -716,7 +704,7 @@ int main(int argc, char* argv[]) {
     if (!foregroundRun) {
         const QString logDir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("logs");
         QDir().mkpath(logDir);
-        const QString logFile = QDir(logDir).filePath("zalos.log");
+        const QString logFile = QDir(logDir).filePath(ZALOS_APP_SLUG ".log");
         if (QFileInfo(logFile).size() > 2 * 1024 * 1024) {
             const QString backup = logFile + QStringLiteral(".1");
             QFile::remove(backup);
@@ -748,13 +736,13 @@ int main(int argc, char* argv[]) {
         renderProfile = RenderProfile::decide(renderInputs);
     }
     renderProfile.apply();
-    std::cerr << "[zalos] renderer: " << RenderProfile::backendName(renderProfile.backend).toStdString()
+    std::cerr << "[" ZALOS_APP_SLUG "] renderer: " << RenderProfile::backendName(renderProfile.backend).toStdString()
               << " (" << renderProfile.reason.toStdString() << ")";
     if (!userQuickBackend.isEmpty()) std::cerr << " [overridden by QT_QUICK_BACKEND=" << userQuickBackend.constData() << "]";
     else if (!userRhiBackend.isEmpty()) std::cerr << " [overridden by QSG_RHI_BACKEND=" << userRhiBackend.constData() << "]";
     std::cerr << std::endl;
     if (const QString allocator = Zalos::Core::Platform::allocatorReport(); !allocator.isEmpty()) {
-        std::cerr << "[zalos] allocator: " << allocator.toStdString() << std::endl;
+        std::cerr << "[" ZALOS_APP_SLUG "] allocator: " << allocator.toStdString() << std::endl;
     }
     if (renderProfile.guarded() && userRhiBackend.isEmpty() && userQuickBackend.isEmpty()) {
         Zalos::Core::Platform::RenderGuard::armRenderCrashMarker(Zalos::Core::Platform::RenderGuard::crashMarkerPath(),
@@ -767,13 +755,9 @@ int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
     QNetworkProxyFactory::setUseSystemConfiguration(true);
     QImageReader::setAllocationLimit(64);
-    app.setApplicationName("Zalos");
-    app.setOrganizationName("Zalos");
     app.setApplicationVersion(QStringLiteral(ZALOS_APP_VERSION));
-    app.setDesktopFileName(QFile::exists(QStringLiteral("/.flatpak-info"))
-                               ? QStringLiteral("io.github.cpfriend1721994.zalos")
-                               : QStringLiteral("zalos"));
-    app.setWindowIcon(QIcon(":/Zalos/assets/icons/zalos.svg"));
+    app.setDesktopFileName(Zalos::Core::desktopFileId(QFile::exists(QStringLiteral("/.flatpak-info"))));
+    app.setWindowIcon(QIcon(":/Zalos/assets/icons/" ZALOS_APP_SLUG ".svg"));
     QPixmapCache::setCacheLimit(4096);
     Zalos::Core::Platform::WheelBoost::applyWheelScrollLines(app.styleHints());
     Zalos::Core::Platform::WheelBoost wheelBoost;
@@ -783,7 +767,7 @@ int main(int argc, char* argv[]) {
     Zalos::Core::Platform::WheelZoom wheelZoom;
 
     QCommandLineParser parser;
-    parser.setApplicationDescription("Zalos - Native Qt6 (C++/QML) messaging client for Zalo on Linux");
+    parser.setApplicationDescription("Tin Nhạn - Native Qt6 (C++/QML) messaging client for Zalo on Linux");
     parser.addHelpOption();
     parser.addVersionOption();
     QCommandLineOption testGuiOption("test-gui", "Run headless GUI sanity check and exit automatically.");
@@ -817,7 +801,7 @@ int main(int argc, char* argv[]) {
     const bool diagnosticRun = parser.isSet(testGuiOption) || parser.isSet(screenshotOption);
     if (!diagnosticRun && qEnvironmentVariable("ZALOS_ALLOW_MULTIPLE") != QLatin1String("1")
         && !singleInstance.start(launchUrls)) {
-        std::cout << "Zalos đang chạy: đã chuyển tới cửa sổ hiện có." << std::endl;
+        std::cout << "Tin Nhạn đang chạy: đã chuyển tới cửa sổ hiện có." << std::endl;
         return 0;
     }
 
@@ -904,7 +888,6 @@ int main(int argc, char* argv[]) {
         restartApplication(engine, singleInstance, launchEnvironment, zaloClient, trayController);
     };
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::restartRequested, &app, performRestart);
-    zaloClient->updates()->startUpdateSchedule();
     QObject::connect(&swipeBack, &Zalos::Core::Platform::SwipeBack::swipeBack, zaloClient,
                      &Zalos::Core::Network::ZaloClient::swipeBackRequested);
     QObject::connect(&wheelZoom, &Zalos::Core::Platform::WheelZoom::zoomStep, zaloClient,

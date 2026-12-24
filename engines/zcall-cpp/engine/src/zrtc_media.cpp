@@ -863,7 +863,7 @@ void ZrtcMedia::stop() {
 }
 
 void ZrtcMedia::startAudio() {
-    const QString exec = QCoreApplication::applicationDirPath() + QStringLiteral("/zalos-call-audio");
+    const QString exec = QCoreApplication::applicationDirPath() + QStringLiteral("/" ZCALL_AUDIO_NAME);
     if (!QFileInfo(exec).isExecutable()) {
         zlog(QStringLiteral("media: audio engine missing: %1").arg(exec));
         return;

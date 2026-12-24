@@ -150,7 +150,7 @@ Item {
                         visible: !autoReplyTab.editingScopeEditable
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: I18n.t("%1 (Zalos chưa hỗ trợ đổi đối tượng này)", "%1 (Zalos can't change this audience yet)").arg(autoReplyTab.editingScopeLabel)
+                        text: I18n.t("%1 (Tin Nhạn chưa hỗ trợ đổi đối tượng này)", "%1 (Tin Nhạn can't change this audience yet)").arg(autoReplyTab.editingScopeLabel)
                         font.pixelSize: Theme.fontSmall
                     }
                 }

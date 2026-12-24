@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QCoreApplication>
+#include "app_identity.h"
 
 #include <QDesktopServices>
 #include <QFile>
@@ -33,8 +34,8 @@ QProcessEnvironment FileUtils::launchEnvironment(const QProcessEnvironment& env)
     const auto isPrivate = [&appDir](const QString& entry) {
         if (entry.isEmpty()) return true;
         if (!appDir.isEmpty() && (entry == appDir || entry.startsWith(appDir + QLatin1Char('/')))) return true;
-        return entry.contains(QLatin1String("/qt6-fallback")) || entry.contains(QLatin1String("/zalos/qt6"))
-               || entry.contains(QLatin1String("/zalos/fallback")) || entry.contains(QLatin1String("/xkb-fallback"))
+        return entry.contains(QLatin1String("/qt6-fallback")) || entry.contains(QLatin1String("/" ZALOS_APP_SLUG "/qt6"))
+               || entry.contains(QLatin1String("/" ZALOS_APP_SLUG "/fallback")) || entry.contains(QLatin1String("/xkb-fallback"))
                || entry.contains(QLatin1String("/openssl3-fallback")) || entry.startsWith(QLatin1String("/opt/qt6"));
     };
     const auto filterList = [&](const QString& key) {
@@ -87,7 +88,7 @@ bool FileUtils::openUrlDetached(const QString& url, const QString& failureFile) 
     if (!failureFile.isEmpty()) script += QStringLiteral(" || echo $? > \"$2\"");
     QProcess proc;
     proc.setProgram(sh);
-    proc.setArguments({QStringLiteral("-c"), script, QStringLiteral("zalos-open"), url, failureFile});
+    proc.setArguments({QStringLiteral("-c"), script, QStringLiteral(ZALOS_APP_SLUG "-open"), url, failureFile});
     proc.setProcessEnvironment(launchEnvironment(QProcessEnvironment::systemEnvironment()));
     proc.setStandardInputFile(QProcess::nullDevice());
     proc.setStandardOutputFile(QProcess::nullDevice());

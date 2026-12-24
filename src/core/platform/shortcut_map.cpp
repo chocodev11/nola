@@ -1,4 +1,5 @@
 #include "shortcut_map.h"
+#include "app_identity.h"
 
 #include <QDir>
 #include <QFile>
@@ -67,7 +68,7 @@ void ShortcutMap::load(const QString& configDir) {
     m_keys = defaults();
     m_order = kOrder;
     QString dir = configDir;
-    if (dir.isEmpty()) dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/Zalos";
+    if (dir.isEmpty()) dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/" ZALOS_APP_ASCII_NAME;
     QDir().mkpath(dir);
     m_customPath = dir + "/shortcuts-custom.json";
 

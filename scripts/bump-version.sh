@@ -33,15 +33,10 @@ if [ "${1:-}" = "--check" ]; then
     check_file default.nix "version = \"${VER}\";" || FAIL=1
     check_file packaging/deb/build-deb.sh "ZALOS_VERSION=\"${VER}\"" || FAIL=1
     check_file packaging/nix/build-nix.sh "VERSION=\"${VER}\"" || FAIL=1
-    check_file packaging/rpm/zalos.spec "^Version:[[:space:]]+${VER}$" || FAIL=1
-    check_file packaging/pages/package.json "\"version\": \"${VER}\"," || FAIL=1
+    check_file packaging/rpm/tinnhan.spec "^Version:[[:space:]]+${VER}$" || FAIL=1
     check_file src/core/offline/data_transfer.h "m_appVersion\\{QStringLiteral\\(\"${VER}\"\\)\\};" || FAIL=1
-    check_file docs/index.html "version-pill\">v${VER}<" || FAIL=1
-    check_file docs/index.html "Download release v${VER}" || FAIL=1
     check_file .github/ISSUE_TEMPLATE/bug_report.md "\\[e\\.g\\. ${VER}\\]" || FAIL=1
-    check_file README.md "Current release: \*\*v${VER}\*\*" || FAIL=1
-    check_file README.vi.md "Phiên bản hiện tại: \*\*v${VER}\*\*" || FAIL=1
-    check_file assets/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml "<release version=\"${VER}\"" || FAIL=1
+    check_file assets/metainfo/io.github.chocodev11.tinnhan.metainfo.xml "<release version=\"${VER}\"" || FAIL=1
     check_file CHANGELOG.md "^## \\[${VER}\\]" || FAIL=1
     if [ "${FAIL}" != "0" ]; then
         exit 1
@@ -80,15 +75,9 @@ sub_file("CMakeLists.txt", r"^(project\(zalos VERSION )\S+", rf"\g<1>{new_v}")
 sub_file("default.nix", r'(version = ")[^"]+(")', rf'\g<1>{new_v}\2')
 sub_file("packaging/deb/build-deb.sh", r'^(ZALOS_VERSION=")[^"]+(")', rf'\g<1>{new_v}\2')
 sub_file("packaging/nix/build-nix.sh", r'(VERSION=")[^"]+(")', rf'\g<1>{new_v}\2')
-sub_file("packaging/rpm/zalos.spec", r'^(Version:\s+)\S+', rf'\g<1>{new_v}')
-sub_file("packaging/pages/package.json", r'("version": ")[^"]+(")', rf'\g<1>{new_v}\2')
+sub_file("packaging/rpm/tinnhan.spec", r'^(Version:\s+)\S+', rf'\g<1>{new_v}')
 sub_file("src/core/offline/data_transfer.h", r'(m_appVersion\{QStringLiteral\(")[^"]+("\)\};)', rf'\g<1>{new_v}\2')
-sub_file("docs/index.html", r'(version-pill">v)[^<]+(<)', rf'\g<1>{new_v}\2')
-sub_file("docs/index.html", r'(Download release v)[^"<]+(["<])', rf'\g<1>{new_v}\2')
-sub_file("docs/index.html", r'(Tải bản phát hành v)[^<]+(<)', rf'\g<1>{new_v}\2')
 sub_file(".github/ISSUE_TEMPLATE/bug_report.md", r'(\[e\.g\. )[^\]]+(\])', rf'\g<1>{new_v}\2')
-sub_file("README.md", r'Current release: \*\*v[0-9][0-9.]*\*\*', f'Current release: **v{new_v}**')
-sub_file("README.vi.md", r'Phiên bản hiện tại: \*\*v[0-9][0-9.]*\*\*', f'Phiên bản hiện tại: **v{new_v}**')
 PY
 
-echo "✅ Bumped version ${OLD_VER} -> ${NEW_VER} (also update CHANGELOG.md, metainfo XML, and zalos.spec %changelog)"
+echo "✅ Bumped version ${OLD_VER} -> ${NEW_VER} (also update CHANGELOG.md, metainfo XML, and tinnhan.spec %changelog)"

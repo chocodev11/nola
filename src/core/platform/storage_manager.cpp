@@ -1,6 +1,7 @@
 #include "storage_manager.h"
 #include "fs/file_utils.h"
 #include "../models/byte_format.h"
+#include "app_identity.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -116,7 +117,7 @@ QString StorageManager::directory(const QString& key) {
     if (key == "downloads") {
         const QString chosen = Zalos::Core::Platform::AppSettings::readString(QStringLiteral("settings/downloadDir"));
         if (!chosen.isEmpty() && QFileInfo(chosen).isDir()) return chosen;
-        return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath("Zalos");
+        return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath(ZALOS_APP_ASCII_NAME);
     }
     return {};
 }
@@ -277,7 +278,7 @@ void StorageManager::pruneAsync() {
 
 QString StorageManager::privateTempDir() {
     QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/.local/share/Zalos/Zalos");
+    if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/.local/share/" ZALOS_APP_ASCII_NAME "/" ZALOS_APP_ASCII_NAME);
     const QString dir = QDir(base).filePath(QStringLiteral("tmp"));
     QDir().mkpath(dir);
     QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
@@ -295,11 +296,11 @@ void StorageManager::cleanTemporaryFiles() {
     for (const QString& tempDir : {privateTempDir(), QStandardPaths::writableLocation(QStandardPaths::TempLocation)}) {
         if (tempDir.isEmpty()) continue;
         QDir dir(tempDir);
-        const QStringList filters = {"zalos_paste_*", "zalos_annotated_*", "zalos_print_*", "zalos_shot_*"};
+        const QStringList filters = {ZALOS_APP_SLUG "_paste_*", ZALOS_APP_SLUG "_annotated_*", ZALOS_APP_SLUG "_print_*", ZALOS_APP_SLUG "_shot_*"};
         for (const QFileInfo& fi : dir.entryInfoList(filters, QDir::Files | QDir::NoSymLinks)) {
             if (stale(fi)) QFile::remove(fi.absoluteFilePath());
         }
-        const QFileInfoList dirs = dir.entryInfoList({QStringLiteral("zalos_fwd_*")},
+        const QFileInfoList dirs = dir.entryInfoList({QStringLiteral(ZALOS_APP_SLUG "_fwd_*")},
                                                      QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
         for (const QFileInfo& fi : dirs) {
             if (stale(fi)) QDir(fi.absoluteFilePath()).removeRecursively();

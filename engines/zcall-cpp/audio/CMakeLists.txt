@@ -110,6 +110,7 @@ if(TARGET zalos_opus_bundled)
 endif()
 
 add_executable(zalos-call-audio src/main.cpp)
+set_target_properties(zalos-call-audio PROPERTIES OUTPUT_NAME ${APP_SLUG}-call-audio)
 target_compile_options(zalos-call-audio PRIVATE -Wall -Wextra)
 target_link_libraries(zalos-call-audio PRIVATE zcall_audio_core)
 target_link_options(zalos-call-audio PRIVATE -Wl,--exclude-libs,ALL)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "system_tray.h"
+#include "app_identity.h"
 
 #include <QDBusAbstractAdaptor>
 #include <QDBusArgument>
@@ -55,8 +56,8 @@ class StatusNotifierAdaptor : public QDBusAbstractAdaptor {
 public:
     explicit StatusNotifierAdaptor(SystemTrayController* owner);
     QString category() const { return QStringLiteral("Communications"); }
-    QString id() const { return QStringLiteral("zalos"); }
-    QString title() const { return QStringLiteral("Zalos"); }
+    QString id() const { return QStringLiteral(ZALOS_APP_SLUG); }
+    QString title() const { return QStringLiteral(ZALOS_APP_NAME); }
     QString status() const { return QStringLiteral("Active"); }
     quint32 windowId() const { return 0; }
     bool itemIsMenu() const { return false; }

@@ -21,6 +21,8 @@ public:
     bool isPrimary() const { return m_primary; }
 
     static QString defaultId();
+    QString lockPath() const { return m_lockPath; }
+    QString socketPath() const { return m_socketPath; }
 
 signals:
     void activationRequested(const QString& activationToken);

@@ -11,7 +11,10 @@ option(ZCALL_BUILD_AUDIO "Build the zalos-call-audio microphone/speaker engine" 
 option(ZCALL_BUILD_TESTS "Build the call engine unit tests" ON)
 
 include(GNUInstallDirs)
-set(ZCALL_LIBEXEC_DIR "${CMAKE_INSTALL_LIBEXECDIR}/zalos" CACHE STRING "Install directory of the call engine binaries")
+if(NOT DEFINED APP_SLUG)
+    set(APP_SLUG "tinnhan")
+endif()
+set(ZCALL_LIBEXEC_DIR "${CMAKE_INSTALL_LIBEXECDIR}/${APP_SLUG}" CACHE STRING "Install directory of the call engine binaries")
 
 if(ZCALL_BUILD_TESTS)
     enable_testing()
@@ -25,4 +28,4 @@ if(ZCALL_BUILD_AUDIO)
     add_subdirectory(audio)
 endif()
 
-install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/zalos" RENAME zcall-cpp.LICENSE)
+install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/${APP_SLUG}" RENAME zcall-cpp.LICENSE)

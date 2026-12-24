@@ -1,4 +1,5 @@
 #include "file_picker.h"
+#include "app_identity.h"
 
 #include "fs/file_utils.h"
 #include "portal_request.h"
@@ -215,7 +216,7 @@ bool FilePicker::openWithPortal() {
     if (!bus.isConnected()) return false;
     registerPortalTypes();
 
-    const QString token = QStringLiteral("zalos%1_%2")
+    const QString token = QStringLiteral(ZALOS_APP_SLUG "%1_%2")
                               .arg(m_generation)
                               .arg(QRandomGenerator::global()->generate() & 0xffffff);
     m_requestPath = PortalRequest::objectPath(token);

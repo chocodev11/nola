@@ -1,5 +1,6 @@
 #include "app_updater.h"
 #include "fs/file_utils.h"
+#include "app_identity.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -42,7 +43,7 @@ bool probeInstalledDpkg() {
     if (QStandardPaths::findExecutable(QStringLiteral("dpkg-query")).isEmpty()) return false;
     QProcess p;
     p.setProcessEnvironment(Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
-    p.start(QStringLiteral("dpkg-query"), {QStringLiteral("-W"), QStringLiteral("-f=${Status}"), QStringLiteral("zalos")});
+    p.start(QStringLiteral("dpkg-query"), {QStringLiteral("-W"), QStringLiteral("-f=${Status}"), QStringLiteral(ZALOS_APP_SLUG)});
     if (!p.waitForFinished(1500)) return false;
     return p.exitCode() == 0 && QString::fromUtf8(p.readAllStandardOutput()).contains(QLatin1String("install ok installed"));
 }
@@ -51,7 +52,7 @@ bool probeInstalledRpm() {
     if (QStandardPaths::findExecutable(QStringLiteral("rpm")).isEmpty()) return false;
     QProcess p;
     p.setProcessEnvironment(Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
-    p.start(QStringLiteral("rpm"), {QStringLiteral("-q"), QStringLiteral("zalos")});
+    p.start(QStringLiteral("rpm"), {QStringLiteral("-q"), QStringLiteral(ZALOS_APP_SLUG)});
     if (!p.waitForFinished(1500)) return false;
     return p.exitCode() == 0;
 }

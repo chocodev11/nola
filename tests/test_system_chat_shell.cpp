@@ -310,7 +310,7 @@ private slots:
         client.setDownloadDirectory(QUrl::fromLocalFile(downloadsDir.path()).toString());
         QCOMPARE(client.downloadDirectory(), downloadsDir.path());
         client.setDownloadDirectory(QString());
-        QVERIFY(client.downloadDirectory().endsWith(QStringLiteral("Zalos")));
+        QVERIFY(client.downloadDirectory().endsWith(QStringLiteral("TinNhan")));
         QVERIFY(!UpdateController::updateCheckDue(100000, 0, 0, true));
         QVERIFY(UpdateController::updateCheckDue(100000, 0, 1, true));
         QVERIFY(!UpdateController::updateCheckDue(100000, 0, 1, false));
@@ -476,7 +476,7 @@ private slots:
         }
 
         using Zalos::Core::Platform::SystemTrayController;
-        QVERIFY(SystemTrayController::launcherDesktopFiles().contains(QStringLiteral("zalos.desktop")));
+        QVERIFY(SystemTrayController::launcherDesktopFiles().contains(QStringLiteral("tinnhan.desktop")));
         QImage colour(4, 4, QImage::Format_ARGB32);
         colour.fill(QColor(0, 104, 255, 255));
         const QImage dim = SystemTrayController::dimmedImage(colour);
