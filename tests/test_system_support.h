@@ -154,6 +154,11 @@ void loadMainWindow(QQmlApplicationEngine& engine) {
 }
 }
 
+inline void removeOfflineStore() {
+    const QString path = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("offline.db");
+    for (const char* suffix : {"", "-wal", "-shm"}) QFile::remove(path + QLatin1String(suffix));
+}
+
 inline void systemTestSetup() {
     Zalos::Core::Network::ZaloClient::disableVulkanProbeForTesting();
     QCoreApplication::setOrganizationName("TinNhan");
@@ -163,14 +168,12 @@ inline void systemTestSetup() {
     settings.setValue("auth/userName", "");
     settings.setValue("auth/userPhone", "");
     settings.remove("settings/closeToTray");
-    QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QFile::remove(QDir(baseDir).filePath("offline.db"));
+    removeOfflineStore();
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
 }
 
 inline void systemTestPerTest() {
-    QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QFile::remove(QDir(baseDir).filePath("offline.db"));
+    removeOfflineStore();
 }
 
 inline void systemTestTeardown() {
