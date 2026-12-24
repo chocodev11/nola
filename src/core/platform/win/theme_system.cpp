@@ -2,14 +2,52 @@
 #include "theme_manager_p.h"
 #include "app_settings.h"
 
+#include <QAbstractNativeEventFilter>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QStyleHints>
+
+#include <functional>
+
+#include <windows.h>
 
 namespace Zalos::Core::Platform {
 
 namespace ThemeDetail {
 bool isKdeSession() { return false; }
+
+QColor accentFromRegistry(const QString& key) {
+    DWORD abgr = 0;
+    DWORD size = sizeof(abgr);
+    if (RegGetValueW(HKEY_CURRENT_USER, reinterpret_cast<const wchar_t*>(key.utf16()), L"AccentColor", RRF_RT_REG_DWORD,
+                     nullptr, &abgr, &size)
+        != ERROR_SUCCESS)
+        return {};
+    return QColor(GetRValue(abgr), GetGValue(abgr), GetBValue(abgr));
+}
+}
+
+namespace {
+
+class AccentWatcher : public QObject, public QAbstractNativeEventFilter {
+public:
+    AccentWatcher(QObject* parent, std::function<void()> changed) : QObject(parent), m_changed(std::move(changed)) {
+        qApp->installNativeEventFilter(this);
+    }
+
+    bool nativeEventFilter(const QByteArray&, void* message, qintptr*) override {
+        const MSG& msg = *static_cast<MSG*>(message);
+        const bool colors = msg.message == WM_DWMCOLORIZATIONCOLORCHANGED
+                            || (msg.message == WM_SETTINGCHANGE && msg.lParam
+                                && wcscmp(reinterpret_cast<const wchar_t*>(msg.lParam), L"ImmersiveColorSet") == 0);
+        if (colors) QMetaObject::invokeMethod(this, m_changed, Qt::QueuedConnection);
+        return false;
+    }
+
+private:
+    std::function<void()> m_changed;
+};
+
 }
 
 const QByteArray& ThemeManager::kdeGlobals() { return m_kdeGlobals; }
@@ -20,6 +58,8 @@ void ThemeManager::initSystemThemeDetection() {
     detectSystemFont();
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this,
             &ThemeManager::detectGnomeOrPortalTheme);
+    if (QGuiApplication::platformName() == QLatin1String("windows"))
+        new AccentWatcher(this, [this]() { detectSystemAccentColor(); });
 }
 
 void ThemeManager::detectGnomeOrPortalTheme() {
@@ -36,7 +76,10 @@ void ThemeManager::applyPortalDarkMode(bool dark) {
 }
 
 void ThemeManager::detectSystemAccentColor() {
-    applySystemAccentColor(QGuiApplication::palette().color(QPalette::Highlight));
+    QColor accent;
+    if (QGuiApplication::platformName() == QLatin1String("windows"))
+        accent = ThemeDetail::accentFromRegistry(QStringLiteral("Software\\Microsoft\\Windows\\DWM"));
+    applySystemAccentColor(accent.isValid() ? accent : QGuiApplication::palette().color(QPalette::Highlight));
 }
 
 void ThemeManager::applySystemAccentColor(const QColor& accent) {
