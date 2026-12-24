@@ -19,6 +19,8 @@ class QProcess;
 
 namespace Zalos::Core::Platform {
 
+class RegionSelector;
+
 class ScreenshotService : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
@@ -113,6 +115,9 @@ private:
     void executeWindowCapture(const QString& mode = QStringLiteral("window"));
     void executeChatAreaCapture();
     void executeRegionCapture();
+#ifdef Q_OS_WIN
+    void selectRegion();
+#endif
     void captureViaPortal();
     bool tryScreenGrabFallback(const QString& noticeText);
     void finishCaptureWithImage(const QImage& img, const QString& mode);
@@ -135,6 +140,9 @@ private:
     QPointer<QQuickItem> m_chatItem;
     QTimer m_countdownTimer;
     QPointer<QProcess> m_activeProcess;
+#ifdef Q_OS_WIN
+    QPointer<RegionSelector> m_regionSelector;
+#endif
     QString m_portalRequestPath;
     QString m_pendingTempFile;
     quint64 m_captureToken{0};

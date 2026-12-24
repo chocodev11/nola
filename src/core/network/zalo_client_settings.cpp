@@ -548,11 +548,22 @@ QString ZaloClient::autostartFilePath() {
 }
 
 bool ZaloClient::startWithSystem() const {
+#ifdef Q_OS_WIN
+    return Platform::BackgroundPortal::autostartEnabled();
+#else
     if (Platform::BackgroundPortal::inFlatpak()) return Platform::AppSettings::value("settings/flatpakAutostart", false).toBool();
     return QFile::exists(autostartFilePath());
+#endif
 }
 
 void ZaloClient::setStartWithSystem(bool val) {
+#ifdef Q_OS_WIN
+    const QString command = QStringLiteral("\"%1\" --autostart")
+                                .arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
+    if (!Platform::BackgroundPortal::setAutostart(val, command))
+        emit notice(L("Không đổi được mục khởi động cùng hệ thống.", "Couldn't change the autostart entry."));
+    emit settingsChanged();
+#else
     if (Platform::BackgroundPortal::inFlatpak()) {
         if (!m_backgroundPortal) {
             m_backgroundPortal = new Platform::BackgroundPortal(this);
@@ -589,6 +600,7 @@ void ZaloClient::setStartWithSystem(bool val) {
                                   "X-GNOME-Autostart-enabled=true\n").arg(Platform::desktopEntryExecQuote(exe)).toUtf8());
     }
     emit settingsChanged();
+#endif
 }
 
 void ZaloClient::setSelectedRingtone(const QString& val) {

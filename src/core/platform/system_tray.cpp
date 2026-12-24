@@ -1,11 +1,10 @@
 #include "system_tray.h"
-#include "system_tray_dbus_p.h"
 #include "fs/file_utils.h"
 #include "app_identity.h"
-
-#include <QCoreApplication>
-#include <QGuiApplication>
-#include <QRegularExpression>
+#ifdef Q_OS_WIN
+#include "win/shell_icon.h"
+#else
+#include "system_tray_dbus_p.h"
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusMetaType>
@@ -14,6 +13,11 @@
 #include <QDBusReply>
 #include <QDBusServiceWatcher>
 #include <QDBusVariant>
+#endif
+
+#include <QCoreApplication>
+#include <QGuiApplication>
+#include <QRegularExpression>
 #include <QFont>
 #include <QFontMetrics>
 #include <QIcon>
@@ -29,6 +33,7 @@
 
 namespace Zalos::Core::Platform {
 
+#ifdef Q_OS_LINUX
 namespace {
 
 QDBusMessage hostRegisteredQuery() {
@@ -220,6 +225,7 @@ bool SystemTrayController::isSystemTrayAvailable() {
     const QDBusReply<QDBusVariant> reply = bus.call(msg, QDBus::Block, 200);
     return reply.isValid() && reply.value().variant().toBool();
 }
+#endif
 
 QByteArray SystemTrayController::toSniArgb32(const QImage& image) {
     if (image.isNull()) return {};
@@ -255,16 +261,22 @@ SystemTrayController::SystemTrayController(QObject* parent)
     setupMenu();
     m_badgeImage = createBadgeImage(0, false, false);
     retranslate();
+#ifdef Q_OS_WIN
+    setupShell();
+#else
     setupDbus();
+#endif
 }
 
 SystemTrayController::~SystemTrayController() {
     shutdown();
 }
 
+#ifdef Q_OS_LINUX
 void SystemTrayController::seedAvailabilitySync() {
     setAvailable(isSystemTrayAvailable());
 }
+#endif
 
 void SystemTrayController::setAvailable(bool available) {
     if (m_hostAvailable == available) return;
@@ -272,6 +284,7 @@ void SystemTrayController::setAvailable(bool available) {
     emit availabilityChanged();
 }
 
+#ifdef Q_OS_LINUX
 void SystemTrayController::refreshAvailabilityAsync() {
     const quint64 gen = ++m_probeGen;
     QDBusConnection bus = QDBusConnection::sessionBus();
@@ -376,6 +389,7 @@ void SystemTrayController::registerWithWatcher() {
         call->deleteLater();
     });
 }
+#endif
 
 void SystemTrayController::setupMenu() {
     auto addAct = [this](bool checkable = false) {
@@ -592,7 +606,9 @@ bool SystemTrayController::triggerMenuItem(int id) {
 
 void SystemTrayController::notifyMenuChanged() {
     ++m_menuRevision;
+#ifdef Q_OS_LINUX
     if (m_menuAdaptor && m_busObjectsRegistered) emit m_menuAdaptor->LayoutUpdated(m_menuRevision, 0);
+#endif
 }
 
 bool SystemTrayController::syncMarkAllReadAction() {
@@ -721,6 +737,9 @@ void SystemTrayController::setUnreadCount(int count, bool hasMentions, bool mute
     if (syncMarkAllReadAction()) notifyMenuChanged();
     refreshIconAndTooltip();
 
+#ifdef Q_OS_WIN
+    qGuiApp->setBadgeNumber(m_unreadCount);
+#else
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (bus.isConnected()) {
         QDBusMessage signal = QDBusMessage::createSignal(
@@ -738,6 +757,7 @@ void SystemTrayController::setUnreadCount(int count, bool hasMentions, bool mute
             bus.send(copy);
         }
     }
+#endif
 }
 
 QStringList SystemTrayController::launcherDesktopFiles() {
@@ -867,10 +887,14 @@ void SystemTrayController::refreshIconAndTooltip() {
             m_overlayImage = QImage();
         }
         if (m_offline) m_badgeImage = dimmedImage(m_badgeImage);
+#ifdef Q_OS_LINUX
         if (m_sniAdaptor && m_busObjectsRegistered) {
             emit m_sniAdaptor->NewIcon();
             if (hadOverlay || !m_overlayImage.isNull()) emit m_sniAdaptor->NewOverlayIcon();
         }
+#else
+        Q_UNUSED(hadOverlay);
+#endif
     }
     QString tip;
     if (m_offline) tip += L(QStringLiteral("Đang mất kết nối, Tin Nhạn sẽ tự kết nối lại\n"),
@@ -888,15 +912,26 @@ void SystemTrayController::refreshIconAndTooltip() {
     }
     tip += m_unreadCount > 0
         ? L(QStringLiteral("Tin Nhạn - Có %1 tin nhắn chưa đọc"), QStringLiteral("Tin Nhạn - %1 unread messages")).arg(m_unreadCount)
-        : L(QStringLiteral("Tin Nhạn - Ứng dụng chat bảo mật cho Linux"), QStringLiteral("Tin Nhạn - private chat for Linux"));
+        : L(QStringLiteral("Tin Nhạn - Ứng dụng chat bảo mật cho %1"), QStringLiteral("Tin Nhạn - private chat for %1"))
+#ifdef Q_OS_WIN
+              .arg(QLatin1String("Windows"));
+#else
+              .arg(QLatin1String("Linux"));
+#endif
     if (m_hasMentions) tip += L(QStringLiteral("\nCó tin nhắn nhắc tên bạn (@)"), QStringLiteral("\nYou were mentioned (@)"));
     if (m_antiPeeking) tip += L(QStringLiteral("\nĐang bật chống nhìn lén"), QStringLiteral("\nAnti-peeking is on"));
     if (m_toolTip != tip) {
         m_toolTip = tip;
+#ifdef Q_OS_LINUX
         if (m_sniAdaptor && m_busObjectsRegistered) emit m_sniAdaptor->NewToolTip();
+#endif
     }
+#ifdef Q_OS_WIN
+    syncShellIcon();
+#endif
 }
 
+#ifdef Q_OS_LINUX
 void SystemTrayController::showMessage(const QString& title, const QString& message) {
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) return;
@@ -909,6 +944,7 @@ void SystemTrayController::showMessage(const QString& title, const QString& mess
          << QStringList{} << QVariantMap{} << qint32(3000);
     bus.asyncCall(call);
 }
+#endif
 
 QImage SystemTrayController::createBadgeImage(int count, bool hasMentions, bool mutedOnly, bool overlayOnly) {
     if (m_baseImage.isNull() && m_monochromeIcon) {

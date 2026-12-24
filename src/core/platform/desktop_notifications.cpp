@@ -10,6 +10,11 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #endif
+#ifdef Q_OS_WIN
+#include "system_tray.h"
+#include "win/shell_icon.h"
+#include <QImage>
+#endif
 
 namespace Zalos::Core::Platform {
 
@@ -80,7 +85,17 @@ void DesktopNotifications::show(const QString& key, const Request& request) {
         if (reply.isValid()) remember(key, reply.value());
         w->deleteLater();
     });
-#else
+#elif defined(Q_OS_WIN)
+    SystemTrayController* tray = SystemTrayController::s_instance;
+    if (!tray) return;
+    if (m_tray != tray) {
+        m_tray = tray;
+        connect(tray, &SystemTrayController::messageClicked, this,
+                [this]() { onActionInvoked(m_balloonId, QStringLiteral("default")); });
+    }
+    remember(key, ++m_balloonId);
+    tray->shell()->showBalloon(request.title, request.body,
+                               request.imagePath.isEmpty() ? QImage() : QImage(request.imagePath));
 #endif
 }
 
@@ -94,6 +109,8 @@ void DesktopNotifications::close(const QString& key) {
     QDBusMessage msg = QDBusMessage::createMethodCall(kService, kPath, kInterface, "CloseNotification");
     msg << id;
     bus.asyncCall(msg);
+#elif defined(Q_OS_WIN)
+    if (id == m_balloonId && m_tray) m_tray->shell()->hideBalloon();
 #endif
 }
 

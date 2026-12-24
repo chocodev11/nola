@@ -23,6 +23,9 @@ const ZaloPalette* paletteFor(int mode, int variant);
 QColor accentPresetBaseColor(const QString& preset);
 bool isKdeSession();
 QString pickUiFont(const QStringList& specs);
+#ifdef Q_OS_WIN
+QColor accentFromRegistry(const QString& key);
+#endif
 
 }
 

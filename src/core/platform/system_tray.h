@@ -17,6 +17,9 @@ class QJSEngine;
 #include <QVariantMap>
 
 class QDBusServiceWatcher;
+#ifdef Q_OS_WIN
+#include <memory>
+#endif
 
 namespace Zalos::Core::Platform {
 
@@ -56,6 +59,9 @@ namespace Detail {
 
 class StatusNotifierAdaptor;
 class DbusMenuAdaptor;
+#ifdef Q_OS_WIN
+class ShellIcon;
+#endif
 
 }
 
@@ -110,6 +116,9 @@ public:
     QVariantList menuSnapshot() const;
     bool triggerMenuItem(int id);
     void activateFromHost() { emit toggleWindowRequested(); }
+#ifdef Q_OS_WIN
+    Detail::ShellIcon* shell() const { return m_shell.get(); }
+#endif
 
     QAction* callStatusAction() const { return m_callStatusAction; }
     QAction* callAcceptAction() const { return m_callAcceptAction; }
@@ -136,6 +145,7 @@ signals:
     void toggleCallSpeakerRequested();
     void toggleCallCameraRequested();
     void toggleCallScreenShareRequested();
+    void messageClicked();
 
 public slots:
     void showMessage(const QString& title, const QString& message);
@@ -156,6 +166,12 @@ private:
     void retranslate();
     QString L(const QString& vi, const QString& en) const { return m_language == QLatin1String("en") ? en : vi; }
     QString callPeerLabel() const;
+#ifdef Q_OS_WIN
+    void setupShell();
+    void syncShellIcon();
+
+    std::unique_ptr<Detail::ShellIcon> m_shell;
+#endif
 
     Detail::StatusNotifierAdaptor* m_sniAdaptor{nullptr};
     Detail::DbusMenuAdaptor* m_menuAdaptor{nullptr};
