@@ -13,6 +13,8 @@ permissions:
 
 env:
   PACKAGE_SIZE_LIMIT_MIB: 45
+  WINDOWS_SIZE_LIMIT_MIB: 60
+  QT_VERSION: '6.12.1'
 
 jobs:
   linux:
@@ -65,15 +67,80 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  windows:
+    name: Windows installer
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-ccache
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-xz
+            mingw-w64-ucrt-x86_64-zstd
+            mingw-w64-ucrt-x86_64-libsodium
+            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-openh264
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-declarative
+            mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-qt6-multimedia
+            mingw-w64-ucrt-x86_64-qt6-multimedia-wmf
+            mingw-w64-ucrt-x86_64-qt6-imageformats
+            mingw-w64-ucrt-x86_64-qt6-shadertools
+            mingw-w64-ucrt-x86_64-nsis
+            mingw-w64-ucrt-x86_64-python
+      - name: Check the Qt version
+        shell: msys2 {0}
+        run: |
+          installed=$(pacman -Q mingw-w64-ucrt-x86_64-qt6-base | awk '{print $2}')
+          if [ "${installed%-*}" != "$QT_VERSION" ]; then
+            echo "::error::MSYS2 now ships Qt $installed, but this workflow expects $QT_VERSION"
+            exit 1
+          fi
+      - name: Build
+        shell: msys2 {0}
+        env:
+          ZALOS_UPDATE_PUBLIC_KEY: ${{ vars.ZALOS_UPDATE_PUBLIC_KEY }}
+          ZALOS_UPDATE_MANIFEST_URL: ${{ vars.ZALOS_UPDATE_MANIFEST_URL }}
+        run: bash scripts/ci/build-trial.sh build -DZALOS_USE_MIMALLOC=OFF -DCMAKE_EXE_LINKER_FLAGS=-s
+      - name: Build the installer and zip
+        shell: msys2 {0}
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: python scripts/package_windows.py --build build --out dist
+      - name: Check package sizes
+        shell: msys2 {0}
+        run: bash scripts/ci/check-size.sh "$WINDOWS_SIZE_LIMIT_MIB" dist/*-setup.exe dist/*.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x86_64
+          path: |
+            dist/*-setup.exe
+            dist/*.zip
+          if-no-files-found: error
+          retention-days: 3
+
   draft:
     name: Draft release
-    needs: linux
+    needs: [linux, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
       HAS_GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY != '' }}
-      HAS_WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
       HAS_MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE != '' }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -93,9 +160,6 @@ jobs:
           trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
           gpg --batch --import <<< "$GPG_PRIVATE_KEY"
           gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor --detach-sign release/SHA256SUMS <<< "$GPG_PASSPHRASE"
-      - name: Sign Windows installer with Authenticode (not implemented)
-        if: env.HAS_WINDOWS_CERTIFICATE == 'true'
-        run: echo "::warning::Authenticode signing arrives with the Windows installer; nothing was signed"
       - name: Sign and notarize macOS package (not implemented)
         if: env.HAS_MACOS_CERTIFICATE == 'true'
         run: echo "::warning::Developer ID signing arrives with the macOS package; nothing was signed"

@@ -14,6 +14,7 @@ permissions:
 
 env:
   QT_VERSION: '6.12.1'
+  WINDOWS_SIZE_LIMIT_MIB: 60
   AQT_VERSION: '3.3.0'
   CCACHE_MAXSIZE: 1G
   CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
@@ -122,6 +123,8 @@ jobs:
             mingw-w64-ucrt-x86_64-qt6-multimedia-wmf
             mingw-w64-ucrt-x86_64-qt6-imageformats
             mingw-w64-ucrt-x86_64-qt6-shadertools
+            mingw-w64-ucrt-x86_64-nsis
+            mingw-w64-ucrt-x86_64-python
       - name: Check the Qt version
         shell: msys2 {0}
         run: |
@@ -142,6 +145,12 @@ jobs:
           export CCACHE_DIR="$(cygpath -m "$RUNNER_TEMP/ccache")"
           bash scripts/ci/build-trial.sh build -DZALOS_USE_MIMALLOC=OFF \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build the installer and zip
+        shell: msys2 {0}
+        run: python scripts/package_windows.py --build build --out dist
+      - name: Check package sizes
+        shell: msys2 {0}
+        run: bash scripts/ci/check-size.sh "$WINDOWS_SIZE_LIMIT_MIB" dist/*-setup.exe dist/*.zip
       - name: Upload error list
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
