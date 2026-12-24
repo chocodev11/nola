@@ -987,6 +987,9 @@ int main(int argc, char* argv[]) {
         window->installEventFilter(&inputActivity);
         window->installEventFilter(&swipeBack);
         window->installEventFilter(&wheelZoom);
+#ifdef Q_OS_WIN
+        if (zaloClient->customWindowFrameActive()) Zalos::Core::Platform::WindowFrame::attachNativeFrame(window);
+#endif
         setupWindowLifecycle(window, engine, zaloClient, renderProfile, startupClock, performRestart);
     }
     installIdleHeapDecay(zaloClient);

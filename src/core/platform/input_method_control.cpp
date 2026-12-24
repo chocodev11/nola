@@ -10,7 +10,13 @@ InputMethodControl::InputMethodControl(QObject* parent) : QObject(parent) {
 }
 
 void InputMethodControl::commit() {
-    if (auto* method = QGuiApplication::inputMethod()) method->commit();
+    auto* method = QGuiApplication::inputMethod();
+    if (!method) return;
+#ifdef Q_OS_WIN
+    method->reset();
+#else
+    method->commit();
+#endif
 }
 
 void InputMethodControl::reset() {

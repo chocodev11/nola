@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QList>
+#include <QNetworkProxyFactory>
 #include <QPointer>
 #include <QString>
 #include <QTcpServer>
@@ -15,6 +16,22 @@
 #include <functional>
 
 namespace TestSupport {
+
+class LocalOnlyProxyFactory : public QNetworkProxyFactory {
+public:
+    QList<QNetworkProxy> queryProxy(const QNetworkProxyQuery& query) override {
+        const QString host = query.peerHostName();
+        const bool local = query.queryType() == QNetworkProxyQuery::TcpServer
+                           || query.queryType() == QNetworkProxyQuery::UdpSocket
+                           || host == QLatin1String("localhost") || QHostAddress(host).isLoopback();
+        if (local) return {QNetworkProxy(QNetworkProxy::NoProxy)};
+        return {QNetworkProxy(QNetworkProxy::HttpProxy, QStringLiteral("127.0.0.1"), 9)};
+    }
+};
+
+inline void keepRequestsLocal() {
+    QNetworkProxyFactory::setApplicationProxyFactory(new LocalOnlyProxyFactory);
+}
 
 inline QByteArray jsonEnvelope(int errorCode, const QJsonValue& data = QJsonValue::Null) {
     return QJsonDocument(QJsonObject{{"error_code", errorCode}, {"data", data}}).toJson(QJsonDocument::Compact);

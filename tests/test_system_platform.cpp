@@ -12,6 +12,8 @@
 #include "platform/variant_roles.h"
 #include "views/settings_views.h"
 #include "platform/input_activity.h"
+#include "platform/app_settings.h"
+#include "platform/risk_notice.h"
 #include "platform/memory_tuning.h"
 #include "platform/shortcut_map.h"
 #include "views/bank_views.h"
@@ -111,6 +113,60 @@ private slots:
     void initTestCase() { systemTestSetup(); }
     void init() { systemTestPerTest(); }
     void cleanupTestCase() { systemTestTeardown(); }
+
+    void testNoRequestBeforeRiskNoticeAccepted() {
+        AppSettings::removeKey(QStringLiteral("legal/riskNoticeAccepted"));
+        TestSupport::LoopbackApi loop;
+        const QUrl base(loop.baseUrl());
+        QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy, base.host(), quint16(base.port())));
+        const auto restore = qScopeGuard([]() {
+            TestSupport::keepRequestsLocal();
+            RiskNotice::instance()->accept();
+        });
+
+        ZaloClient client;
+        auto* api = client.findChild<ZaloApiClient*>();
+        QVERIFY(api != nullptr);
+        api->setQrHostForTesting(loop.baseUrl());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QQuickItem* button = nullptr;
+        QTRY_VERIFY((button = findVisible(window->contentItem(), QStringLiteral("riskNoticeAccept"))) != nullptr);
+        QVERIFY(window->findChild<QQuickItem*>(QStringLiteral("loginLogo")) == nullptr);
+        QTest::qWait(500);
+        QVERIFY(api->findChildren<QNetworkReply*>().isEmpty());
+        QCOMPARE(loop.total(), 0);
+
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint());
+        QTRY_VERIFY(loop.count(QStringLiteral("/account?")) > 0);
+        QTRY_VERIFY(window->findChild<QQuickItem*>(QStringLiteral("loginLogo")) != nullptr);
+        QVERIFY(findVisible(window->contentItem(), QStringLiteral("riskNoticeAccept")) == nullptr);
+        QVERIFY(RiskNotice::instance()->accepted());
+
+        QQmlComponent aboutComponent(&engine);
+        aboutComponent.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("SettingsAboutTab"));
+        QVERIFY2(aboutComponent.isReady(), qPrintable(aboutComponent.errorString()));
+        std::unique_ptr<QObject> about(aboutComponent.create(engine.rootContext()));
+        QVERIFY(about != nullptr);
+        QObject* warning = about->findChild<QObject*>(QStringLiteral("aboutRiskNoticeText"));
+        QObject* show = about->findChild<QObject*>(QStringLiteral("aboutRiskNoticeButton"));
+        QVERIFY(warning != nullptr && show != nullptr);
+        QVERIFY(!warning->property("visible").toBool());
+        qobject_cast<QQuickItem*>(about.get())->setParentItem(window->contentItem());
+        QVERIFY(QMetaObject::invokeMethod(show, "clicked"));
+        QVERIFY(warning->property("visible").toBool());
+    }
 
     void testTextUtilsLocalTimeAndExtension() {
         Zalos::Core::Platform::TextUtils utils;
@@ -910,7 +966,7 @@ private slots:
             }
         };
         struct FactoryReset {
-            ~FactoryReset() { QNetworkProxyFactory::setApplicationProxyFactory(nullptr); }
+            ~FactoryReset() { TestSupport::keepRequestsLocal(); }
         } reset;
         auto* stub = new StubFactory;
         QNetworkProxyFactory::setApplicationProxyFactory(stub);

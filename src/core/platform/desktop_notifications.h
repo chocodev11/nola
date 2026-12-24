@@ -3,12 +3,15 @@
 #include <QHash>
 #include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QPair>
 #include <QString>
 #include <QStringList>
 #include "app_identity.h"
 
 namespace Zalos::Core::Platform {
+
+class SystemTrayController;
 
 class DesktopNotifications : public QObject {
     Q_OBJECT
@@ -65,6 +68,10 @@ private:
     QHash<uint, QString> m_tokens;
     QHash<QString, int> m_shownCounts;
     QHash<QString, QString> m_imageHints;
+#ifdef Q_OS_WIN
+    QPointer<SystemTrayController> m_tray;
+    uint m_balloonId{0};
+#endif
 };
 
 }

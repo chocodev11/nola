@@ -7,6 +7,7 @@
 #include "models/emoji_catalog.h"
 #include "models/message_search_model.h"
 #include "models/message_splitter.h"
+#include "platform/risk_notice.h"
 #include "models/poll_view.h"
 #include "models/rich_composer.h"
 #include "models/text_fold.h"
@@ -98,7 +99,8 @@ ZaloClient::ZaloClient(QObject* parent)
     wireMediaAndCalls(session);
     wireRealtimeTimers(session);
     connect(this, &ZaloClient::appLanguageChanged, this, &ZaloClient::composerSendHintChanged);
-    startLogin();
+    loadSession();
+    Platform::RiskNotice::instance()->whenAccepted(this, [this]() { startLogin(); });
 }
 
 void ZaloClient::wireUiAndLogin() {
@@ -998,8 +1000,6 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
 }
 
 void ZaloClient::startLogin() {
-    loadSession();
-
     m_qrTimer = new QTimer(this);
     connect(m_qrTimer, &QTimer::timeout, this, [this]() {
         if (m_isLoggedIn) {

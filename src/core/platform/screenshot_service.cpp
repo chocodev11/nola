@@ -27,6 +27,10 @@
 #include <memory>
 #include <numeric>
 
+#ifdef Q_OS_WIN
+#include "platform/win/region_selector.h"
+#endif
+
 #ifdef Q_OS_LINUX
 #include "platform/portal_request.h"
 #include <QDBusConnection>
@@ -251,7 +255,29 @@ void ScreenshotService::executeChatAreaCapture() {
     finishCaptureWithImage(img, QStringLiteral("chat"));
 }
 
+#ifdef Q_OS_WIN
+void ScreenshotService::selectRegion() {
+    const QList<RegionSelector::Shot> shots = RegionSelector::grabScreens();
+    if (shots.isEmpty()) {
+        finishCaptureFailed(L(QStringLiteral("Không thể chụp màn hình"), QStringLiteral("Unable to capture screenshot")));
+        return;
+    }
+    m_regionSelector = new RegionSelector(shots, this);
+    connect(m_regionSelector, &RegionSelector::selected, this, [this](const QImage& image) {
+        m_regionSelector->deleteLater();
+        finishCaptureWithImage(image, QStringLiteral("region"));
+    });
+    connect(m_regionSelector, &RegionSelector::cancelled, this, [this]() {
+        m_regionSelector->deleteLater();
+        finishCaptureFailed();
+    });
+}
+#endif
+
 void ScreenshotService::executeRegionCapture() {
+#ifdef Q_OS_WIN
+    selectRegion();
+#else
     const quint64 token = m_captureToken;
     const QString tempPath = StorageManager::privateTempDir()
         + QStringLiteral("/" ZALOS_APP_SLUG "_shot_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
@@ -342,6 +368,7 @@ void ScreenshotService::executeRegionCapture() {
 
     m_pendingTempFile.clear();
     captureViaPortal();
+#endif
 }
 
 void ScreenshotService::captureViaPortal() {

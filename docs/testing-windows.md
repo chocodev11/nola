@@ -1,0 +1,39 @@
+# Checks only a person can do on Windows
+
+The tests cover menu state, notification text, dialog options, region mapping, the registry entries and window hit
+testing without showing anything on the desktop. Run these by hand before a Windows release.
+
+## Tray and badge
+
+- [ ] The icon appears in the notification area; a click shows or hides the window, a right click opens the menu.
+- [ ] The icon comes back after Explorer is restarted.
+- [ ] Unread messages put a number on the icon and on the taskbar button, also after the window was hidden to the tray.
+- [ ] The monochrome icon is readable on a light and on a dark taskbar.
+
+## Notifications
+
+- [ ] A new message shows a notification with the sender's picture, and a click opens that conversation.
+- [ ] With "Anti-peeking" on or the app locked, the notification shows no name, text or picture.
+- [ ] Only the app's own sound plays. Nothing appears while Do not disturb is on.
+- [ ] Clicking an older notification in the notification centre: it opens the newest conversation (known limit).
+
+## Files, screenshots, printing
+
+- [ ] Attach, save as and choose folder open the Windows dialog in front of the window, which stays responsive.
+- [ ] A region screenshot covers every monitor, also with different scaling, and Esc cancels it.
+- [ ] The cut picture matches the selected area on each monitor.
+- [ ] Printing a picture works on a real printer and on "Microsoft Print to PDF"; cancelling shows no error.
+
+## Start with the system
+
+- [ ] Turning the setting on starts the app at the next sign-in.
+- [ ] After disabling it in Task Manager the setting shows as off; turning it on again works.
+
+## Appearance and window
+
+- [ ] With the theme set to "System", changing Windows between light and dark, or changing the accent colour, updates
+      the app without a restart.
+- [ ] With the custom title bar: the window has a shadow, resizes from every edge, snaps to screen edges, and hovering
+      the maximize button shows the snap layouts on Windows 11.
+- [ ] Maximized, nothing is cut off and the taskbar stays visible, also on a second monitor and when the app starts
+      maximized.

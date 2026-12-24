@@ -13,6 +13,11 @@ public:
     explicit BackgroundPortal(QObject* parent = nullptr);
 
     static bool inFlatpak();
+#ifdef Q_OS_WIN
+    static QString userRoot() { return QStringLiteral("Software\\Microsoft\\Windows\\CurrentVersion"); }
+    static bool autostartEnabled(const QString& root = userRoot());
+    static bool setAutostart(bool enable, const QString& command, const QString& root = userRoot());
+#endif
     void requestAutostart(bool enable, const QString& reason);
 
 signals:
