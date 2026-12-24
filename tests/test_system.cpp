@@ -12,6 +12,7 @@ int runSocialTests(int argc, char** argv);
 int runDataTests(int argc, char** argv, int shard, int shards);
 int runCallTests(int argc, char** argv);
 int runPlatformTests(int argc, char** argv);
+int runCloudBackupTests(int argc, char** argv);
 
 int main(int argc, char** argv) {
     QString suite;
@@ -65,5 +66,6 @@ int main(int argc, char** argv) {
     if (suite.isEmpty() || suite == QLatin1String("data")) rc |= runDataTests(filteredArgc, filteredArgv.data(), shard, shards);
     if (suite.isEmpty() || suite == QLatin1String("call")) rc |= runCallTests(filteredArgc, filteredArgv.data());
     if (suite.isEmpty() || suite == QLatin1String("platform")) rc |= runPlatformTests(filteredArgc, filteredArgv.data());
+    if (suite.isEmpty() || suite == QLatin1String("cloud")) rc |= runCloudBackupTests(filteredArgc, filteredArgv.data());
     return rc;
 }

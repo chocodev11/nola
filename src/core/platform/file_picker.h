@@ -51,6 +51,7 @@ public:
     bool busy() const { return m_busy; }
 
     Q_INVOKABLE void open();
+    Q_INVOKABLE bool writeText(const QString& text) const;
 
     static QList<Filter> parseNameFilters(const QStringList& nameFilters);
     static QList<QUrl> urlsFromLines(const QByteArray& output);
