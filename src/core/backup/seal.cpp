@@ -453,6 +453,13 @@ SealResult unlockWithRecoveryKey(const QByteArray& object, const SecretKey& reco
     return unwrapKey(object, kKeyHeaderSize + kPassphraseSlotSize, wrapping, keyHeader(), master);
 }
 
+SealResult checkKeyMaster(const QByteArray& object, const SecretKey& master) {
+    if (!master) return SealResult::InvalidInput;
+    const SealResult checked = checkKeyObject(object);
+    if (checked != SealResult::Ok) return checked;
+    return macMatches(master, object) ? SealResult::Ok : SealResult::WrongKey;
+}
+
 SealResult changePassphrase(const QByteArray& object, const SecretKey& master, const QString& passphrase,
                             QByteArray* changed, PassphraseCost cost) {
     if (!master || passphrase.isEmpty() || !validCost(cost)) return SealResult::InvalidInput;

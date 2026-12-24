@@ -288,6 +288,12 @@ set(ZALOS_COMMON_SOURCES
     src/core/offline/pc_backup.cpp
     src/core/backup/seal.h
     src/core/backup/seal.cpp
+    src/core/backup/backup_plan.h
+    src/core/backup/backup_plan.cpp
+    src/core/backup/backup_state.h
+    src/core/backup/backup_state.cpp
+    src/core/backup/backup_objects.h
+    src/core/backup/backup_objects.cpp
 )
 
 if(ZALOS_LINUX)
@@ -452,6 +458,12 @@ set(ZALOS_APP_SOURCES
     src/core/offline/pc_backup_store.cpp
     src/core/backup/segment.h
     src/core/backup/segment.cpp
+    src/core/backup/backup_index.h
+    src/core/backup/backup_index.cpp
+    src/core/backup/backup_run.h
+    src/core/backup/backup_run.cpp
+    src/core/backup/backup_restore.h
+    src/core/backup/backup_restore.cpp
     src/core/network/zalo_api_client.h
     src/core/network/zalo_api_client.cpp
     src/core/network/zalo_session.h
@@ -934,6 +946,10 @@ if(BUILD_TESTING)
         target_include_directories(test_backup_segment PRIVATE ${ZALOS_SQLITE_INCLUDE_DIR})
     endif()
     add_test(NAME test_backup_segment COMMAND test_backup_segment)
+    add_executable(test_backup_run tests/test_backup_run.cpp)
+    target_link_libraries(test_backup_run PRIVATE zalos_test_pch)
+    target_precompile_headers(test_backup_run REUSE_FROM zalos_test_pch)
+    add_test(NAME test_backup_run COMMAND test_backup_run)
     add_test(NAME test_pc_transfer COMMAND test_pc_transfer)
     add_test(NAME test_e2e COMMAND test_e2e)
     add_test(NAME test_qr_login COMMAND test_qr_login)
