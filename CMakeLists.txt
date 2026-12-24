@@ -156,6 +156,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/input_activity.cpp
     src/core/platform/input_method_control.h
     src/core/platform/input_method_control.cpp
+    src/core/platform/risk_notice.h
+    src/core/platform/risk_notice.cpp
     src/core/platform/app_lock.h
     src/core/platform/app_lock.cpp
     src/core/platform/portal_request.h
@@ -648,6 +650,8 @@ qt_add_qml_module(zalos_app
         src/qml/common/Theme.qml
         src/qml/common/UiWindow.qml
         src/qml/auth/LoginView.qml
+        src/qml/auth/RiskNoticeView.qml
+        src/qml/auth/RiskNoticeText.qml
         src/qml/settings/SettingsModal.qml
         src/qml/settings/SettingsDataTab.qml
         src/qml/settings/SettingsBackupDialog.qml

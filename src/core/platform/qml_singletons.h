@@ -42,6 +42,7 @@
 #include "views/message_extra_views.h"
 #include "platform/input_method_control.h"
 #include "platform/input_activity.h"
+#include "platform/risk_notice.h"
 #include "call/call_views.h"
 #include "platform/text_utils.h"
 #include "platform/popup_placement.h"
@@ -89,6 +90,17 @@ struct InputMethodControlSingleton {
 public:
     static Zalos::Core::Platform::InputMethodControl* create(QQmlEngine*, QJSEngine*) {
         return existingInstance<Zalos::Core::Platform::InputMethodControl>();
+    }
+};
+
+struct RiskNoticeSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::RiskNotice)
+    QML_NAMED_ELEMENT(RiskNotice)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::RiskNotice* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::RiskNotice>();
     }
 };
 
