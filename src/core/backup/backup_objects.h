@@ -22,6 +22,7 @@ enum class Cause {
     KeyMissing,
     KeyChanged,
     KeyExists,
+    KeyLost,
     WrongSecret,
     Damaged,
     ManifestUnreadable,

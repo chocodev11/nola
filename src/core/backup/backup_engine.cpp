@@ -423,7 +423,7 @@ void BackupEngine::setupStore(const QVariantMap& config) {
         if (account.master && !key.isEmpty() && checkKeyMaster(key, account.master) == SealResult::Ok) {
             outcome.lock = Lock::Unlocked;
         } else {
-            account.master = {};
+            if (!key.isEmpty()) account.master = {};
             outcome.lock = key.isEmpty() ? Lock::NeedsPassphrase : Lock::Locked;
         }
         if (!saveState(account.directory, account.state)) outcome.status = {Cause::Local, {}};
@@ -445,6 +445,7 @@ void BackupEngine::createPassphrase(const QString& passphrase) {
     start(QStringLiteral("passphrase"), m_info.store.endpoint, [passphrase, cost = m_cost](const Job& job, Outcome& outcome) {
         Account& account = job.account;
         const auto store = job.open(account.state.store, account.secret);
+        if (!account.master) loadDeviceKey(account.id, &account.master);
         outcome.status = createKey(*store, account.temp, passphrase, cost, account.pending, &account.master,
                                    &outcome.recovery);
         if (outcome.status.cause == Cause::KeyExists) outcome.lock = Lock::Locked;
@@ -708,6 +709,9 @@ QString BackupEngine::message(const Status& status) const {
                                              "The key in the storage has changed. Unlock again.");
     case Cause::KeyExists: return localized("Kho đã có bản sao lưu. Hãy nhập cụm mật khẩu đã dùng để mở.",
                                             "The storage already has a backup. Unlock it with the passphrase used for it.");
+    case Cause::KeyLost:
+        return localized("Bản sao lưu ở đó không còn mở được nữa. Hãy chọn thư mục khác.",
+                         "The backup there cannot be opened any more. Choose another folder.");
     case Cause::WrongSecret: return localized("Sai cụm mật khẩu hoặc khóa khôi phục.", "Wrong passphrase or recovery key.");
     case Cause::Damaged: return localized("Bản sao lưu bị hỏng.", "The backup is damaged.");
     case Cause::ManifestUnreadable:
