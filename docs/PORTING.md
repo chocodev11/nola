@@ -25,18 +25,26 @@ need the toolchain's `bin` directory on `PATH` for the Qt libraries. Each test p
 
 The secret store uses DPAPI for the current user, so a saved backup unlocks without a passphrase after a restart.
 
-### Still a stub
+### Desktop integration
 
-| File under `src/core/platform/win/` | Planned replacement |
+The app does not link QtWidgets. `QSystemTrayIcon`, `QFileDialog` and Qt PrintSupport would add about 8.3 MB of DLLs
+(2.7 MB compressed) and, measured on a minimal program with a tray menu, 4.5 MiB of private memory and 10.5 MiB of
+working set. The same features use the Windows API directly.
+
+| Part | Windows implementation |
 | --- | --- |
-| `system_tray.cpp` | `QSystemTrayIcon`; unread count through `QGuiApplication::setBadgeNumber` |
-| `media_controls.cpp` | Stays empty in the first release |
-| `background_portal.cpp` | Autostart through the registry `Run` key |
-| `print_portal.cpp` | Qt PrintSupport |
-| `vulkan_probe.cpp`, `browser_session_reader.cpp` | Nothing: Qt picks the renderer, sign-in is by QR only |
+| Tray, menu | `Shell_NotifyIconW`; menu state is shared with Linux in `system_tray.cpp` |
+| Unread badge | `QGuiApplication::setBadgeNumber` |
+| Notifications | Balloon of the tray icon; a click opens the most recent one, without buttons or inline reply |
+| File dialogs | `IFileOpenDialog` and `IFileSaveDialog` on their own thread |
+| Printing | `PrintDlgW` and GDI on their own thread |
+| Region screenshot | `QScreen::grabWindow` with one overlay per monitor; a selection stays on one monitor |
+| Start with the system | Registry `Run` key, honouring `StartupApproved` |
+| Theme | `QStyleHints::colorScheme`; accent colour from the DWM registry key |
+| Custom title bar | Native resize borders, shadow and maximize hit test in `win/window_frame.cpp` |
 
-Notifications, the file dialog and screen capture compile without their D-Bus parts and have no Windows
-implementation of their own yet. Theme detection follows `QStyleHints::colorScheme`.
+`media_controls.cpp` stays empty in the first release. `vulkan_probe.cpp` and `browser_session_reader.cpp` do nothing:
+Qt picks the renderer and sign-in is by QR only. What only a person can check is listed in `testing-windows.md`.
 
 ### Limits
 

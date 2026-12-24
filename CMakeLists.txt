@@ -316,7 +316,10 @@ elseif(WIN32)
         src/core/platform/win/background_portal.cpp
         src/core/platform/win/print_portal.cpp
         src/core/platform/win/media_controls.cpp
+        src/core/platform/system_tray.cpp
+        src/core/platform/win/shell_icon.h
         src/core/platform/win/system_tray.cpp
+        src/core/platform/win/window_frame.cpp
         src/core/platform/win/browser_session_reader.cpp
         src/core/platform/win/vulkan_probe.cpp
         src/core/network/secret_store.h
@@ -324,6 +327,9 @@ elseif(WIN32)
     )
     set(ZALOS_PLATFORM_APP_SOURCES
         src/core/platform/win/theme_system.cpp
+        src/core/platform/win/file_picker.cpp
+        src/core/platform/win/region_selector.h
+        src/core/platform/win/region_selector.cpp
     )
 elseif(APPLE)
     set(ZALOS_PLATFORM_APP_SOURCES)
@@ -433,7 +439,7 @@ target_link_libraries(zalos_core_common PUBLIC
 if(ZALOS_LINUX)
     target_link_libraries(zalos_core_common PUBLIC Qt6::DBus)
 elseif(WIN32)
-    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32)
+    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32 shell32 ole32 uuid dwmapi gdi32 comdlg32 winspool)
     target_include_directories(zalos_core_common BEFORE PRIVATE src/core/platform/win/include)
     set_source_files_properties(src/core/platform/app_updater.cpp PROPERTIES
         COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/core/platform/win/include/posix_compat.h"
@@ -1040,6 +1046,11 @@ if(BUILD_TESTING)
         target_precompile_headers(test_windows_paths REUSE_FROM zalos_test_pch)
         target_sources(test_windows_paths PRIVATE cmake/win_app.rc)
         add_test(NAME test_windows_paths COMMAND test_windows_paths)
+        add_executable(test_windows_desktop tests/test_windows_desktop.cpp)
+        target_link_libraries(test_windows_desktop PRIVATE zalos_test_pch)
+        target_precompile_headers(test_windows_desktop REUSE_FROM zalos_test_pch)
+        add_test(NAME test_windows_desktop COMMAND test_windows_desktop)
+        add_test(NAME test_windows_frame COMMAND test_windows_desktop -platform windows nativeFrame)
     endif()
     add_test(NAME test_pc_transfer COMMAND test_pc_transfer)
     add_test(NAME test_e2e COMMAND test_e2e)

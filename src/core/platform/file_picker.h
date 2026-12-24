@@ -12,6 +12,9 @@
 #include <functional>
 
 class QProcess;
+#ifdef Q_OS_WIN
+struct IFileDialog;
+#endif
 
 namespace Zalos::Core::Platform {
 
@@ -60,6 +63,10 @@ public:
     static QStringList kdialogArguments(FileMode mode, const QString& title, const QList<Filter>& filters,
                                         const QString& currentPath);
     static void setUnavailableHandler(std::function<void()> handler);
+#ifdef Q_OS_WIN
+    static void configureDialog(::IFileDialog* dialog, FileMode mode, const QString& title, const QList<Filter>& filters,
+                                const QString& currentPath);
+#endif
 
 signals:
     void titleChanged();
@@ -77,9 +84,13 @@ private slots:
 private:
     bool openWithPortal();
     bool openWithHelper();
+#ifdef Q_OS_WIN
+    void openNativeDialog();
+#endif
     void finish(const QList<QUrl>& urls);
     void setBusy(bool busy);
     void disconnectPortal();
+    static std::function<void()>& unavailableHandler();
 
     QString m_title;
     QStringList m_nameFilters;
