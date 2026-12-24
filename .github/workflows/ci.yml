@@ -96,36 +96,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Qt's MinGW binaries link msvcrt.dll, so the compiler must come from MINGW64, not UCRT64.
       - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: false
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-pkgconf
-            mingw-w64-x86_64-ccache
-            mingw-w64-x86_64-openssl
-            mingw-w64-x86_64-zlib
-            mingw-w64-x86_64-xz
-            mingw-w64-x86_64-zstd
-            mingw-w64-x86_64-libsodium
-            mingw-w64-x86_64-curl
-            mingw-w64-x86_64-openh264
-      - name: Restore Qt
-        id: qt
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/qt
-          key: qt-windows-${{ env.QT_VERSION }}-${{ hashFiles('scripts/ci/fetch-qt-win.py') }}
-      - name: Install Qt
-        if: steps.qt.outputs.cache-hit != 'true'
-        shell: pwsh
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-ccache
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-xz
+            mingw-w64-ucrt-x86_64-zstd
+            mingw-w64-ucrt-x86_64-libsodium
+            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-openh264
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-declarative
+            mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-qt6-multimedia
+            mingw-w64-ucrt-x86_64-qt6-multimedia-wmf
+            mingw-w64-ucrt-x86_64-qt6-imageformats
+            mingw-w64-ucrt-x86_64-qt6-shadertools
+      - name: Check the Qt version
+        shell: msys2 {0}
         run: |
-          python -m pip install --no-cache-dir py7zr==1.1.4
-          python scripts/ci/fetch-qt-win.py "$env:RUNNER_TEMP\qt"
+          installed=$(pacman -Q mingw-w64-ucrt-x86_64-qt6-base | awk '{print $2}')
+          if [ "${installed%-*}" != "$QT_VERSION" ]; then
+            echo "::error::MSYS2 now ships Qt $installed, but this workflow expects $QT_VERSION"
+            exit 1
+          fi
       - name: Restore ccache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -135,10 +137,8 @@ jobs:
       - name: Build
         shell: msys2 {0}
         run: |
-          qt="$(cygpath -m "$RUNNER_TEMP/qt")"
-          export PATH="$(cygpath -u "$qt")/bin:$PATH"
           export CCACHE_DIR="$(cygpath -m "$RUNNER_TEMP/ccache")"
-          bash scripts/ci/build-trial.sh build -DZALOS_USE_MIMALLOC=OFF -DCMAKE_PREFIX_PATH="$qt" \
+          bash scripts/ci/build-trial.sh build -DZALOS_USE_MIMALLOC=OFF \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Upload error list
         if: always()
