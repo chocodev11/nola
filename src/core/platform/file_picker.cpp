@@ -80,11 +80,6 @@ const QString kPortalService = QStringLiteral("org.freedesktop.portal.Desktop");
 const QString kPortalPath = QStringLiteral("/org/freedesktop/portal/desktop");
 #endif
 
-std::function<void()>& unavailableHandler() {
-    static std::function<void()> handler;
-    return handler;
-}
-
 #ifdef Q_OS_LINUX
 void registerPortalTypes() {
     static const bool done = [] {
@@ -103,6 +98,11 @@ QString localPathOf(const QUrl& url) {
     return url.isLocalFile() ? url.toLocalFile() : url.toString();
 }
 
+}
+
+std::function<void()>& FilePicker::unavailableHandler() {
+    static std::function<void()> handler;
+    return handler;
 }
 
 FilePicker::FilePicker(QObject* parent)
@@ -214,11 +214,15 @@ void FilePicker::open() {
     if (m_busy) return;
     ++m_generation;
     setBusy(true);
+#ifdef Q_OS_WIN
+    openNativeDialog();
+#else
     if (openWithPortal()) return;
     if (!Fs::FileUtils::sandboxed() && openWithHelper()) return;
     setBusy(false);
     if (const auto& handler = unavailableHandler()) handler();
     emit rejected();
+#endif
 }
 
 bool FilePicker::openWithPortal() {
