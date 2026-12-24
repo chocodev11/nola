@@ -4,6 +4,7 @@
 #include "error_catalog.h"
 #include "json_view.h"
 #include "log_redaction.h"
+#include "protocol_drift.h"
 #include "proxy_resolver.h"
 #include "realtime_socket.h"
 #include "zalo_crypto.h"
@@ -736,6 +737,9 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
 
     if (userLive || groupLive || userOld || groupOld) {
         const bool isGroup = groupLive || groupOld;
+        if (cmd == 521) ProtocolDrift::expect(QStringLiteral("ws cmd 521"), QStringLiteral("groupMsgs"), data.value("groupMsgs"), ProtocolDrift::Array);
+        if (cmd == 501 && officialMessagesOf(data).isEmpty())
+            ProtocolDrift::expect(QStringLiteral("ws cmd 501"), QStringLiteral("msgs"), data.value("msgs"), ProtocolDrift::Array);
         QJsonArray rawMsgs = data.value(isGroup ? "groupMsgs" : "msgs").toArray();
         if (userLive) {
             for (const QJsonValue& v : officialMessagesOf(data)) rawMsgs.append(v);
