@@ -4,7 +4,7 @@
 %global _build_id_links none
 %global __provides_exclude_from ^/usr/lib/tinnhan/(qt6)/.*$
 %global __requires_exclude_from ^/usr/lib/tinnhan/(qt6)/.*$
-%global __requires_exclude ^libQt6.*$|^libicu.*$
+%global __requires_exclude ^libQt6.*$|^libicu.*$|^libsodium.*$
 
 Name:           tinnhan
 Version:        %{zalos_version}
