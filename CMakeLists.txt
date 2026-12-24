@@ -327,6 +327,8 @@ elseif(WIN32)
     set(ZALOS_PLATFORM_APP_SOURCES
         src/core/platform/win/theme_system.cpp
         src/core/platform/win/file_picker.cpp
+        src/core/platform/win/region_selector.h
+        src/core/platform/win/region_selector.cpp
     )
 elseif(APPLE)
     set(ZALOS_PLATFORM_APP_SOURCES)
