@@ -146,11 +146,7 @@ private:
         m_index.keepOnly(objectsOf(m_manifest));
         if (!status.ok()) return status;
 
-        int messages = 0;
-        for (auto it = m_manifest.months.cbegin(); it != m_manifest.months.cend(); ++it) {
-            if (it.key() != kAux && it->current) messages += it->current->rows;
-        }
-        m_state.messages = messages;
+        m_state.messages = m_index.messageCount();
         m_state.nextExpiry = m_index.nextExpiry();
         m_state.lastSuccess = QDateTime::currentMSecsSinceEpoch();
         return save();

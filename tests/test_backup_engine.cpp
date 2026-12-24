@@ -1,0 +1,418 @@
+#include "test_backup_support.h"
+
+#include "core/backup/backup_engine.h"
+
+#include "core/offline/media_archive.h"
+
+#include <QElapsedTimer>
+#include <QSemaphore>
+#include <QSignalSpy>
+#include <QStandardPaths>
+
+using namespace BackupTest;
+using Backup::BackupEngine;
+using State = Backup::BackupEngine::State;
+
+namespace {
+
+const QString kSecretKey = QStringLiteral("khoa-bi-mat-thu-nghiem-123456");
+
+QVariantMap config() {
+    return {{"endpoint", "https://storage.example"}, {"bucket", "thu"}, {"accessKey", "AKIDTEST"}, {"secretKey", kSecretKey}};
+}
+
+QString prefixOf(const QString& uid) {
+    return Offline::MediaArchive::accountHashOf(uid) + "/";
+}
+
+struct App {
+    std::unique_ptr<QTemporaryDir> dir = std::make_unique<QTemporaryDir>();
+    std::unique_ptr<ZaloOfflineStore> db;
+    std::shared_ptr<Bucket> bucket;
+    QSet<QString> hidden;
+    bool hiddenLoaded{true};
+    bool online{true};
+    int refreshed{0};
+    std::unique_ptr<BackupEngine> engine;
+    std::unique_ptr<QSignalSpy> finished;
+    std::unique_ptr<QSignalSpy> recovery;
+    std::unique_ptr<QSignalSpy> restored;
+
+    explicit App(std::shared_ptr<Bucket> shared) : bucket(std::move(shared)) {
+        db = std::make_unique<ZaloOfflineStore>(dir->filePath("offline.db"));
+        db->bindOwner(kOwner);
+        start();
+    }
+
+    void start() {
+        engine = std::make_unique<BackupEngine>();
+        engine->setDirectoryForTesting(dir->filePath("backup"));
+        engine->setPassphraseCostForTesting(kCheapCost);
+        engine->setStoreFactoryForTesting([bucket = bucket](const Backup::S3Config&, const QString& account, auto) {
+            return std::make_unique<FakeStore>(bucket, account + "/");
+        });
+        engine->setHost({db.get(), [this] { return online; }, [this] { return hidden; }, [this] { return hiddenLoaded; },
+                         [] { return QStringLiteral("en"); }, [this] { ++refreshed; }});
+        finished = std::make_unique<QSignalSpy>(engine.get(), &BackupEngine::operationFinished);
+        recovery = std::make_unique<QSignalSpy>(engine.get(), &BackupEngine::recoveryKeyReady);
+        restored = std::make_unique<QSignalSpy>(engine.get(), &BackupEngine::restoreFinished);
+    }
+
+    void login(const QString& uid = kOwner) {
+        db->bindOwner(uid);
+        engine->sessionChanged(true, uid);
+        QTRY_VERIFY(!engine->busy());
+    }
+
+    bool wait(const QString& operation) {
+        for (QElapsedTimer clock; clock.elapsed() < 20000; QTest::qWait(5)) {
+            for (int i = 0; i < finished->size(); ++i) {
+                const QList<QVariant> args = finished->at(i);
+                if (args.at(0).toString() != operation) continue;
+                const bool ok = args.at(1).toBool();
+                if (!ok) lastMessage = args.at(2).toString();
+                finished->removeAt(i);
+                return ok;
+            }
+        }
+        lastMessage = "timed out";
+        return false;
+    }
+
+    QString lastMessage;
+
+    bool setUp() {
+        login();
+        engine->setupStore(config());
+        if (!wait("setup")) return false;
+        engine->createPassphrase(kPassphrase);
+        return wait("passphrase");
+    }
+
+    bool join() {
+        login();
+        engine->setupStore(config());
+        if (!wait("setup")) return false;
+        engine->unlock(kPassphrase);
+        return wait("unlock");
+    }
+
+    bool backUp() {
+        engine->backUpNow();
+        return wait("backup");
+    }
+
+    bool restore() {
+        engine->restore();
+        for (QElapsedTimer clock; restored->isEmpty() && clock.elapsed() < 20000;) QTest::qWait(5);
+        return !restored->isEmpty() && restored->takeFirst().at(0).toBool();
+    }
+
+    void fill(const QString& prefix = {}) {
+        for (int i = 0; i < 12; ++i) save(*db, message(prefix + QString::number(100 + i), at(2026, 1 + i % 3, 1 + i), "tin"));
+    }
+
+    int manifests(const QString& uid = kOwner) const {
+        QMutexLocker lock(&bucket->mutex);
+        int count = 0;
+        for (const QString& name : bucket->objects.keys())
+            count += name.startsWith(prefixOf(uid) + "d/") && name.endsWith("/manifest");
+        return count;
+    }
+
+    int uploads() const {
+        QMutexLocker lock(&bucket->mutex);
+        return int(bucket->log.filter(QRegularExpression("^put ")).size());
+    }
+};
+
+bool anyFileContains(const QString& root, const QByteArray& needle) {
+    QDirIterator it(root, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        QFile file(it.next());
+        if (file.open(QIODevice::ReadOnly) && file.readAll().contains(needle)) return true;
+    }
+    return false;
+}
+
+}
+
+class TestBackupEngine : public QObject {
+    Q_OBJECT
+
+private:
+    std::shared_ptr<Bucket> m_bucket;
+
+private slots:
+    void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
+        qputenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent");
+    }
+
+    void init() { m_bucket = std::make_shared<Bucket>(); }
+
+    void setUpBackUpAndRestoreElsewhere() {
+        App first(m_bucket);
+        QCOMPARE(first.engine->state(), State::Detached);
+        first.login();
+        QCOMPARE(first.engine->state(), State::NotConfigured);
+        first.engine->setupStore(config());
+        QVERIFY2(first.wait("setup"), qPrintable(first.lastMessage));
+        QCOMPARE(first.engine->state(), State::NeedsPassphrase);
+        QVERIFY(first.db->backupTrackingEnabled());
+        first.fill();
+        first.engine->createPassphrase(kPassphrase);
+        QVERIFY2(first.wait("passphrase"), qPrintable(first.lastMessage));
+        QCOMPARE(first.engine->state(), State::Ready);
+        QCOMPARE(first.recovery->size(), 1);
+        const QString recovery = first.recovery->first().first().toString();
+        QVERIFY(!recovery.isEmpty());
+        QVERIFY(!first.engine->keyringAvailable());
+        QVERIFY2(first.backUp(), qPrintable(first.lastMessage));
+        QCOMPARE(first.engine->messageCount(), 12);
+        QVERIFY(first.engine->lastSuccessTime() > 0);
+        QVERIFY(first.engine->lastError().isEmpty());
+        for (const QString& secret : {kSecretKey, kPassphrase, recovery})
+            QVERIFY(!anyFileContains(first.dir->path(), secret.toUtf8()));
+        QVERIFY(QDir(first.dir->filePath("backup/tmp")).isEmpty());
+
+        const QByteArray key = m_bucket->objects.value(prefixOf(kOwner) + "key");
+        App second(m_bucket);
+        second.login();
+        second.engine->setupStore(config());
+        QVERIFY(second.wait("setup"));
+        QCOMPARE(second.engine->state(), State::Locked);
+        second.engine->createPassphrase("khac");
+        QVERIFY(!second.wait("passphrase"));
+        second.engine->unlock("sai");
+        QVERIFY(!second.wait("unlock"));
+        QCOMPARE(second.lastMessage, "Wrong passphrase or recovery key.");
+        QCOMPARE(second.engine->state(), State::Locked);
+        QCOMPARE(m_bucket->objects.value(prefixOf(kOwner) + "key"), key);
+        second.engine->useRecoveryKey(recovery);
+        QVERIFY2(second.wait("recovery"), qPrintable(second.lastMessage));
+        second.engine->setSliceRowsForTesting(5);
+        QVERIFY(second.restore());
+        QCOMPARE(ids(second.db->databasePath()), ids(first.db->databasePath()));
+        QCOMPARE(second.refreshed, 1);
+        QCOMPARE(second.engine->state(), State::Ready);
+
+        second.engine->changePassphrase("cum moi");
+        QVERIFY2(second.wait("change"), qPrintable(second.lastMessage));
+        first.engine->unlock("cum moi");
+        QVERIFY2(first.wait("unlock"), qPrintable(first.lastMessage));
+    }
+
+    void withoutAKeyringNothingUnlocksByItself() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.engine.reset();
+        app.start();
+        app.login();
+        QCOMPARE(app.engine->state(), State::NeedsCredentials);
+        QCOMPARE(app.engine->bucket(), "thu");
+        app.engine->backUpNow();
+        QVERIFY(!app.wait("backup"));
+        QVERIFY(app.join());
+        QCOMPARE(app.engine->state(), State::Ready);
+    }
+
+    void noUploadBeforeTheHiddenListOrWhileOffline() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        const int uploads = app.uploads();
+        app.hiddenLoaded = false;
+        QCOMPARE(app.engine->state(), State::WaitingForChats);
+        app.engine->backUpNow();
+        QVERIFY(!app.wait("backup"));
+        app.engine->restore();
+        QCOMPARE(app.restored->size(), 1);
+        for (int i = 0; i < 2; ++i) {
+            app.engine->advanceClockForTesting(3600000);
+            app.engine->refresh();
+            QTest::qWait(100);
+        }
+        app.hiddenLoaded = true;
+        app.online = false;
+        QCOMPARE(app.engine->state(), State::Offline);
+        app.engine->advanceClockForTesting(3600000);
+        app.engine->refresh();
+        QTest::qWait(200);
+        QCOMPARE(app.uploads(), uploads);
+    }
+
+    void changesAreBackedUpOnSchedule() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        app.engine->refresh();
+        QTest::qWait(300);
+        QCOMPARE(app.manifests(), 0);
+        app.engine->advanceClockForTesting(Backup::Schedule::kQuietMs + 1000);
+        app.engine->refresh();
+        QVERIFY2(app.wait("backup"), qPrintable(app.lastMessage));
+        QCOMPARE(app.manifests(), 1);
+
+        QVERIFY(app.db->recordRecall("2", "100", "undo", "2", "Tin nhắn đã thu hồi", at(2026, 3, 1)));
+        app.engine->refresh();
+        QTest::qWait(300);
+        QCOMPARE(app.finished->size(), 0);
+        app.engine->advanceClockForTesting(Backup::Schedule::kUrgentMs + 1000);
+        app.engine->refresh();
+        QVERIFY2(app.wait("backup"), qPrintable(app.lastMessage));
+    }
+
+    void clearingTheCacheAbortsTheRun() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        QSemaphore reached;
+        QSemaphore resume;
+        std::atomic<bool> held{false};
+        m_bucket->hook = [&](const QString& call) {
+            if (!call.startsWith("put ") || held.exchange(true)) return;
+            reached.release();
+            resume.tryAcquire(1, 10000);
+        };
+        app.engine->backUpNow();
+        QVERIFY(reached.tryAcquire(1, 10000));
+        QVERIFY(app.db->clearCache());
+        QCOMPARE(app.engine->state(), State::Detached);
+        resume.release();
+        app.engine->sessionChanged(true, kOwner);
+        QCOMPARE(app.engine->state(), State::Detached);
+        app.engine.reset();
+        QCOMPARE(app.manifests(), 0);
+        m_bucket->hook = {};
+
+        app.start();
+        app.engine->sessionChanged(false, {});
+        QVERIFY(app.join());
+        QVERIFY(app.db->backupTrackingEnabled());
+    }
+
+    void hidingAChatDuringARunKeepsItOut() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        save(*app.db, message("900", at(2026, 1, 9), "rieng"), "55");
+        QSemaphore reached;
+        QSemaphore resume;
+        std::atomic<bool> held{false};
+        m_bucket->hook = [&](const QString& call) {
+            if (!call.startsWith("put ") || held.exchange(true)) return;
+            reached.release();
+            resume.tryAcquire(1, 10000);
+        };
+        app.engine->backUpNow();
+        QVERIFY(reached.tryAcquire(1, 10000));
+        app.hidden = {"55"};
+        app.engine->hiddenChanged();
+        resume.release();
+        QVERIFY(!app.wait("backup"));
+        QCOMPARE(app.manifests(), 0);
+        QVERIFY2(app.backUp(), qPrintable(app.lastMessage));
+        QCOMPARE(app.engine->messageCount(), 12);
+    }
+
+    void theLossStopAsksThenContinues() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        QVERIFY(app.backUp());
+        {
+            Db::Database db = Db::Database::open(app.db->databasePath(), Db::OpenMode::ReadWrite);
+            Db::Query q(db);
+            QVERIFY(q.exec(u"DELETE FROM messages WHERE id IN ('100','103','106');"));
+            QVERIFY(q.exec(u"UPDATE backup_dirty SET removed = 0;"));
+        }
+        const int uploads = app.uploads();
+        QVERIFY(app.backUp());
+        QCOMPARE(app.engine->state(), State::NeedsConfirmation);
+        QCOMPARE(app.engine->suspiciousMonths().size(), 1);
+        QCOMPARE(app.engine->suspiciousMonths().first().toMap().value("after").toInt(), 1);
+        QCOMPARE(app.uploads(), uploads);
+        app.engine->advanceClockForTesting(3600000);
+        app.engine->refresh();
+        QTest::qWait(200);
+        QCOMPARE(app.uploads(), uploads);
+        app.engine->continueBackup();
+        QVERIFY2(app.wait("backup"), qPrintable(app.lastMessage));
+        QCOMPARE(app.engine->state(), State::Ready);
+        QCOMPARE(app.engine->messageCount(), 9);
+    }
+
+    void deletedChatsAreAskedAbout() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        save(*app.db, message("900", at(2026, 1, 9), "rieng"), "55");
+        QVERIFY(app.backUp());
+        QVERIFY(ZaloOfflineStore::deleteConversationAt(app.db->databasePath(), "55"));
+        app.engine->refresh();
+        QTRY_COMPARE(app.engine->waitingDeletedChats(), 1);
+        app.engine->answerDeletedChats(true);
+        QVERIFY2(app.wait("chats"), qPrintable(app.lastMessage));
+        QVERIFY2(app.wait("backup"), qPrintable(app.lastMessage));
+        QCOMPARE(app.engine->waitingDeletedChats(), 0);
+        QCOMPARE(app.engine->messageCount(), 12);
+    }
+
+    void accountsStayApart() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        QVERIFY(app.backUp());
+        const auto first = m_bucket->objects;
+
+        app.db->bindOwner("901");
+        QCOMPARE(app.engine->state(), State::Detached);
+        app.login("901");
+        QCOMPARE(app.engine->state(), State::NotConfigured);
+        app.engine->setupStore(config());
+        QVERIFY(app.wait("setup"));
+        QCOMPARE(app.engine->state(), State::NeedsPassphrase);
+        app.engine->createPassphrase(kPassphrase);
+        QVERIFY(app.wait("passphrase"));
+        app.fill("9");
+        QVERIFY(app.backUp());
+        QCOMPARE(app.manifests("901"), 1);
+        for (auto it = first.cbegin(); it != first.cend(); ++it) QCOMPARE(m_bucket->objects.value(it.key()), it.value());
+
+        app.engine->sessionChanged(false, {});
+        QVERIFY(app.db->clearCache());
+        QVERIFY(app.join());
+        QVERIFY(app.restore());
+        QCOMPARE(ids(app.db->databasePath()).size(), 12);
+        QVERIFY(!ids(app.db->databasePath()).contains("9100"));
+    }
+
+    void disconnectKeepsAndDeleteNeedsConfirmation() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        QVERIFY(app.backUp());
+        const auto objects = m_bucket->objects;
+        app.engine->disconnectStore();
+        QVERIFY2(app.wait("disconnect"), qPrintable(app.lastMessage));
+        QCOMPARE(app.engine->state(), State::NotConfigured);
+        QVERIFY(!app.db->backupTrackingEnabled());
+        QCOMPARE(m_bucket->objects, objects);
+
+        QVERIFY(app.join());
+        QVERIFY2(app.backUp(), qPrintable(app.lastMessage));
+        QCOMPARE(app.manifests(), 1);
+        app.engine->deleteRemoteBackup(false);
+        QVERIFY(!app.wait("delete"));
+        QCOMPARE(app.manifests(), 1);
+        app.engine->deleteRemoteBackup(true);
+        QVERIFY2(app.wait("delete"), qPrintable(app.lastMessage));
+        QCOMPARE(app.manifests(), 0);
+        QVERIFY(m_bucket->objects.contains(prefixOf(kOwner) + "key"));
+        QCOMPARE(app.engine->state(), State::NotConfigured);
+    }
+};
+
+QTEST_GUILESS_MAIN(TestBackupEngine)
+#include "test_backup_engine.moc"

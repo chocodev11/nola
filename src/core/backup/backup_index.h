@@ -18,6 +18,7 @@ public:
     bool writeQuoteStubs(const QString& tombstonesPath, const QString& basePath, const QString& stubsPath);
     QSet<QString> objectsWith(const QString& convId) const;
     bool keepOnly(const QSet<QString>& objects);
+    int messageCount() const;
     qint64 nextExpiry() const;
 
 private:

@@ -49,7 +49,7 @@ BackupIndex::BackupIndex(const QString& path) {
     if (!m_db.execScript(QStringLiteral(
             "PRAGMA secure_delete = ON;"
             "CREATE TABLE IF NOT EXISTS objects (name TEXT PRIMARY KEY, expire INTEGER);"
-            "CREATE TABLE IF NOT EXISTS refs (object TEXT, conv TEXT, msg TEXT, PRIMARY KEY (conv, msg, object)) WITHOUT ROWID;"
+            "CREATE TABLE IF NOT EXISTS refs (object TEXT, conv TEXT, msg TEXT, own INTEGER, PRIMARY KEY (conv, msg, object)) WITHOUT ROWID;"
             "CREATE INDEX IF NOT EXISTS refs_object ON refs(object);"
             "CREATE TABLE IF NOT EXISTS clis (object TEXT, conv TEXT, msg TEXT, cli TEXT);"
             "CREATE INDEX IF NOT EXISTS clis_msg ON clis(conv, msg);"
@@ -77,11 +77,11 @@ bool BackupIndex::add(const QString& object, const QString& segmentPath, const Q
     for (const char* table : {"refs", "clis", "applied"}) {
         ok = ok && run(m_db, QStringLiteral("DELETE FROM main.%1 WHERE object = ?;").arg(QLatin1String(table)), {object});
     }
-    for (const char* select : {"conv_id, id FROM content.messages",
-                               "conv_id, quote_msg_id FROM content.messages WHERE quote_msg_id NOT IN ('', '0')",
-                               "id, '' FROM content.conversations", "id, '' FROM content.profiles",
-                               "conv_id, '' FROM content.read_points", "conv_id, '' FROM content.message_tombstones"}) {
-        ok = ok && run(m_db, QStringLiteral("INSERT OR IGNORE INTO refs (object, conv, msg) SELECT ?, %1;")
+    for (const char* select : {"conv_id, id, 1 FROM content.messages",
+                               "conv_id, quote_msg_id, 0 FROM content.messages WHERE quote_msg_id NOT IN ('', '0')",
+                               "id, '', 0 FROM content.conversations", "id, '', 0 FROM content.profiles",
+                               "conv_id, '', 0 FROM content.read_points", "conv_id, '', 0 FROM content.message_tombstones"}) {
+        ok = ok && run(m_db, QStringLiteral("INSERT OR IGNORE INTO refs (object, conv, msg, own) SELECT ?, %1;")
                                  .arg(QLatin1String(select)), {object});
     }
     ok = ok && run(m_db, QStringLiteral("INSERT INTO clis SELECT ?, conv_id, id, cli_msg_id FROM content.messages "
@@ -164,6 +164,13 @@ bool BackupIndex::keepOnly(const QSet<QString>& objects) {
     if (ok && m_db.commit()) return true;
     m_db.rollback();
     return false;
+}
+
+int BackupIndex::messageCount() const {
+    Db::Query q(m_db);
+    return q.exec(QStringLiteral("SELECT count(*) FROM (SELECT DISTINCT conv, msg FROM refs WHERE own = 1);")) && q.next()
+               ? static_cast<int>(q.int64At(0))
+               : 0;
 }
 
 qint64 BackupIndex::nextExpiry() const {

@@ -17,8 +17,6 @@
 
 namespace Zalos::Core::Network {
 
-namespace {
-
 QByteArray curlProxyUrl(const QUrl& target) {
     const QNetworkProxy proxy = ProxyResolver::forUrl(target);
     if (proxy.hostName().isEmpty()) return {};
@@ -34,6 +32,8 @@ QByteArray curlProxyUrl(const QUrl& target) {
     }
     return out.toEncoded();
 }
+
+namespace {
 
 constexpr int kMaxTransferThreads = 8;
 constexpr int kDefaultConnectTimeoutMs = 60000;
