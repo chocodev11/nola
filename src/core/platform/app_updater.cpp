@@ -11,12 +11,14 @@
 #include <QStandardPaths>
 #include <QStringList>
 
+#ifdef Q_OS_WIN
+#include <io.h>
+#else
 #include <fcntl.h>
 #include <unistd.h>
+#endif
 
-#include <cerrno>
-#include <cstdio>
-#include <cstring>
+#include <filesystem>
 
 namespace Zalos::Core::Platform {
 
@@ -40,6 +42,18 @@ bool probeInstalledRpm() {
     return p.exitCode() == 0;
 }
 
+bool syncToDisk(int fd) {
+#ifdef Q_OS_WIN
+    return ::_commit(fd) == 0;
+#else
+    return ::fsync(fd) == 0;
+#endif
+}
+
+std::filesystem::path nativePath(const QString& path) {
+    return std::filesystem::path(path.toStdU16String());
+}
+
 }
 
 PackageKind detectPackageKind(const QString& appImageEnv,
@@ -53,7 +67,15 @@ PackageKind detectPackageKind(const QString& appImageEnv,
     return PackageKind::Unknown;
 }
 
+PackageKind windowsPackageKind(const QString& programDir) {
+    return QFileInfo::exists(QDir(programDir).filePath(QStringLiteral("uninstall.exe"))) ? PackageKind::WindowsSetup
+                                                                                     : PackageKind::Unknown;
+}
+
 std::optional<PackageKind> fastRuntimePackageKind() {
+#ifdef Q_OS_WIN
+    return windowsPackageKind(QCoreApplication::applicationDirPath());
+#endif
     if (!Fs::FileUtils::trustedAppImagePath().trimmed().isEmpty()) return PackageKind::AppImage;
     if (QCoreApplication::applicationFilePath().startsWith(QLatin1String("/nix/store/"))) return PackageKind::Nix;
     return std::nullopt;
@@ -69,6 +91,7 @@ QString packageKindKey(PackageKind kind) {
     case PackageKind::Deb: return QStringLiteral("deb");
     case PackageKind::Rpm: return QStringLiteral("rpm");
     case PackageKind::Nix: return QStringLiteral("nix");
+    case PackageKind::WindowsSetup: return QStringLiteral("windows");
     case PackageKind::Unknown:
     default: return QStringLiteral("unknown");
     }
@@ -123,7 +146,7 @@ AppImageReplaceResult replaceAppImageFile(const QString& targetPath, const QStri
             return AppImageReplaceResult::Failed;
         }
     }
-    if (!dst.flush() || dst.error() != QFileDevice::NoError || ::fsync(dst.handle()) != 0) {
+    if (!dst.flush() || dst.error() != QFileDevice::NoError || !syncToDisk(dst.handle())) {
         if (errorOut) *errorOut = dst.errorString();
         dst.close();
         QFile::remove(stagedPath);
@@ -146,17 +169,20 @@ AppImageReplaceResult replaceAppImageFile(const QString& targetPath, const QStri
     perms |= QFileDevice::ExeOwner | QFileDevice::ReadOwner | QFileDevice::WriteOwner;
     QFile::setPermissions(stagedPath, perms);
 
-    if (std::rename(QFile::encodeName(stagedPath).constData(),
-                    QFile::encodeName(targetPath).constData()) != 0) {
-        if (errorOut) *errorOut = QString::fromLocal8Bit(std::strerror(errno));
+    std::error_code renameError;
+    std::filesystem::rename(nativePath(stagedPath), nativePath(targetPath), renameError);
+    if (renameError) {
+        if (errorOut) *errorOut = QString::fromLocal8Bit(renameError.message().c_str());
         QFile::remove(stagedPath);
         return AppImageReplaceResult::Failed;
     }
+#ifndef Q_OS_WIN
     const int dirFd = ::open(QFile::encodeName(targetInfo.absolutePath()).constData(), O_RDONLY | O_DIRECTORY);
     if (dirFd >= 0) {
         ::fsync(dirFd);
         ::close(dirFd);
     }
+#endif
     return AppImageReplaceResult::Replaced;
 }
 

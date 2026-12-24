@@ -37,6 +37,7 @@
 #include "app_identity.h"
 
 #include "core/network/zalo_client.h"
+#include "core/network/update_controller.h"
 #include "core/call/call_bridge.h"
 #include "core/platform/storage_manager.h"
 #include "core/fs/file_utils.h"
@@ -472,8 +473,7 @@ void wireRootObject(QObject* obj, Zalos::Core::Platform::SystemTrayController* t
         QMetaObject::invokeMethod(obj, "showAndActivate");
         zaloClient->openSettings(QStringLiteral("general"));
     });
-    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::quitRequested,
-                     obj, [obj, zaloClient, trayController]() {
+    const auto quit = [obj, zaloClient, trayController]() {
         obj->setProperty("forceQuit", true);
         if (zaloClient->calls()) {
             zaloClient->calls()->hangup();
@@ -481,7 +481,9 @@ void wireRootObject(QObject* obj, Zalos::Core::Platform::SystemTrayController* t
         }
         trayController->shutdown();
         QGuiApplication::quit();
-    });
+    };
+    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::quitRequested, obj, quit);
+    QObject::connect(zaloClient->updates(), &Zalos::Core::Network::UpdateController::installerStarted, obj, quit);
     auto activate = [obj](const QString& token) {
         if (!token.isEmpty()) qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
         QMetaObject::invokeMethod(obj, "showAndActivate");

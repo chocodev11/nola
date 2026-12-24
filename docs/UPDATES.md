@@ -31,10 +31,11 @@ off without an error.
 
 ### Publish a release
 
-1. Push the version tag. CI builds the packages and creates a draft release with them and `SHA256SUMS`.
+1. Push the version tag. CI builds the packages, the Windows installer and zip, and creates a draft release with them
+   and `SHA256SUMS`.
 2. Download the packages and check them with `sha256sum -c SHA256SUMS`.
 3. Create the manifest. Give one `--file` for each package, as `kind:arch:local-path:download-address`, where kind is
-   `appimage`, `deb` or `rpm` and arch is `x86_64` or `aarch64`:
+   `appimage`, `deb`, `rpm` or `windows` (the `-setup.exe`, never the zip) and arch is `x86_64` or `aarch64`:
 
        python3 scripts/update_manifest.py create --out manifest.json --sequence 12 --days 90 \
            --version 1.8.0 --minimum-version 1.7.1 \
@@ -47,6 +48,13 @@ off without an error.
 
 `--sequence` must be higher than in every manifest you published before. Keep the last one so you know the number.
 Versions older than `--minimum-version` are told they must update, and cannot close that notice.
+
+### Sign the Windows files
+
+With an Authenticode certificate, add two repository **secrets**: `WINDOWS_CERTIFICATE` (the `.pfx` file as base64) and
+`WINDOWS_CERTIFICATE_PASSWORD`. CI then signs the program, the uninstaller and the installer. Without them the files are
+not signed, Windows shows an "unknown publisher" warning, and the build says so. The installer you list in the manifest
+must be the file as CI produced it: signing changes its size and hash.
 
 ### Renew before it expires
 
@@ -78,7 +86,7 @@ Tell users to install by hand if you cannot be sure the address was never change
 ## For developers
 
 The code is in `src/core/network/update_manifest.*` and `update_controller.*`; package handling is in
-`src/core/platform/app_updater.*`. `tests/test_update.cpp` runs against a loopback server.
+`src/core/platform/app_updater.*`. The Windows package is described in `packaging/windows/README.md`. `tests/test_update.cpp` runs against a loopback server.
 
 ### Format
 
@@ -104,7 +112,8 @@ server's `Date` header. Addresses must be https, also after a redirect. Requests
 account or the computer.
 
 A download must have the signed size and SHA-256 before anything runs it. An AppImage is hashed again after it is
-copied beside the running one. For `.deb` and `.rpm`, the file is copied to a directory owned by root and hashed there
+copied beside the running one. On Windows the installer is hashed again when the person chooses to
+install; it then waits for the app to exit, replaces the files and opens the app again. For `.deb` and `.rpm`, the file is copied to a directory owned by root and hashed there
 before the package manager gets it.
 
 The last accepted manifest is stored with its signature and checked again at start. From it the app remembers a newer
@@ -117,4 +126,4 @@ A failed check keeps the stored manifest, the endpoint list and any update alrea
 not match is deleted. If installing fails, the verified file is saved to Downloads. A manifest that cannot be written to
 disk is not used.
 
-Snap, Flatpak, Nix and unrecognised installs read the manifest for the endpoint list but never download a package.
+Snap, Flatpak, Nix, the Windows zip and unrecognised installs read the manifest for the endpoint list but never download a package.

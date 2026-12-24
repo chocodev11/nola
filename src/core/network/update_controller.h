@@ -29,6 +29,7 @@ struct UpdateConfig {
     QString elevator;
     bool allowLoopbackHttp{false};
     std::function<qint64()> now;
+    std::function<bool(const QString& program, const QStringList& arguments)> launch;
 
     static UpdateConfig fromBuild();
 };
@@ -51,6 +52,7 @@ class UpdateController : public QObject {
     Q_PROPERTY(bool updatingApp READ updatingApp NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(qreal updateProgress READ updateProgress NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(bool updateInstalledRestartRequired READ updateInstalledRestartRequired NOTIFY updateCheckChanged FINAL)
+    Q_PROPERTY(bool updateReadyToInstall READ updateReadyToInstall NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(QString updateNotes READ updateNotes NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(bool updateBannerVisible READ updateBannerVisible NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(bool updateFailed READ updateFailed NOTIFY updateCheckChanged FINAL)
@@ -75,6 +77,7 @@ public:
     bool updatingApp() const { return m_updatingApp; }
     qreal updateProgress() const { return m_updateProgress; }
     bool updateInstalledRestartRequired() const { return m_state == State::InstalledRestartRequired; }
+    bool updateReadyToInstall() const { return m_state == State::ReadyToInstall; }
     QString updateNotes() const;
     bool updateBannerVisible() const;
     bool updateFailed() const;
@@ -90,6 +93,7 @@ public:
     Q_INVOKABLE void setUpdateCheckHours(int hours);
     Q_INVOKABLE void setAutoInstallUpdates(bool on);
     Q_INVOKABLE void installAvailableUpdate();
+    Q_INVOKABLE void installAndRestart();
 
     void maybeAutoCheckUpdates(bool atStartup);
     void bindEndpointSwitch(EndpointSwitch* endpoints);
@@ -107,6 +111,7 @@ public:
 signals:
     void updateCheckChanged();
     void settingsChanged();
+    void installerStarted();
 
 private:
     enum class State {
@@ -118,6 +123,7 @@ private:
         Downloading,
         Verifying,
         Installing,
+        ReadyToInstall,
         InstalledRestartRequired,
         DownloadFailed,
         VerifyFailed,

@@ -155,7 +155,8 @@ QString UpdateController::packageKind() const {
 bool UpdateController::inAppUpdateSupported() const {
     return updatesEnabled() && !updateManagedByStore()
            && (m_packageKind == Platform::PackageKind::AppImage || m_packageKind == Platform::PackageKind::Deb
-               || m_packageKind == Platform::PackageKind::Rpm);
+               || m_packageKind == Platform::PackageKind::Rpm
+               || m_packageKind == Platform::PackageKind::WindowsSetup);
 }
 
 const UpdateFile* UpdateController::packageFile() const {
@@ -219,6 +220,9 @@ QString UpdateController::updateStatus() const {
         return L("Đang kiểm tra tệp cập nhật...", "Checking the update file...");
     case State::Installing:
         return L("Đang cài đặt bản cập nhật...", "Installing update...");
+    case State::ReadyToInstall:
+        return L("Đã tải xong bản cập nhật. Tin Nhạn sẽ đóng lại để cài rồi tự mở lại.",
+                 "The update is ready. Tin Nhạn will close, install it and open again.");
     case State::InstalledRestartRequired:
         return L("Đã cập nhật xong. Khởi động lại Tin Nhạn để dùng phiên bản mới.",
                  "Update installed. Restart Tin Nhạn to use the new version.");
@@ -291,7 +295,8 @@ void UpdateController::fetch(const QUrl& url, qint64 limit, int stallMs, int hop
 }
 
 void UpdateController::checkForUpdates() {
-    if (!updatesEnabled() || m_checking || m_updatingApp || updateInstalledRestartRequired()) return;
+    if (!updatesEnabled() || m_checking || m_updatingApp || updateInstalledRestartRequired() || updateReadyToInstall())
+        return;
     m_checking = true;
     m_updateProgress = 0.0;
     m_savedPath.clear();
@@ -434,7 +439,8 @@ bool UpdateController::updateFailed() const {
 bool UpdateController::updateBannerVisible() const {
     if (updateRequired() && !updateManagedByStore()) return true;
     const Platform::AppSettings::Scope settings;
-    return updateBannerDue(m_updateAvailable, m_updatingApp || updateInstalledRestartRequired(), updateManagedByStore(),
+    return updateBannerDue(m_updateAvailable,
+                           m_updatingApp || updateInstalledRestartRequired() || updateReadyToInstall(), updateManagedByStore(),
                            latestVersion(), settings.value(QStringLiteral("settings/updateDismissedVersion")).toString(),
                            settings.value(QStringLiteral("settings/updateDismissedAt"), 0).toLongLong(), now());
 }
@@ -462,7 +468,7 @@ void UpdateController::handleUpdateFound() {
 }
 
 void UpdateController::installAvailableUpdate() {
-    if (m_updatingApp || m_checking || !canInAppUpdate()) return;
+    if (m_updatingApp || m_checking || updateReadyToInstall() || !canInAppUpdate()) return;
     if (m_manifest->expires <= now()) {
         m_updateAvailable = false;
         m_error = UpdateError::Expired;
@@ -541,6 +547,11 @@ void UpdateController::installPackage(const QString& path, const UpdateFile& fil
     m_state = State::Installing;
     emit updateCheckChanged();
 
+    if (m_packageKind == Platform::PackageKind::WindowsSetup) {
+        finishInstall(State::ReadyToInstall, UpdateError::None, path);
+        return;
+    }
+
     if (m_packageKind == Platform::PackageKind::AppImage) {
         const QString target = m_config.appImagePath;
         if (!QFileInfo(QFileInfo(target).absolutePath()).isWritable()) {
@@ -603,6 +614,24 @@ void UpdateController::installPackage(const QString& path, const UpdateFile& fil
     process->start(m_config.elevator,
                    QStringList{QStringLiteral("/bin/sh")}
                        + Platform::verifiedInstallArguments(path, file.sha256, packageKind(), installer));
+}
+
+void UpdateController::installAndRestart() {
+    if (!updateReadyToInstall()) return;
+    const QString path = m_savedPath;
+    if (!Platform::verifyFileSha256(path, packageFile()->sha256)) {
+        QFile::remove(path);
+        finishInstall(State::VerifyFailed, UpdateError::Hash);
+        return;
+    }
+    const QStringList arguments{QStringLiteral("/UPDATE"),
+                                QStringLiteral("/WAITPID=%1").arg(QCoreApplication::applicationPid())};
+    if (!(m_config.launch ? m_config.launch(path, arguments) : QProcess::startDetached(path, arguments))) {
+        const QString saved = saveToDownloads(path);
+        finishInstall(State::InstallFailed, UpdateError::Install, saved);
+        return;
+    }
+    emit installerStarted();
 }
 
 void UpdateController::finishInstall(State state, UpdateError error, const QString& savedPath) {

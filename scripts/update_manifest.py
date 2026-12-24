@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -47,10 +48,10 @@ def keygen(args):
 
 
 def package(spec):
-    parts = spec.split(":", 3)
-    if len(parts) != 4:
+    match = re.fullmatch(r"([^:]+):([^:]+):(.+?):([a-z]+://.*)", spec)
+    if not match:
         sys.exit(f"--file needs kind:arch:path:url, got {spec}")
-    kind, arch, path, url = parts
+    kind, arch, path, url = match.groups()
     if not url.startswith("https://"):
         sys.exit(f"download address must be https: {url}")
     digest = hashlib.sha256()
@@ -116,7 +117,7 @@ def main():
     command.add_argument("--notes-vi", default="")
     command.add_argument("--notes-en", default="")
     command.add_argument("--file", action="append", default=[], metavar="KIND:ARCH:PATH:URL",
-                         help="KIND is appimage, deb or rpm; ARCH is x86_64 or aarch64")
+                         help="KIND is appimage, deb, rpm or windows (the installer); ARCH is x86_64 or aarch64")
     command.add_argument("--disable", action="append", default=[], metavar="ENDPOINT",
                          help="API path the app must stop calling; a trailing * matches a prefix")
     command.set_defaults(run=create)

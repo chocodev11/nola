@@ -11,6 +11,7 @@ Rectangle {
     readonly property bool showWhatsNew: !root.showUpdate && ZaloClient.updates.whatsNewVersion !== ""
     readonly property bool busy: ZaloClient.updates.updatingApp
     readonly property bool restart: ZaloClient.updates.updateInstalledRestartRequired
+    readonly property bool ready: ZaloClient.updates.updateReadyToInstall
     readonly property bool failed: ZaloClient.updates.updateFailed && !root.busy && !root.restart
 
     visible: root.showUpdate || root.showWhatsNew
@@ -22,6 +23,8 @@ Rectangle {
             return I18n.t("Tin Nhạn đã được cập nhật lên %1", "Tin Nhạn was updated to %1").arg(ZaloClient.updates.whatsNewVersion);
         if (root.restart)
             return I18n.t("Đã cài xong Tin Nhạn %1", "Tin Nhạn %1 is installed").arg(ZaloClient.updates.latestVersion);
+        if (root.ready)
+            return I18n.t("Đã tải xong Tin Nhạn %1", "Tin Nhạn %1 is ready").arg(ZaloClient.updates.latestVersion);
         if (root.busy || root.failed)
             return ZaloClient.updates.updateStatus;
         return I18n.t("Đã có Tin Nhạn %1", "Tin Nhạn %1 is available").arg(ZaloClient.updates.latestVersion);
@@ -31,6 +34,7 @@ Rectangle {
         if (root.showWhatsNew) return I18n.t("Xem những thay đổi trong bản này.", "See what changed in this version.");
         if (root.restart) return I18n.t("Khởi động lại để dùng bản mới. Tin nhắn vẫn được giữ nguyên.",
                                         "Restart to use the new version. Your messages stay as they are.");
+        if (root.ready) return ZaloClient.updates.updateStatus;
         if (root.busy || root.failed) return "";
         if (ZaloClient.updates.updateRequired)
             return I18n.t("Bản đang dùng không còn được hỗ trợ. Hãy cập nhật để tiếp tục dùng ổn định.",
@@ -127,12 +131,14 @@ Rectangle {
                 visible: !root.showWhatsNew
                 implicitHeight: 28
                 variant: "primary"
-                iconName: root.restart ? "refresh" : "download"
+                iconName: root.restart || root.ready ? "refresh" : "download"
                 text: root.restart ? I18n.t("Khởi động lại", "Restart")
+                      : root.ready ? I18n.t("Cài đặt và mở lại", "Install and reopen")
                       : root.failed && ZaloClient.updates.canInAppUpdate ? I18n.t("Thử lại", "Try again")
                       : ZaloClient.updates.canInAppUpdate ? I18n.t("Cập nhật", "Update") : I18n.t("Tải về", "Download")
                 onClicked: {
                     if (root.restart) ZaloClient.restartApp();
+                    else if (root.ready) ZaloClient.updates.installAndRestart();
                     else if (ZaloClient.updates.canInAppUpdate) ZaloClient.updates.installAvailableUpdate();
                     else ZaloClient.openExternalUrl(ZaloClient.updates.updateUrl);
                 }
@@ -220,7 +226,7 @@ Rectangle {
                 Item { Layout.fillWidth: true }
 
                 ZButton {
-                    visible: ZaloClient.updates.updateAvailable && !ZaloClient.updates.updatingApp && !ZaloClient.updates.updateInstalledRestartRequired
+                    visible: ZaloClient.updates.updateAvailable && !ZaloClient.updates.updatingApp && !ZaloClient.updates.updateInstalledRestartRequired && !root.ready
                     text: ZaloClient.updates.canInAppUpdate ? I18n.t("Cập nhật", "Update") : I18n.t("Tải về", "Download")
                     onClicked: {
                         notesPopup.close();

@@ -12,7 +12,8 @@ enum class PackageKind {
     AppImage,
     Deb,
     Rpm,
-    Nix
+    Nix,
+    WindowsSetup
 };
 
 PackageKind detectPackageKind(const QString& appImageEnv,
@@ -21,6 +22,7 @@ PackageKind detectPackageKind(const QString& appImageEnv,
                               bool hasRpm);
 std::optional<PackageKind> fastRuntimePackageKind();
 PackageKind probeRuntimePackageKind();
+PackageKind windowsPackageKind(const QString& programDir);
 QString packageKindKey(PackageKind kind);
 
 enum class AppImageReplaceResult {
