@@ -2,17 +2,43 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include "platform/app_updater.h"
+#include "update_manifest.h"
+
+#include <QDateTime>
 #include <QObject>
 #include <QString>
 
 #include <functional>
+#include <optional>
+
+class QNetworkAccessManager;
+class QTimer;
 
 namespace Zalos::Core::Network {
+
+class EndpointSwitch;
+
+struct UpdateConfig {
+    QByteArray publicKey;
+    QUrl manifestUrl;
+    QString currentVersion;
+    QString directory;
+    std::optional<Platform::PackageKind> packageKind;
+    QString appImagePath;
+    QString elevator;
+    bool allowLoopbackHttp{false};
+    std::function<qint64()> now;
+
+    static UpdateConfig fromBuild();
+};
 
 class UpdateController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
+    Q_PROPERTY(bool updatesEnabled READ updatesEnabled CONSTANT FINAL)
     Q_PROPERTY(bool updateAvailable READ updateAvailable NOTIFY updateCheckChanged FINAL)
+    Q_PROPERTY(bool updateRequired READ updateRequired NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(int updateCheckHours READ updateCheckHours WRITE setUpdateCheckHours NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool autoInstallUpdates READ autoInstallUpdates WRITE setAutoInstallUpdates NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString lastUpdateCheckText READ lastUpdateCheckText NOTIFY updateCheckChanged FINAL)
@@ -34,31 +60,39 @@ class UpdateController : public QObject {
 
 public:
     explicit UpdateController(std::function<QString(const QString&, const QString&)> tr, QObject* parent = nullptr);
+    UpdateController(std::function<QString(const QString&, const QString&)> tr, UpdateConfig config,
+                     QObject* parent = nullptr);
 
-    bool updateAvailable() const { return false; }
-    QString latestVersion() const { return {}; }
-    QString updateUrl() const { return {}; }
+    bool updatesEnabled() const;
+    bool updateAvailable() const { return m_updateAvailable; }
+    bool updateRequired() const;
+    QString latestVersion() const;
+    QString updateUrl() const;
     QString updateStatus() const;
-    QString packageKind() const { return {}; }
-    bool canInAppUpdate() const { return false; }
-    bool inAppUpdateSupported() const { return false; }
-    bool updatingApp() const { return false; }
-    qreal updateProgress() const { return 0.0; }
-    bool updateInstalledRestartRequired() const { return false; }
-    QString updateNotes() const { return {}; }
-    bool updateBannerVisible() const { return false; }
-    bool updateFailed() const { return false; }
+    QString packageKind() const;
+    bool canInAppUpdate() const;
+    bool inAppUpdateSupported() const;
+    bool updatingApp() const { return m_updatingApp; }
+    qreal updateProgress() const { return m_updateProgress; }
+    bool updateInstalledRestartRequired() const { return m_state == State::InstalledRestartRequired; }
+    QString updateNotes() const;
+    bool updateBannerVisible() const;
+    bool updateFailed() const;
     static bool updateManagedByStore();
-    QString whatsNewVersion() const { return {}; }
-    QString whatsNewUrl() const { return {}; }
-    QString lastUpdateCheckText() const { return {}; }
+    QString whatsNewVersion() const { return m_whatsNewVersion; }
+    QString whatsNewUrl() const;
+    QString lastUpdateCheckText() const;
+    UpdateError lastError() const { return m_error; }
 
-    Q_INVOKABLE void dismissUpdateBanner() {}
-    Q_INVOKABLE void dismissWhatsNew() {}
-    Q_INVOKABLE void checkForUpdates() { emit updateCheckChanged(); }
+    Q_INVOKABLE void dismissUpdateBanner();
+    Q_INVOKABLE void dismissWhatsNew();
+    Q_INVOKABLE void checkForUpdates();
     Q_INVOKABLE void setUpdateCheckHours(int hours);
     Q_INVOKABLE void setAutoInstallUpdates(bool on);
-    Q_INVOKABLE void installAvailableUpdate() {}
+    Q_INVOKABLE void installAvailableUpdate();
+
+    void maybeAutoCheckUpdates(bool atStartup);
+    void bindEndpointSwitch(EndpointSwitch* endpoints);
 
     static QString releaseNotesText(const QString& markdown);
     static bool updateBannerDue(bool available, bool busy, bool storeManaged, const QString& latest,
@@ -75,7 +109,56 @@ signals:
     void settingsChanged();
 
 private:
+    enum class State {
+        Idle,
+        Checking,
+        CheckFailed,
+        Available,
+        UpToDate,
+        Downloading,
+        Verifying,
+        Installing,
+        InstalledRestartRequired,
+        DownloadFailed,
+        VerifyFailed,
+        InstallFailed,
+        SavedToDownloads
+    };
+
+    using Sink = std::function<bool(const QByteArray& chunk)>;
+    using Done = std::function<void(UpdateError error, const QDateTime& serverTime)>;
+
+    QString L(const QString& vi, const QString& en) const;
+    qint64 now() const;
+    QString manifestPath() const;
+    void loadStoredManifest();
+    void applyEndpoints();
+    void fetch(const QUrl& url, qint64 limit, int stallMs, int hop, Sink sink, Done done);
+    UpdateError acceptManifest(const QByteArray& body, const QByteArray& signature, const QDateTime& serverTime);
+    void finishCheck(UpdateError error);
+    const UpdateFile* packageFile() const;
+    void handleUpdateFound();
+    void verifyAndInstall(const QString& path, const UpdateFile& file);
+    void installPackage(const QString& path, const UpdateFile& file);
+    void finishInstall(State state, UpdateError error, const QString& savedPath = {});
+    static QString saveToDownloads(const QString& path);
+
     std::function<QString(const QString&, const QString&)> m_tr;
+    UpdateConfig m_config;
+    std::optional<Platform::PackageKind> m_packageKind;
+    std::optional<UpdateManifest> m_manifest;
+    QByteArray m_signedManifest;
+    EndpointSwitch* m_endpoints{nullptr};
+    QNetworkAccessManager* m_nam{nullptr};
+    QTimer* m_timer{nullptr};
+    bool m_checking{false};
+    bool m_updateAvailable{false};
+    bool m_updatingApp{false};
+    qreal m_updateProgress{0.0};
+    QString m_savedPath;
+    QString m_whatsNewVersion;
+    State m_state{State::Idle};
+    UpdateError m_error{UpdateError::None};
 };
 
 }

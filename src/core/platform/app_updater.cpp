@@ -7,12 +7,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonObject>
 #include <QProcess>
-#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QStringList>
-#include <QSysInfo>
 
 #include <fcntl.h>
 #include <unistd.h>
@@ -24,20 +21,6 @@
 namespace Zalos::Core::Platform {
 
 namespace {
-
-QString appImageArchTag(const QString& cpuArch) {
-    const QString a = cpuArch.trimmed().toLower();
-    if (a == QLatin1String("arm64") || a == QLatin1String("aarch64")) return QStringLiteral("aarch64");
-    if (a == QLatin1String("x86_64") || a == QLatin1String("amd64")) return QStringLiteral("x86_64");
-    return a;
-}
-
-QString debArchTag(const QString& cpuArch) {
-    const QString a = cpuArch.trimmed().toLower();
-    if (a == QLatin1String("arm64") || a == QLatin1String("aarch64")) return QStringLiteral("arm64");
-    if (a == QLatin1String("x86_64") || a == QLatin1String("amd64")) return QStringLiteral("amd64");
-    return a;
-}
 
 bool probeInstalledDpkg() {
     if (QStandardPaths::findExecutable(QStringLiteral("dpkg-query")).isEmpty()) return false;
@@ -89,73 +72,6 @@ QString packageKindKey(PackageKind kind) {
     case PackageKind::Unknown:
     default: return QStringLiteral("unknown");
     }
-}
-
-SelectedAssets selectAssetsForKind(PackageKind kind,
-                                   const QString& cpuArch,
-                                   const QJsonArray& assets) {
-    SelectedAssets out;
-    const QString arch64 = appImageArchTag(cpuArch);
-    const QString debArch = debArchTag(cpuArch);
-
-    for (const QJsonValue& v : assets) {
-        const QJsonObject obj = v.toObject();
-        const QString name = obj.value(QStringLiteral("name")).toString().trimmed();
-        const QString url = obj.value(QStringLiteral("browser_download_url")).toString().trimmed();
-        const qint64 size = obj.value(QStringLiteral("size")).toInteger();
-        if (name.isEmpty() || url.isEmpty()) continue;
-
-        if (name == QLatin1String("SHA256SUMS")) {
-            out.sha256Sums = {name, url, size};
-            continue;
-        }
-
-        if (out.package.url.isEmpty()) {
-            if (kind == PackageKind::AppImage
-                && name.endsWith(QStringLiteral("-%1.AppImage").arg(arch64), Qt::CaseSensitive)
-                && !name.endsWith(QLatin1String(".zsync"))) {
-                out.package = {name, url, size};
-            } else if (kind == PackageKind::Deb
-                       && name.endsWith(QStringLiteral("_%1.deb").arg(debArch), Qt::CaseSensitive)) {
-                out.package = {name, url, size};
-            } else if (kind == PackageKind::Rpm
-                       && name.endsWith(QStringLiteral(".%1.rpm").arg(arch64), Qt::CaseSensitive)) {
-                out.package = {name, url, size};
-            }
-        }
-    }
-    return out;
-}
-
-QString parseSha256ForFile(const QByteArray& sha256SumsContent, const QString& fileName) {
-    if (fileName.isEmpty()) return QString();
-    const QString text = QString::fromUtf8(sha256SumsContent);
-    const QStringList lines = text.split(QLatin1Char('\n'));
-    static const QRegularExpression lineRe(QStringLiteral("^([0-9a-fA-F]{64})\\s+[\\* ]?(.+)$"));
-    for (const QString& raw : lines) {
-        const QString line = raw.trimmed();
-        if (line.isEmpty()) continue;
-        const auto m = lineRe.match(line);
-        if (!m.hasMatch()) continue;
-        const QString entryName = QFileInfo(m.captured(2).trimmed()).fileName();
-        if (entryName == fileName) {
-            return m.captured(1).toLower();
-        }
-    }
-    return QString();
-}
-
-bool isAllowedUpdateUrl(const QUrl& url) {
-    static const QStringList kHosts{
-        QStringLiteral("github.com"),
-        QStringLiteral("api.github.com"),
-        QStringLiteral("objects.githubusercontent.com"),
-        QStringLiteral("release-assets.githubusercontent.com"),
-    };
-    if (!url.isValid() || url.scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) != 0) return false;
-    if (!url.userName().isEmpty() || !url.password().isEmpty()) return false;
-    if (url.port() != -1 && url.port() != 443) return false;
-    return kHosts.contains(url.host(), Qt::CaseInsensitive);
 }
 
 bool verifyFileSha256(const QString& filePath, const QString& expectedHex) {
@@ -258,6 +174,22 @@ QString updateFilePath(const QString& dir, const QString& assetName) {
     const QString name = QFileInfo(assetName.trimmed()).fileName();
     if (dir.isEmpty() || name.isEmpty() || name == QLatin1String(".") || name == QLatin1String("..")) return {};
     return QDir(dir).filePath(name);
+}
+
+QStringList verifiedInstallArguments(const QString& path, const QString& sha256, const QString& suffix,
+                                     const QStringList& installer) {
+    const QString script = QStringLiteral(
+        "set -eu\n"
+        "dir=$(mktemp -d)\n"
+        "trap 'rm -rf \"$dir\"' EXIT\n"
+        "file=\"$dir/update.$3\"\n"
+        "cp -- \"$1\" \"$file\"\n"
+        "printf '%s  %s\\n' \"$2\" \"$file\" | sha256sum -c --status || exit %1\n"
+        "chmod 755 \"$dir\"\n"
+        "chmod 644 \"$file\"\n"
+        "shift 3\n"
+        "\"$@\" \"$file\"\n").arg(kInstallHashMismatch);
+    return QStringList{QStringLiteral("-c"), script, QStringLiteral("update"), path, sha256, suffix} + installer;
 }
 
 }
