@@ -1013,6 +1013,7 @@ if(BUILD_TESTING)
         tests/test_system_data.cpp
         tests/test_system_call.cpp
         tests/test_system_platform.cpp
+        tests/test_system_cloud_backup.cpp
     )
     if(NOT DEFINED ZALOS_HEAVY_TEST_JOBS)
         cmake_host_system_information(RESULT zalos_host_mem_mib QUERY TOTAL_PHYSICAL_MEMORY)
@@ -1036,6 +1037,7 @@ if(BUILD_TESTING)
     add_test(NAME test_system_data_1 COMMAND test_system --suite=data --shard=1/2)
     add_test(NAME test_system_call COMMAND test_system --suite=call)
     add_test(NAME test_system_platform COMMAND test_system --suite=platform)
+    add_test(NAME test_system_cloud_backup COMMAND test_system --suite=cloud)
     add_executable(test_qml_gates "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qml_gates.cpp")
     set_target_properties(test_qml_gates PROPERTIES AUTOMOC ON)
     target_link_libraries(test_qml_gates PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
