@@ -1,5 +1,6 @@
 #include "system_tray.h"
 #include "fs/file_utils.h"
+#include "app_identity.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -479,21 +480,21 @@ bool writeIconFile(const QString& path, const QByteArray& data) {
 
 QString SystemTrayController::installSymbolicIcon(const QString& baseDir) {
     if (baseDir.isEmpty()) return {};
-    QFile source(QStringLiteral(":/Zalos/assets/icons/zalos-symbolic.svg"));
+    QFile source(QStringLiteral(":/Zalos/assets/icons/" ZALOS_APP_SLUG "-symbolic.svg"));
     if (!source.open(QIODevice::ReadOnly)) return {};
     const QByteArray svg = source.readAll();
-    const QByteArray indexTheme = "[Icon Theme]\nName=Zalos Tray\nComment=Zalos symbolic tray icon\n"
+    const QByteArray indexTheme = "[Icon Theme]\nName=Tin Nhạn Tray\nComment=Tin Nhạn symbolic tray icon\n"
                                   "Directories=scalable/apps\n\n[scalable/apps]\nSize=16\nMinSize=8\nMaxSize=512\n"
                                   "Type=Scalable\nContext=Applications\n";
-    const QString themeDir = baseDir + QStringLiteral("/zalos-tray");
+    const QString themeDir = baseDir + QStringLiteral("/" ZALOS_APP_SLUG "-tray");
     if (!writeIconFile(themeDir + QStringLiteral("/index.theme"), indexTheme)) return {};
-    if (!writeIconFile(themeDir + QStringLiteral("/scalable/apps/zalos-symbolic.svg"), svg)) return {};
-    if (!writeIconFile(baseDir + QStringLiteral("/zalos-symbolic.svg"), svg)) return {};
+    if (!writeIconFile(themeDir + QStringLiteral("/scalable/apps/" ZALOS_APP_SLUG "-symbolic.svg"), svg)) return {};
+    if (!writeIconFile(baseDir + QStringLiteral("/" ZALOS_APP_SLUG "-symbolic.svg"), svg)) return {};
     return baseDir;
 }
 
 bool SystemTrayController::installUserSymbolicIcon() {
-    QFile source(QStringLiteral(":/Zalos/assets/icons/zalos-symbolic.svg"));
+    QFile source(QStringLiteral(":/Zalos/assets/icons/" ZALOS_APP_SLUG "-symbolic.svg"));
     if (!source.open(QIODevice::ReadOnly)) return false;
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
                         + QStringLiteral("/icons/hicolor/scalable/apps");
@@ -685,8 +686,8 @@ void SystemTrayController::retranslate() {
     if (m_callSeparator) m_callSeparator->setVisible(active);
 
     if (m_openAction) {
-        m_openAction->setText(m_windowVisible ? L(QStringLiteral("Ẩn Zalos"), QStringLiteral("Hide Zalos"))
-                                              : L(QStringLiteral("Mở Zalos"), QStringLiteral("Open Zalos")));
+        m_openAction->setText(m_windowVisible ? L(QStringLiteral("Ẩn Tin Nhạn"), QStringLiteral("Hide Tin Nhạn"))
+                                              : L(QStringLiteral("Mở Tin Nhạn"), QStringLiteral("Open Tin Nhạn")));
     }
     if (m_markAllReadAction) {
         syncMarkAllReadAction();
@@ -705,8 +706,8 @@ void SystemTrayController::setWindowVisible(bool visible) {
     if (m_windowVisible == visible) return;
     m_windowVisible = visible;
     if (m_openAction) {
-        m_openAction->setText(visible ? L(QStringLiteral("Ẩn Zalos"), QStringLiteral("Hide Zalos"))
-                                      : L(QStringLiteral("Mở Zalos"), QStringLiteral("Open Zalos")));
+        m_openAction->setText(visible ? L(QStringLiteral("Ẩn Tin Nhạn"), QStringLiteral("Hide Tin Nhạn"))
+                                      : L(QStringLiteral("Mở Tin Nhạn"), QStringLiteral("Open Tin Nhạn")));
     }
     notifyMenuChanged();
 }
@@ -722,7 +723,7 @@ void SystemTrayController::setUnreadCount(int count, bool hasMentions, bool mute
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (bus.isConnected()) {
         QDBusMessage signal = QDBusMessage::createSignal(
-            QStringLiteral("/com/canonical/unity/launcherentry/zalos"),
+            QStringLiteral("/com/canonical/unity/launcherentry/" ZALOS_APP_SLUG),
             QStringLiteral("com.canonical.Unity.LauncherEntry"),
             QStringLiteral("Update"));
         QVariantMap properties;
@@ -758,7 +759,7 @@ QStringList SystemTrayController::launcherDesktopFiles() {
         base.replace(unsafeRun, QStringLiteral("-"));
         add(base.remove(edgeDashes));
     }
-    add(QStringLiteral("zalos"));
+    add(QStringLiteral(ZALOS_APP_SLUG));
     return names;
 }
 
@@ -776,7 +777,7 @@ QImage SystemTrayController::dimmedImage(const QImage& source) {
 
 QImage SystemTrayController::symbolicIconImage(const QColor& tint) {
     constexpr int kSize = 64;
-    const QImage mark = QIcon(QStringLiteral(":/Zalos/assets/icons/zalos-symbolic.svg"))
+    const QImage mark = QIcon(QStringLiteral(":/Zalos/assets/icons/" ZALOS_APP_SLUG "-symbolic.svg"))
                             .pixmap(kSize, kSize).toImage().convertToFormat(QImage::Format_ARGB32);
     if (mark.isNull() || mark.size().isEmpty()) return {};
     QImage tinted = mark.convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -871,8 +872,8 @@ void SystemTrayController::refreshIconAndTooltip() {
         }
     }
     QString tip;
-    if (m_offline) tip += L(QStringLiteral("Đang mất kết nối, Zalos sẽ tự kết nối lại\n"),
-                            QStringLiteral("Offline, Zalos will reconnect automatically\n"));
+    if (m_offline) tip += L(QStringLiteral("Đang mất kết nối, Tin Nhạn sẽ tự kết nối lại\n"),
+                            QStringLiteral("Offline, Tin Nhạn will reconnect automatically\n"));
     if (!m_callPhase.isEmpty() && m_callPhase != QLatin1String("ended")) {
         const QString peer = callPeerLabel();
         if (m_callPhase == QLatin1String("incoming")) {
@@ -885,8 +886,8 @@ void SystemTrayController::refreshIconAndTooltip() {
         }
     }
     tip += m_unreadCount > 0
-        ? L(QStringLiteral("Zalos - Có %1 tin nhắn chưa đọc"), QStringLiteral("Zalos - %1 unread messages")).arg(m_unreadCount)
-        : L(QStringLiteral("Zalos - Ứng dụng chat bảo mật cho Linux"), QStringLiteral("Zalos - private chat for Linux"));
+        ? L(QStringLiteral("Tin Nhạn - Có %1 tin nhắn chưa đọc"), QStringLiteral("Tin Nhạn - %1 unread messages")).arg(m_unreadCount)
+        : L(QStringLiteral("Tin Nhạn - Ứng dụng chat bảo mật cho Linux"), QStringLiteral("Tin Nhạn - private chat for Linux"));
     if (m_hasMentions) tip += L(QStringLiteral("\nCó tin nhắn nhắc tên bạn (@)"), QStringLiteral("\nYou were mentioned (@)"));
     if (m_antiPeeking) tip += L(QStringLiteral("\nĐang bật chống nhìn lén"), QStringLiteral("\nAnti-peeking is on"));
     if (m_toolTip != tip) {
@@ -903,7 +904,7 @@ void SystemTrayController::showMessage(const QString& title, const QString& mess
         QStringLiteral("/org/freedesktop/Notifications"),
         QStringLiteral("org.freedesktop.Notifications"),
         QStringLiteral("Notify"));
-    call << QStringLiteral("Zalos") << quint32(0) << QStringLiteral("zalos") << title << message
+    call << QStringLiteral(ZALOS_APP_NAME) << quint32(0) << QStringLiteral(ZALOS_APP_SLUG) << title << message
          << QStringList{} << QVariantMap{} << qint32(3000);
     bus.asyncCall(call);
 }
@@ -913,7 +914,7 @@ QImage SystemTrayController::createBadgeImage(int count, bool hasMentions, bool 
         m_baseImage = symbolicIconImage(m_panelDark ? QColor(QStringLiteral("#FFFFFF")) : QColor(QStringLiteral("#2E3436")));
     }
     if (m_baseImage.isNull()) {
-        QIcon baseIcon(QStringLiteral(":/Zalos/assets/icons/zalos.svg"));
+        QIcon baseIcon(QStringLiteral(":/Zalos/assets/icons/" ZALOS_APP_SLUG ".svg"));
         QImage base = baseIcon.pixmap(64, 64).toImage().convertToFormat(QImage::Format_ARGB32);
         if (base.isNull() || base.size().isEmpty()) {
             base = QImage(64, 64, QImage::Format_ARGB32);

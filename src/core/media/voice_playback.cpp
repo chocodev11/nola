@@ -162,8 +162,8 @@ void VoicePlayback::toggleVoice(const QString& msgId, const QString& url) {
         return;
     }
     if (!m_player && !Platform::MultimediaSupport::available()) {
-        emit notice(localized("Máy này thiếu thành phần phát âm thanh nên chưa phát được tin nhắn thoại. Hãy cập nhật hoặc cài lại Zalos.",
-                              "This computer is missing the playback component, so voice messages can't play. Update or reinstall Zalos."));
+        emit notice(localized("Máy này thiếu thành phần phát âm thanh nên chưa phát được tin nhắn thoại. Hãy cập nhật hoặc cài lại Tin Nhạn.",
+                              "This computer is missing the playback component, so voice messages can't play. Update or reinstall Tin Nhạn."));
         return;
     }
     ensurePlayer();

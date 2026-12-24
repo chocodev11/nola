@@ -2,7 +2,7 @@
 set -eo pipefail
 
 MODE="${1:-address}"
-IMAGE="${ZALOS_TEST_IMAGE:-localhost/zalos-ubuntu:24.04}"
+IMAGE="${ZALOS_TEST_IMAGE:-localhost/tinnhan-ubuntu:24.04}"
 ENGINE="${CONTAINER_ENGINE:-podman}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 

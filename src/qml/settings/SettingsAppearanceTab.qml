@@ -34,7 +34,7 @@ ColumnLayout {
         case "violet": return I18n.t("Tím", "Violet");
         case "brown": return I18n.t("Nâu", "Brown");
         case "gray": return I18n.t("Xám", "Gray");
-        default: return I18n.t("Xanh Zalo", "Zalo Blue");
+        default: return I18n.t("Xanh dương", "Blue");
         }
     }
 
@@ -91,7 +91,7 @@ ColumnLayout {
             spacing: 12
 
             SettingsPreviewOption {
-                label: I18n.t("Zalo Sáng", "Zalo Light")
+                label: I18n.t("Sáng cổ điển", "Classic light")
                 selected: ThemeManager.themeMode === 0
                 objectName: "lightThemeOption"
                 readonly property color lightFrameColor: ThemeManager.lightPreviewSurfaceColor
@@ -143,7 +143,7 @@ ColumnLayout {
             }
 
             SettingsPreviewOption {
-                label: I18n.t("Zalo Tối", "Zalo Dark")
+                label: I18n.t("Tối cổ điển", "Classic dark")
                 selected: ThemeManager.themeMode === 1
                 objectName: "darkThemeOption"
                 readonly property color darkFrameColor: ThemeManager.darkPreviewSurfaceColor
@@ -287,8 +287,8 @@ ColumnLayout {
 
                 ZText {
                     Layout.fillWidth: true
-                    text: variantSection.dark ? I18n.t("Kiểu Zalo Tối", "Zalo Dark style")
-                                              : I18n.t("Kiểu Zalo Sáng", "Zalo Light style")
+                    text: variantSection.dark ? I18n.t("Kiểu tối", "Dark style")
+                                              : I18n.t("Kiểu sáng", "Light style")
                     font.weight: Font.DemiBold
                 }
 
@@ -315,8 +315,8 @@ ColumnLayout {
                                    : I18n.t("Nền trắng ngà ấm áp, đỡ chói mắt",
                                             "Warm ivory background, gentler on the eyes"))
                                 : (variantSection.dark
-                                   ? I18n.t("Màu Zalo Tối nguyên bản", "The original Zalo Dark colors")
-                                   : I18n.t("Màu Zalo Sáng nguyên bản", "The original Zalo Light colors"))))
+                                   ? I18n.t("Màu tối mặc định", "The default dark colors")
+                                   : I18n.t("Màu sáng mặc định", "The default light colors"))))
                 }
 
                 GridLayout {
@@ -649,9 +649,9 @@ ColumnLayout {
 
         SettingsToggleRow {
             objectName: "customWindowFrameRow"
-            title: I18n.t("Dùng khung cửa sổ của Zalos", "Use Zalos window frame")
+            title: I18n.t("Dùng khung cửa sổ của Tin Nhạn", "Use Tin Nhạn window frame")
             subtitle: I18n.t("Tự vẽ thanh tiêu đề và nút điều khiển cửa sổ, bật nếu thiếu thanh tiêu đề",
-                             "Draw Zalos's own title bar and window controls; enable if the window lacks one")
+                             "Draw Tin Nhạn's own title bar and window controls; enable if the window lacks one")
             checked: ZaloClient.customWindowFrame
             onToggled: function(value: bool): void { ZaloClient.customWindowFrame = value; }
         }
@@ -677,8 +677,8 @@ ColumnLayout {
                 ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: I18n.t("Cần khởi động lại Zalos để đổi khung cửa sổ",
-                                 "Restart Zalos to change the window frame")
+                    text: I18n.t("Cần khởi động lại Tin Nhạn để đổi khung cửa sổ",
+                                 "Restart Tin Nhạn to change the window frame")
                     font.pixelSize: Theme.fontSmall
                 }
 

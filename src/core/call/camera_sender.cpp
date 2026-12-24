@@ -4,6 +4,7 @@
 #include "platform/storage_manager.h"
 #include "core/fs/file_utils.h"
 #include "core/media/media_utils.h"
+#include "app_identity.h"
 
 #include <QBuffer>
 #include <QCamera>
@@ -194,7 +195,7 @@ bool CameraSender::encoderAvailable() {
 void CameraSender::ensureEncodeThread() {
     if (m_encodeThread) return;
     m_encodeThread = new QThread(this);
-    m_encodeThread->setObjectName(QStringLiteral("zalos-cam-enc"));
+    m_encodeThread->setObjectName(QStringLiteral(ZALOS_APP_SLUG "-cam-enc"));
     m_encodeWorker = new QObject;
     m_encodeWorker->moveToThread(m_encodeThread);
     connect(m_encodeThread, &QThread::finished, m_encodeWorker, &QObject::deleteLater);
@@ -370,7 +371,7 @@ void CameraSender::startWaylandGrab() {
         args << QStringLiteral("-t") << QStringLiteral("ppm") << QStringLiteral("-");
     } else {
         if (m_grabTempFile.isEmpty()) {
-            m_grabTempFile = Platform::StorageManager::privateTempDir() + QStringLiteral("/zalos_screen_%1.png").arg(qint64(QCoreApplication::applicationPid()));
+            m_grabTempFile = Platform::StorageManager::privateTempDir() + QStringLiteral("/" ZALOS_APP_SLUG "_screen_%1.png").arg(qint64(QCoreApplication::applicationPid()));
         }
         outFile = m_grabTempFile;
         QFile::remove(outFile);

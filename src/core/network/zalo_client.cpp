@@ -708,11 +708,11 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
     connect(m_voiceRecorder, &Media::VoiceRecorder::failed, this, [this](const QString& reason) {
         if (reason == QLatin1String("no_microphone")) emit notice(L("Không tìm thấy micro.", "No microphone found."));
         else if (reason == QLatin1String("no_multimedia"))
-            emit notice(L("Máy này thiếu thành phần ghi âm nên chưa ghi âm được. Hãy cập nhật hoặc cài lại Zalos.",
-                          "This computer is missing the recording component, so recording is unavailable. Update or reinstall Zalos."));
+            emit notice(L("Máy này thiếu thành phần ghi âm nên chưa ghi âm được. Hãy cập nhật hoặc cài lại Tin Nhạn.",
+                          "This computer is missing the recording component, so recording is unavailable. Update or reinstall Tin Nhạn."));
         else if (reason == QLatin1String("no_aac_encoder"))
-            emit notice(L("Máy này chưa lưu được định dạng tin nhắn thoại nên chưa ghi âm được. Hãy cập nhật hoặc cài lại Zalos.",
-                          "This computer can't save the voice message format, so recording is unavailable. Update or reinstall Zalos."));
+            emit notice(L("Máy này chưa lưu được định dạng tin nhắn thoại nên chưa ghi âm được. Hãy cập nhật hoặc cài lại Tin Nhạn.",
+                          "This computer can't save the voice message format, so recording is unavailable. Update or reinstall Tin Nhạn."));
         else {
             emit notice(L("Ghi âm thất bại. Vui lòng thử lại.", "Recording failed. Please try again."));
         }
@@ -1138,7 +1138,6 @@ void ZaloClient::loadSession() {
     m_interfaceScale = normalizeInterfaceScale(settings.value("appearance/interfaceScale", 100).toInt());
     m_customWindowFrame = Platform::WindowFrame::customFrameEnabled();
     m_startupCustomWindowFrame = m_customWindowFrame;
-    m_updates->noteWhatsNewVersion(UpdateController::whatsNewFor(settings.value("settings/lastRunVersion").toString(), appVersion()));
     settings.setValue("settings/lastRunVersion", appVersion());
     const QString savedReaction = settings.value("settings/defaultReaction", "like").toString();
     m_defaultReaction = QStringLiteral("like");
@@ -2255,7 +2254,7 @@ bool ZaloClient::openDeepLink(const QString& url) {
     const DeepLink link = DeepLink::parse(url);
     if (!link.isValid()) {
         if (DeepLink::isLaunchUrl(url))
-            emit notice(L("Zalos chưa mở được loại liên kết Zalo này.", "Zalos can't open this kind of Zalo link yet."));
+            emit notice(L("Tin Nhạn chưa mở được loại liên kết Zalo này.", "Tin Nhạn can't open this kind of Zalo link yet."));
         return false;
     }
     if (!m_isLoggedIn || !m_apiClient->session() || (m_appLock && m_appLock->locked())) {
@@ -2474,8 +2473,8 @@ bool ZaloClient::isRiskyToOpen(const QString& path) {
 bool ZaloClient::openLocalFile(const QString& path) {
     if (isRiskyToOpen(path)) {
         Fs::FileUtils::openLocalPath(QFileInfo(path).absolutePath());
-        emit notice(L("Tệp này có thể chạy chương trình nên Zalos mở thư mục chứa tệp thay vì mở trực tiếp.",
-                      "This file can run programs, so Zalos opened its folder instead of the file."));
+        emit notice(L("Tệp này có thể chạy chương trình nên Tin Nhạn mở thư mục chứa tệp thay vì mở trực tiếp.",
+                      "This file can run programs, so Tin Nhạn opened its folder instead of the file."));
         return true;
     }
     if (Fs::FileUtils::openLocalPath(path)) return true;

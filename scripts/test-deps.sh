@@ -21,25 +21,25 @@ libwayland-egl1 libSM6 libICE6 libpng16-16 libbrotlidec1 libzstd1 krb5 libudev1 
 ZALOS=""
 case "${TARGET}" in
 deb)
-    DEB_FILE=$(ls -v /workspace/dist/zalos_*.ubuntu24.04_amd64.deb 2>/dev/null | tail -n 1)
+    DEB_FILE=$(ls -v /workspace/dist/tinnhan_*.ubuntu24.04_amd64.deb 2>/dev/null | tail -n 1)
     [ -n "${DEB_FILE}" ] || { echo "❌ No .deb in dist/ (podman compose run --rm package-deb)"; exit 1; }
-    cp "${DEB_FILE}" /tmp/zalos.deb
+    cp "${DEB_FILE}" /tmp/tinnhan.deb
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    apt-get install -y -qq --no-install-recommends /tmp/zalos.deb xvfb xauth >/dev/null
-    dpkg -s zalos | grep -E '^(Version|Depends|Recommends)'
-    ZALOS=/usr/bin/zalos
+    apt-get install -y -qq --no-install-recommends /tmp/tinnhan.deb xvfb xauth >/dev/null
+    dpkg -s tinnhan | grep -E '^(Version|Depends|Recommends)'
+    ZALOS=/usr/bin/tinnhan
     ;;
 rpm)
-    RPM_FILE=$(ls -v /workspace/dist/zalos-*.x86_64.rpm 2>/dev/null | tail -n 1)
+    RPM_FILE=$(ls -v /workspace/dist/tinnhan-*.x86_64.rpm 2>/dev/null | tail -n 1)
     [ -n "${RPM_FILE}" ] || { echo "❌ No RPM in dist/ (podman compose run --rm package-rpm)"; exit 1; }
     dnf install -y -q --setopt=fastestmirror=True --setopt=zchunk=False --setopt=install_weak_deps=False "${RPM_FILE}" xorg-x11-server-Xvfb xorg-x11-xauth >/dev/null \
         || { dnf clean all -q && dnf install -y -q --setopt=fastestmirror=True --setopt=zchunk=False --setopt=install_weak_deps=False "${RPM_FILE}" xorg-x11-server-Xvfb xorg-x11-xauth >/dev/null; }
-    rpm -q --requires zalos | grep -v '^rpmlib' | tr '\n' ' '; echo
-    ZALOS=/usr/bin/zalos
+    rpm -q --requires tinnhan | grep -v '^rpmlib' | tr '\n' ' '; echo
+    ZALOS=/usr/bin/tinnhan
     ;;
 appimage)
-    APPIMAGE_FILE=$(ls -v /workspace/dist/Zalos-*-x86_64.AppImage 2>/dev/null | tail -n 1)
+    APPIMAGE_FILE=$(ls -v /workspace/dist/TinNhan-*-x86_64.AppImage 2>/dev/null | tail -n 1)
     [ -n "${APPIMAGE_FILE}" ] || { echo "❌ No AppImage in dist/ (podman compose run --rm package-appimage)"; exit 1; }
     case "${ID}" in
     ubuntu|debian)
@@ -63,7 +63,7 @@ if [ "${TARGET}" != "appimage" ]; then
     [ -z "${MISSING}" ] || { echo "❌ missing libraries:"; echo "${MISSING}"; exit 1; }
 fi
 
-export HOME=/tmp/zalos-home
+export HOME=/tmp/tinnhan-home
 mkdir -p "${HOME}"
 Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 &
 XVFB_PID=$!
@@ -71,7 +71,7 @@ trap 'kill ${XVFB_PID} 2>/dev/null || true' EXIT
 sleep 1
 export DISPLAY=:99 QT_QPA_PLATFORM=xcb
 
-echo "==> zalos --check-deps"
+echo "==> tinnhan --check-deps"
 set +e
 REPORT=$("${ZALOS}" --check-deps 2>&1)
 RC=$?
@@ -83,7 +83,7 @@ if [ "${TARGET}" = "appimage" ] || [ "${TARGET}" = "deb" ] || [ "${TARGET}" = "r
     echo "${REPORT}" | grep -Eq '^qt +6\.12\.1.*\(bundled\)' || { echo "❌ expected bundled Qt 6.12.1"; exit 1; }
 fi
 
-echo "==> zalos --test-gui"
+echo "==> tinnhan --test-gui"
 set +e
 OUT=$("${ZALOS}" --test-gui 2>&1)
 RC=$?

@@ -348,7 +348,7 @@ private slots:
         QCOMPARE(MediaUtils::timestampedFileName(QStringLiteral("photo.sample.jpg"), when),
                  QStringLiteral("photo.sample_20260304_050607.jpg"));
         QCOMPARE(MediaUtils::timestampedFileName(QStringLiteral("noext"), when), QStringLiteral("noext_20260304_050607"));
-        QCOMPARE(MediaUtils::timestampedFileName(QStringLiteral("  "), when), QStringLiteral("zalos_20260304_050607"));
+        QCOMPARE(MediaUtils::timestampedFileName(QStringLiteral("  "), when), QStringLiteral("tinnhan_20260304_050607"));
 
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -430,7 +430,7 @@ private slots:
         reply->deleteLater();
     }
 
-    void testMonochromeTrayIconIsTintedZMark() {
+    void testMonochromeTrayIconIsTintedMark() {
         const QColor tint(QStringLiteral("#123456"));
         const QImage icon = Zalos::Core::Platform::SystemTrayController::symbolicIconImage(tint);
         QVERIFY(!icon.isNull());
@@ -438,14 +438,14 @@ private slots:
         QCOMPARE(icon.pixelColor(0, 0).alpha(), 0);
         QCOMPARE(icon.pixelColor(63, 63).alpha(), 0);
         QCOMPARE(icon.pixelColor(2, 32).alpha(), 0);
-        QCOMPARE(icon.pixelColor(32, 9).alpha(), 255);
-        QCOMPARE(icon.pixelColor(32, 14).alpha(), 255);
-        QCOMPARE(icon.pixelColor(28, 32).alpha(), 255);
-        QCOMPARE(icon.pixelColor(32, 50).alpha(), 255);
-        QCOMPARE(icon.pixelColor(32, 55).alpha(), 255);
-        QCOMPARE(icon.pixelColor(32, 11).alpha(), 0);
-        QCOMPARE(icon.pixelColor(32, 52).alpha(), 0);
-        QCOMPARE(icon.pixelColor(13, 24).alpha(), 0);
+        QCOMPARE(icon.pixelColor(40, 32).alpha(), 255);
+        QCOMPARE(icon.pixelColor(32, 30).alpha(), 255);
+        QCOMPARE(icon.pixelColor(36, 34).alpha(), 255);
+        QCOMPARE(icon.pixelColor(48, 18).alpha(), 255);
+        QCOMPARE(icon.pixelColor(20, 46).alpha(), 255);
+        QCOMPARE(icon.pixelColor(32, 9).alpha(), 0);
+        QCOMPARE(icon.pixelColor(32, 50).alpha(), 0);
+        QCOMPARE(icon.pixelColor(52, 50).alpha(), 0);
         int opaque = 0;
         for (int y = 0; y < icon.height(); ++y) {
             for (int x = 0; x < icon.width(); ++x) {
@@ -492,8 +492,8 @@ private slots:
         env.insert("LD_LIBRARY_PATH", "/tmp/.mount_fixture/usr/lib/qt6-fallback/lib:/tmp/.mount_fixture/usr/lib:/usr/local/lib");
         env.insert("PATH", "/tmp/.mount_fixture/usr/bin:/usr/bin");
         env.insert("XDG_DATA_DIRS", "/tmp/.mount_fixture/usr/share:/usr/share");
-        env.insert("QT_PLUGIN_PATH", "/usr/lib/zalos/qt6/plugins");
-        env.insert("QML_IMPORT_PATH", "/usr/lib/zalos/qt6/qml");
+        env.insert("QT_PLUGIN_PATH", "/usr/lib/tinnhan/qt6/plugins");
+        env.insert("QML_IMPORT_PATH", "/usr/lib/tinnhan/qt6/qml");
         env.insert("GLIBC_TUNABLES", "glibc.malloc.arena_max=2");
         env.insert("ZALOS_BUNDLED_QT", "1");
         env.insert("HOME", "/home/fixture");
@@ -506,7 +506,7 @@ private slots:
             QVERIFY2(!out.contains(QString::fromLatin1(key)), key);
 
         QProcessEnvironment deb;
-        deb.insert("LD_LIBRARY_PATH", "/usr/lib/zalos/qt6/lib");
+        deb.insert("LD_LIBRARY_PATH", "/usr/lib/tinnhan/qt6/lib");
         const QProcessEnvironment debOut = Zalos::Core::Fs::FileUtils::launchEnvironment(deb);
         QVERIFY(!debOut.contains("LD_LIBRARY_PATH"));
         QVERIFY(!debOut.value("PATH").isEmpty());

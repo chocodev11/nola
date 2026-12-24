@@ -5,7 +5,7 @@ WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
 . "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
 
 zalos_banner
-echo "❄️ Testing Zalos on Nix / NixOS Container"
+echo "❄️ Testing TinNhan on Nix / NixOS Container"
 zalos_banner
 
 cd "${WORKSPACE_DIR}"
@@ -23,21 +23,21 @@ echo "==> Validating Nix flake definition (flake.nix)..."
 nix flake metadata
 nix flake show
 
-echo "==> Building Zalos via Nix Flake (nix build .#default)..."
+echo "==> Building TinNhan via Nix Flake (nix build .#default)..."
 nix build .#default -o /tmp/nix-result
 
 echo "==> Verifying Nix store output..."
-NIX_BIN=$(readlink -f /tmp/nix-result/bin/zalos)
+NIX_BIN=$(readlink -f /tmp/nix-result/bin/tinnhan)
 echo "Resolved binary in /nix/store: ${NIX_BIN}"
-test -x /tmp/nix-result/bin/zalos || { echo "❌ Missing executable /bin/zalos!"; exit 1; }
-test -f /tmp/nix-result/share/applications/zalos.desktop || { echo "❌ Missing zalos.desktop!"; exit 1; }
-test -f /tmp/nix-result/share/icons/hicolor/scalable/apps/zalos.svg || { echo "❌ Missing zalos.svg!"; exit 1; }
+test -x /tmp/nix-result/bin/tinnhan || { echo "❌ Missing executable /bin/tinnhan!"; exit 1; }
+test -f /tmp/nix-result/share/applications/tinnhan.desktop || { echo "❌ Missing tinnhan.desktop!"; exit 1; }
+test -f /tmp/nix-result/share/icons/hicolor/scalable/apps/tinnhan.svg || { echo "❌ Missing tinnhan.svg!"; exit 1; }
 
 echo "==> Verifying Qt6 environment wrap script..."
-head -n 20 /tmp/nix-result/bin/zalos
+head -n 20 /tmp/nix-result/bin/tinnhan
 
 echo "==> Running command line parser check (--help)..."
-QT_QPA_PLATFORM=offscreen /tmp/nix-result/bin/zalos --help
+QT_QPA_PLATFORM=offscreen /tmp/nix-result/bin/tinnhan --help
 
 zalos_banner
 echo "✅ Nix / NixOS Package Build & Verification Passed!"

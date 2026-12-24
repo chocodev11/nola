@@ -1,4 +1,5 @@
 #include "curl_reply.h"
+#include "app_identity.h"
 
 #include "proxy_resolver.h"
 
@@ -43,7 +44,7 @@ struct TransferPool {
     TransferPool() {
         pool.setMaxThreadCount(kMaxTransferThreads);
         pool.setExpiryTimeout(30000);
-        pool.setObjectName(QStringLiteral("zalos-curl"));
+        pool.setObjectName(QStringLiteral(ZALOS_APP_SLUG "-curl"));
     }
     ~TransferPool() {
         g_shuttingDown.store(true);

@@ -1,6 +1,7 @@
 #include "theme_manager.h"
 #include "theme_manager_p.h"
 #include "app_settings.h"
+#include "app_identity.h"
 
 #include <QGuiApplication>
 #include <QFont>
@@ -26,12 +27,12 @@ QString& cachedEmojiFallbackFamily() {
 QString findBundledFontPath(const QString& fileName) {
     const QString appDir = QCoreApplication::applicationDirPath();
     QStringList candidates{
-        appDir + QStringLiteral("/../share/zalos/fonts/") + fileName,
+        appDir + QStringLiteral("/../share/" ZALOS_APP_SLUG "/fonts/") + fileName,
         appDir + QStringLiteral("/assets/fonts/") + fileName,
         appDir + QStringLiteral("/../assets/fonts/") + fileName,
     };
     const QString located = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
-                                                   QStringLiteral("zalos/fonts/") + fileName);
+                                                   QStringLiteral(ZALOS_APP_SLUG "/fonts/") + fileName);
     if (!located.isEmpty()) candidates << located;
 #ifdef ZALOS_SOURCE_DIR
     candidates << QStringLiteral(ZALOS_SOURCE_DIR "/assets/fonts/") + fileName;

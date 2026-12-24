@@ -1,4 +1,5 @@
 #include "media_controls.h"
+#include "app_identity.h"
 
 #include <QDBusConnection>
 #include <QDBusObjectPath>
@@ -9,7 +10,7 @@ namespace Zalos::Core::Platform {
 
 namespace {
 
-const QString kServiceName = QStringLiteral("org.mpris.MediaPlayer2.zalos");
+const QString kServiceName = QStringLiteral("org.mpris.MediaPlayer2." ZALOS_APP_SLUG);
 const QString kObjectPath = QStringLiteral("/org/mpris/MediaPlayer2");
 const QString kPropertiesInterface = QStringLiteral("org.freedesktop.DBus.Properties");
 const QString kPlayerInterface = QStringLiteral("org.mpris.MediaPlayer2.Player");
@@ -25,7 +26,7 @@ MediaControls* ownerOf(QObject* adaptor) {
 MprisRootAdaptor::MprisRootAdaptor(MediaControls* owner) : QDBusAbstractAdaptor(owner) {}
 
 QString MprisRootAdaptor::identity() const {
-    return QStringLiteral("Zalos");
+    return QStringLiteral(ZALOS_APP_NAME);
 }
 
 QString MprisRootAdaptor::desktopEntry() const {

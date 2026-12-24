@@ -1,0 +1,22 @@
+#pragma once
+
+#define ZALOS_APP_NAME "@APP_NAME@"
+#define ZALOS_APP_ASCII_NAME "@APP_ASCII_NAME@"
+#define ZALOS_APP_SLUG "@APP_SLUG@"
+#define ZALOS_APP_ID "@APP_ID@"
+
+#include <QCoreApplication>
+#include <QString>
+
+namespace Zalos::Core {
+
+inline void applyAppIdentity() {
+    QCoreApplication::setOrganizationName(QStringLiteral(ZALOS_APP_ASCII_NAME));
+    QCoreApplication::setApplicationName(QStringLiteral(ZALOS_APP_ASCII_NAME));
+}
+
+inline QString desktopFileId(bool flatpak) {
+    return flatpak ? QStringLiteral(ZALOS_APP_ID) : QStringLiteral(ZALOS_APP_SLUG);
+}
+
+}

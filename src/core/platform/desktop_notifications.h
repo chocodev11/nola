@@ -6,6 +6,7 @@
 #include <QPair>
 #include <QString>
 #include <QStringList>
+#include "app_identity.h"
 
 namespace Zalos::Core::Platform {
 
@@ -15,7 +16,7 @@ public:
     struct Request {
         QString title;
         QString body;
-        QString icon = QStringLiteral("zalos");
+        QString icon = QStringLiteral(ZALOS_APP_SLUG);
         QString category;
         QList<QPair<QString, QString>> actions;
         bool inlineReply = false;

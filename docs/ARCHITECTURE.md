@@ -1,8 +1,8 @@
 # Architecture
 
-Zalos is a native Linux client for Zalo, written in C++20 with Qt 6 and QML. A C++ core talks to Zalo's servers and
-keeps local data, and QML draws the interface on top of it. Calls run in two helper processes, `zalos-call` and
-`zalos-call-audio`, which start with a call and exit when it ends. This page maps the source tree so a contributor
+Tin Nhạn is a native Linux client for Zalo, written in C++20 with Qt 6 and QML. A C++ core talks to Zalo's servers and
+keeps local data, and QML draws the interface on top of it. Calls run in two helper processes, `tinnhan-call` and
+`tinnhan-call-audio`, which start with a call and exit when it ends. This page maps the source tree so a contributor
 can find the right place for a change. Build and test steps are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Source map
@@ -21,7 +21,7 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 | `src/core/platform/` | Desktop integration: tray icon (StatusNotifierItem), notifications, XDG portals for file dialogs, screen capture and background mode, theme and font detection, printing, and the media-controls bus. |
 | `src/core/views/` | View-model objects that QML binds to, including typed per-row views (`map_views.h`) that read one list row each. |
 | `src/qml/` | Interface: `auth`, `call`, `chat`, `sidebar`, `settings`, `modals`, and `common` (shared controls and the `I18n` helper). |
-| `engines/zcall-cpp/` | Call engine programs `zalos-call` (signalling and media transport) and `zalos-call-audio` (audio), their tests, and vendored Opus. |
+| `engines/zcall-cpp/` | Call engine programs `tinnhan-call` (signalling and media transport) and `tinnhan-call-audio` (audio), their tests, and vendored Opus. |
 | `packaging/` | Per-format build scripts and images: AppImage, `.deb`, `.rpm`, Nix, Flatpak and Snap. |
 | `scripts/` | Release helpers, package test drivers and the version bump script. |
 | `tests/` | Qt Test suites for the app. `engines/zcall-cpp/tests/` holds the call engine tests. |
@@ -35,20 +35,14 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
   interface is compiled this way.
 - **Bundled runtime.** The AppImage, `.deb` and `.rpm` packages ship their own Qt 6 runtime, so they do not depend on
   the system's Qt packages.
-- **Downloads through libcurl.** Pictures, files, link previews and update downloads go through libcurl, loaded at
+- **Downloads through libcurl.** Pictures, files, and link previews go through libcurl, loaded at
   run time, instead of Qt's HTTPS code, so a server with a broken certificate gives a normal download error instead of
   crashing the app. Requests to Zalo's own API stay on Qt; without libcurl everything falls back to Qt.
 - **Freedesktop integration.** Tray, notifications, file dialogs, screen capture and background start use the
   standard D-Bus interfaces and XDG portals, so the app follows the desktop's own look and sandbox rules.
-- **Local data only.** Zalos has no servers of its own. The session and the message database stay on the user's
-  computer. The app connects to Zalo, to GitHub for update checks, and to map providers for location previews.
+- **Local data only.** Tin Nhạn has no servers of its own. The session and the message database stay on the user's
+  computer. The app connects to Zalo and to map providers for location previews.
 - **Honest features.** Features that cannot be verified against a live account are labelled as such in the interface
   and in the documentation.
 - **Containerised builds.** Builds and tests run inside Docker or Podman containers, so results do not depend on the
   host distribution.
-
-## Release flow
-
-A pushed `v*` tag starts the packaging pipeline in `.github/workflows/ci.yml`. It builds the packages for x86_64 and
-aarch64, publishes them with `SHA256SUMS` to a GitHub Release, and updates the APT and RPM repositories and the Snap
-store.

@@ -1,6 +1,6 @@
-# Contributing to Zalos
+# Contributing to Tin Nhạn
 
-Thank you for your interest in contributing to **Zalos**! Contributions from the community are welcome.
+Thank you for your interest in contributing to **Tin Nhạn**! Contributions from the community are welcome.
 
 ---
 
@@ -13,19 +13,19 @@ its terms.
 
 ## 🛠️ Development setup
 
-Builds and tests run inside containers, so you do not install a toolchain on your host. This keeps results
-reproducible across distributions.
+The containers below keep results reproducible across distributions. A native CMake and Ninja build with the Qt
+development packages works too.
 
 You need:
 - Git
 - Docker or Podman, with the Compose plugin (`docker compose` or `podman compose`)
 
 ```bash
-git clone https://github.com/cpfriend1721994/zalos.git
-cd zalos
+git clone <URL of this repository> tinnhan
+cd tinnhan
 ```
 
-Run all builds and tests through Compose. Do not run `cmake`, `make`, `ctest` or the app binary on your host.
+Run builds and tests through Compose:
 
 ```bash
 docker compose run --rm build       # compile the app and the tests
@@ -42,9 +42,9 @@ Replace `docker` with `podman` if you use Podman.
 ### Reporting bugs
 Before filing an issue, search the existing GitHub issues. The bug report template asks for:
 
-- Zalos version, package type (AppImage, `.deb`, `.rpm`, Snap, Nix or source) and how you installed it.
+- Tin Nhạn version, package type (AppImage, `.deb`, `.rpm`, Snap, Nix or source) and how you installed it.
 - Operating system, desktop environment and display server (Wayland or X11, from `echo $XDG_SESSION_TYPE`).
-- Steps to reproduce, and the output of `zalos --debug` (see the template for the exact steps).
+- Steps to reproduce, and the output of `tinnhan --debug` (see the template for the exact steps).
 - Never attach your session file, phone number, passwords or private messages.
 
 ### Suggesting features

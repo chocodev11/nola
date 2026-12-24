@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtQml/qqmlregistration.h>
+#include "app_identity.h"
 
 class QQmlEngine;
 class QJSEngine;
@@ -103,8 +104,8 @@ class StatusNotifierAdaptor : public QDBusAbstractAdaptor {
 public:
     explicit StatusNotifierAdaptor(SystemTrayController* owner);
     QString category() const { return QStringLiteral("Communications"); }
-    QString id() const { return QStringLiteral("zalos"); }
-    QString title() const { return QStringLiteral("Zalos"); }
+    QString id() const { return QStringLiteral(ZALOS_APP_SLUG); }
+    QString title() const { return QStringLiteral(ZALOS_APP_NAME); }
     QString status() const { return QStringLiteral("Active"); }
     quint32 windowId() const { return 0; }
     bool itemIsMenu() const { return false; }
@@ -198,7 +199,7 @@ public:
     static QImage symbolicIconImage(const QColor& tint);
     static QString installSymbolicIcon(const QString& baseDir);
     static bool installUserSymbolicIcon();
-    static constexpr const char* kSymbolicIconName = "zalos-symbolic";
+    static constexpr const char* kSymbolicIconName = ZALOS_APP_SLUG "-symbolic";
     void setIconAppearance(bool monochrome, bool panelDark);
     void setAntiPeeking(bool on);
     void setHideStrangers(bool on);
