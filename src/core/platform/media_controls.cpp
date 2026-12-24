@@ -1,4 +1,5 @@
 #include "media_controls.h"
+#include "media_controls_dbus_p.h"
 
 #include <QDBusConnection>
 #include <QDBusObjectPath>

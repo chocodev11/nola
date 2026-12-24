@@ -1,7 +1,13 @@
 cmake_minimum_required(VERSION 3.22)
 project(zalos VERSION 1.7.1 LANGUAGES C CXX)
+if(UNIX AND NOT APPLE)
+    set(ZALOS_LINUX ON)
+else()
+    set(ZALOS_LINUX OFF)
+endif()
 option(BUILD_TESTING "Build unit tests" ON)
-option(ZALOS_USE_MIMALLOC "Embed static mimalloc allocator in zalos" ON)
+option(ZALOS_USE_MIMALLOC "Embed static mimalloc allocator in zalos" ${ZALOS_LINUX})
+option(ZALOS_WITH_CALLS "Build the call engine and Wayland screen sharing" ${ZALOS_LINUX})
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
 option(ZALOS_COVERAGE "Instrument every target for gcov coverage" OFF)
 set(ZALOS_PGO_MODE "OFF" CACHE STRING "Profile-Guided Optimization mode: OFF, GENERATE, or USE")
@@ -35,8 +41,12 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     if(CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo)$")
         add_compile_options(-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2)
     endif()
-    add_link_options(-Wl,--gc-sections)
-    find_program(ZALOS_MOLD_LINKER mold)
+    if(NOT APPLE)
+        add_link_options(-Wl,--gc-sections)
+    endif()
+    if(ZALOS_LINUX)
+        find_program(ZALOS_MOLD_LINKER mold)
+    endif()
     if(ZALOS_MOLD_LINKER)
         include(CheckLinkerFlag)
         check_linker_flag(CXX "-fuse-ld=mold" zalos_mold_ok)
@@ -44,7 +54,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
             add_link_options(-fuse-ld=mold)
         endif()
     endif()
-    if(BUILD_TESTING AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+    if(BUILD_TESTING AND CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT APPLE)
         foreach(lang C CXX)
             set(CMAKE_${lang}_ARCHIVE_CREATE "<CMAKE_AR> qc --thin <TARGET> <LINK_FLAGS> <OBJECTS>")
             set(CMAKE_${lang}_ARCHIVE_APPEND "<CMAKE_AR> q --thin <TARGET> <LINK_FLAGS> <OBJECTS>")
@@ -69,10 +79,12 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
     Quick
     QuickTemplates2
     Network
-    DBus
     Svg
     Multimedia
 )
+if(ZALOS_LINUX)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS DBus)
+endif()
 qt_standard_project_setup()
 
 find_package(OpenSSL REQUIRED)
@@ -112,8 +124,6 @@ set(ZALOS_COMMON_SOURCES
     src/core/call/h264_codec.cpp
     src/core/call/peer_video.h
     src/core/call/peer_video.cpp
-    src/core/call/portal_screen_cast.h
-    src/core/call/portal_screen_cast.cpp
     src/core/platform/single_instance.h
     src/core/platform/single_instance.cpp
     src/core/platform/memory_tuning.h
@@ -141,13 +151,9 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/app_lock.h
     src/core/platform/app_lock.cpp
     src/core/platform/portal_request.h
-    src/core/platform/portal_request.cpp
     src/core/platform/background_portal.h
-    src/core/platform/background_portal.cpp
     src/core/platform/print_portal.h
-    src/core/platform/print_portal.cpp
     src/core/platform/media_controls.h
-    src/core/platform/media_controls.cpp
     src/core/platform/storage_manager.h
     src/core/platform/storage_manager.cpp
     src/core/platform/app_settings.h
@@ -250,7 +256,6 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/browser_session_reader.h
     src/core/platform/browser_session_reader.cpp
     src/core/platform/system_tray.h
-    src/core/platform/system_tray.cpp
     src/core/platform/sound_engine.h
     src/core/platform/sound_engine.cpp
     src/core/platform/render_profile.cpp
@@ -267,6 +272,31 @@ set(ZALOS_COMMON_SOURCES
     src/core/offline/pc_backup.h
     src/core/offline/pc_backup.cpp
 )
+
+if(ZALOS_LINUX)
+    list(APPEND ZALOS_COMMON_SOURCES
+        src/core/platform/portal_request.cpp
+        src/core/platform/background_portal.cpp
+        src/core/platform/print_portal.cpp
+        src/core/platform/media_controls_dbus_p.h
+        src/core/platform/media_controls.cpp
+        src/core/platform/system_tray_dbus_p.h
+        src/core/platform/system_tray.cpp
+    )
+    set(ZALOS_PLATFORM_APP_SOURCES
+        src/core/platform/theme_system.cpp
+    )
+elseif(WIN32)
+    set(ZALOS_PLATFORM_APP_SOURCES)
+elseif(APPLE)
+    set(ZALOS_PLATFORM_APP_SOURCES)
+endif()
+if(ZALOS_WITH_CALLS)
+    list(APPEND ZALOS_COMMON_SOURCES
+        src/core/call/portal_screen_cast.h
+        src/core/call/portal_screen_cast.cpp
+    )
+endif()
 
 option(ZALOS_SYSTEM_YYJSON "Link against the system yyjson (0.8.0 or newer) instead of the bundled 0.13.0" OFF)
 if(ZALOS_SYSTEM_YYJSON)
@@ -348,7 +378,6 @@ target_link_libraries(zalos_core_common PUBLIC
     Qt6::Quick
     Qt6::QuickTemplates2
     Qt6::Network
-    Qt6::DBus
     Qt6::Svg
     Qt6::Multimedia
     OpenSSL::Crypto
@@ -358,6 +387,12 @@ target_link_libraries(zalos_core_common PUBLIC
     ${ZALOS_YYJSON_TARGET}
     ${CMAKE_DL_LIBS}
 )
+if(ZALOS_LINUX)
+    target_link_libraries(zalos_core_common PUBLIC Qt6::DBus)
+endif()
+if(ZALOS_WITH_CALLS)
+    target_compile_definitions(zalos_core_common PUBLIC ZALOS_WITH_CALLS)
+endif()
 
 set(ZALOS_APP_SOURCES
     src/core/call/call_bridge.h
@@ -426,7 +461,6 @@ set(ZALOS_APP_SOURCES
     src/core/platform/theme_manager_p.h
     src/core/platform/theme_palette.cpp
     src/core/platform/theme_fonts.cpp
-    src/core/platform/theme_system.cpp
     src/core/platform/text_utils.cpp
     src/core/platform/popup_placement.cpp
     src/core/platform/variant_roles.cpp
@@ -444,7 +478,7 @@ set(ZALOS_APP_SOURCES
     src/core/platform/qml_singletons.h
 )
 
-qt_add_library(zalos_app STATIC ${ZALOS_APP_SOURCES})
+qt_add_library(zalos_app STATIC ${ZALOS_APP_SOURCES} ${ZALOS_PLATFORM_APP_SOURCES})
 set_target_properties(zalos_app PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos_app PRIVATE $<$<CONFIG:Release>:-Os>)
@@ -719,7 +753,7 @@ target_include_directories(zalos_app PUBLIC
 )
 target_compile_definitions(zalos_app PUBLIC ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
     ZALOS_APP_VERSION="${PROJECT_VERSION}")
-if(BUILD_TESTING)
+if(BUILD_TESTING AND ZALOS_WITH_CALLS)
     target_compile_definitions(zalos_app PUBLIC ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
 endif()
 target_precompile_headers(zalos_app PRIVATE src/core/pch.h)
@@ -773,12 +807,14 @@ install(TARGETS zalos
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
-set(ZCALL_BUILD_TESTS ${BUILD_TESTING} CACHE BOOL "" FORCE)
-add_subdirectory(engines/zcall-cpp)
-add_custom_target(zalos_call_audio_beside_engine ALL
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:zalos-call-audio> $<TARGET_FILE_DIR:zalos-call>
-    DEPENDS zalos-call zalos-call-audio
-    VERBATIM)
+if(ZALOS_WITH_CALLS)
+    set(ZCALL_BUILD_TESTS ${BUILD_TESTING} CACHE BOOL "" FORCE)
+    add_subdirectory(engines/zcall-cpp)
+    add_custom_target(zalos_call_audio_beside_engine ALL
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:zalos-call-audio> $<TARGET_FILE_DIR:zalos-call>
+        DEPENDS zalos-call zalos-call-audio
+        VERBATIM)
+endif()
 
 install(FILES assets/zalos.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
@@ -829,8 +865,10 @@ if(BUILD_TESTING)
             target_compile_definitions(${name} PRIVATE
                 ZALOS_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}"
                 ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
-                ZALOS_APP_VERSION="${PROJECT_VERSION}"
-                ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
+                ZALOS_APP_VERSION="${PROJECT_VERSION}")
+            if(ZALOS_WITH_CALLS)
+                target_compile_definitions(${name} PRIVATE ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
+            endif()
         endif()
         add_test(NAME ${name} COMMAND ${name})
     endfunction()
@@ -849,7 +887,11 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_message_translator NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network Qt6::Qml)
     zalos_add_unit_test(test_sync_v2 APP_DEFINES LIBS OpenSSL::Crypto PkgConfig::ZSTD)
 
-    foreach(zalos_test IN ITEMS test_pc_transfer test_e2e test_qr_login test_mpris_bus test_fuzz test_spec)
+    set(zalos_app_tests test_pc_transfer test_e2e test_qr_login test_fuzz test_spec)
+    if(ZALOS_LINUX)
+        list(APPEND zalos_app_tests test_mpris_bus)
+    endif()
+    foreach(zalos_test IN LISTS zalos_app_tests)
         add_executable(${zalos_test} tests/${zalos_test}.cpp)
         target_link_libraries(${zalos_test} PRIVATE zalos_test_pch)
         target_precompile_headers(${zalos_test} REUSE_FROM zalos_test_pch)
@@ -857,7 +899,9 @@ if(BUILD_TESTING)
     add_test(NAME test_pc_transfer COMMAND test_pc_transfer)
     add_test(NAME test_e2e COMMAND test_e2e)
     add_test(NAME test_qr_login COMMAND test_qr_login)
-    add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
+    if(ZALOS_LINUX)
+        add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
+    endif()
     add_test(NAME test_fuzz COMMAND test_fuzz)
     add_test(NAME test_spec COMMAND test_spec)
     zalos_add_unit_test(test_ws_codec NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)

@@ -14,7 +14,6 @@ class QJSEngine;
 #include <QString>
 #include <QStringList>
 #include <QVariant>
-#include <QDBusVariant>
 #include <QFileSystemWatcher>
 #include <QTimer>
 
@@ -417,7 +416,7 @@ public slots:
     void detectGnomeOrPortalTheme();
     void detectSystemAccentColor();
     void onPortalSettingChanged(const QString& ns, const QString& key);
-    void onPortalSettingChanged(const QString& ns, const QString& key, const QDBusVariant& value);
+    void onPortalSettingChanged(const QString& ns, const QString& key, const QVariant& value);
 
 private:
     void initSystemThemeDetection();

@@ -1,4 +1,5 @@
 #include "system_tray.h"
+#include "system_tray_dbus_p.h"
 #include "fs/file_utils.h"
 
 #include <QCoreApplication>
