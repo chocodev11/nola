@@ -345,10 +345,10 @@ void ZaloClient::probeVulkanSupport() {
 
 void ZaloClient::showRendererFallbackNotice(const QString& kind) {
     showNotice(kind == QLatin1String("crash")
-                   ? L("Lần trước Tin Nhạn gặp sự cố khi vẽ bằng card đồ họa nên đã chuyển về chế độ thường (không dùng GPU).",
-                       "Tin Nhạn ran into a problem drawing with the graphics card last time, so it switched back to normal mode (no GPU).")
-                   : L("Máy này không dùng được Vulkan nên Tin Nhạn đã chuyển về chế độ thường (không dùng GPU).",
-                       "Vulkan is not available on this machine, so Tin Nhạn switched back to normal mode (no GPU)."));
+                   ? L("Lần trước Ríu Rít gặp sự cố khi vẽ bằng card đồ họa nên đã chuyển về chế độ thường (không dùng GPU).",
+                       "Ríu Rít ran into a problem drawing with the graphics card last time, so it switched back to normal mode (no GPU).")
+                   : L("Máy này không dùng được Vulkan nên Ríu Rít đã chuyển về chế độ thường (không dùng GPU).",
+                       "Vulkan is not available on this machine, so Ríu Rít switched back to normal mode (no GPU)."));
 }
 
 bool ZaloClient::defaultReactionIsCustom() const {
@@ -571,14 +571,14 @@ void ZaloClient::setStartWithSystem(bool val) {
                 const bool wanted = Platform::AppSettings::value("settings/flatpakAutostartWanted", false).toBool();
                 Platform::AppSettings::setValue("settings/flatpakAutostart", ok && autostart);
                 if (wanted && !(ok && autostart)) {
-                    emit notice(ok ? L("Hệ thống chưa cho phép Tin Nhạn khởi động cùng máy.", "The system didn't allow Tin Nhạn to start at login.")
-                                   : L("Máy này chưa hỗ trợ cho Tin Nhạn khởi động cùng hệ thống.", "Starting Tin Nhạn at login isn't available on this computer."));
+                    emit notice(ok ? L("Hệ thống chưa cho phép Ríu Rít khởi động cùng máy.", "The system didn't allow Ríu Rít to start at login.")
+                                   : L("Máy này chưa hỗ trợ cho Ríu Rít khởi động cùng hệ thống.", "Starting Ríu Rít at login isn't available on this computer."));
                 }
                 emit settingsChanged();
             });
         }
         Platform::AppSettings::setValue("settings/flatpakAutostartWanted", val);
-        m_backgroundPortal->requestAutostart(val, L("Mở Tin Nhạn khi đăng nhập để nhận tin nhắn", "Open Tin Nhạn at login to receive messages"));
+        m_backgroundPortal->requestAutostart(val, L("Mở Ríu Rít khi đăng nhập để nhận tin nhắn", "Open Ríu Rít at login to receive messages"));
         return;
     }
     const QString path = autostartFilePath();
@@ -595,7 +595,7 @@ void ZaloClient::setStartWithSystem(bool val) {
             emit notice(L("Không tạo được mục khởi động cùng hệ thống.", "Couldn't create the autostart entry."));
             return;
         }
-        file.write(QStringLiteral("[Desktop Entry]\nType=Application\nName=Tin Nhạn\nComment=Zalo cho Linux\n"
+        file.write(QStringLiteral("[Desktop Entry]\nType=Application\nName=Ríu Rít\nComment=Zalo cho Linux\n"
                                   "Exec=%1 --autostart\nIcon=" ZALOS_APP_SLUG "\nTerminal=false\nStartupNotify=false\n"
                                   "X-GNOME-Autostart-enabled=true\n").arg(Platform::desktopEntryExecQuote(exe)).toUtf8());
     }

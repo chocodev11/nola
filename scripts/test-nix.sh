@@ -5,7 +5,7 @@ WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
 . "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
 
 zalos_banner
-echo "❄️ Testing TinNhan on Nix / NixOS Container"
+echo "❄️ Testing RiuRit on Nix / NixOS Container"
 zalos_banner
 
 cd "${WORKSPACE_DIR}"
@@ -23,21 +23,21 @@ echo "==> Validating Nix flake definition (flake.nix)..."
 nix flake metadata
 nix flake show
 
-echo "==> Building TinNhan via Nix Flake (nix build .#default)..."
+echo "==> Building RiuRit via Nix Flake (nix build .#default)..."
 nix build .#default -o /tmp/nix-result
 
 echo "==> Verifying Nix store output..."
-NIX_BIN=$(readlink -f /tmp/nix-result/bin/tinnhan)
+NIX_BIN=$(readlink -f /tmp/nix-result/bin/riurit)
 echo "Resolved binary in /nix/store: ${NIX_BIN}"
-test -x /tmp/nix-result/bin/tinnhan || { echo "❌ Missing executable /bin/tinnhan!"; exit 1; }
-test -f /tmp/nix-result/share/applications/tinnhan.desktop || { echo "❌ Missing tinnhan.desktop!"; exit 1; }
-test -f /tmp/nix-result/share/icons/hicolor/scalable/apps/tinnhan.svg || { echo "❌ Missing tinnhan.svg!"; exit 1; }
+test -x /tmp/nix-result/bin/riurit || { echo "❌ Missing executable /bin/riurit!"; exit 1; }
+test -f /tmp/nix-result/share/applications/riurit.desktop || { echo "❌ Missing riurit.desktop!"; exit 1; }
+test -f /tmp/nix-result/share/icons/hicolor/scalable/apps/riurit.svg || { echo "❌ Missing riurit.svg!"; exit 1; }
 
 echo "==> Verifying Qt6 environment wrap script..."
-head -n 20 /tmp/nix-result/bin/tinnhan
+head -n 20 /tmp/nix-result/bin/riurit
 
 echo "==> Running command line parser check (--help)..."
-QT_QPA_PLATFORM=offscreen /tmp/nix-result/bin/tinnhan --help
+QT_QPA_PLATFORM=offscreen /tmp/nix-result/bin/riurit --help
 
 zalos_banner
 echo "✅ Nix / NixOS Package Build & Verification Passed!"

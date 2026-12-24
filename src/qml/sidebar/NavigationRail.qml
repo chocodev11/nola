@@ -661,7 +661,7 @@ Rectangle {
 
                 ZMenuRow {
                     icon: "screenshot"
-                    label: I18n.t("Chụp cửa sổ Tin Nhạn", "Capture Tin Nhạn window")
+                    label: I18n.t("Chụp cửa sổ Ríu Rít", "Capture Ríu Rít window")
                     shortcut: ZaloClient.shortcuts.primaryText("app.screenshotWindow")
                     onTriggered: {
                         snipMenu.close();
@@ -681,7 +681,7 @@ Rectangle {
 
                 ZMenuRow {
                     icon: "crop"
-                    label: I18n.t("Chụp màn hình kèm Tin Nhạn", "Capture screen with Tin Nhạn")
+                    label: I18n.t("Chụp màn hình kèm Ríu Rít", "Capture screen with Ríu Rít")
                     onTriggered: {
                         snipMenu.close();
                         ZaloClient.screenshot.captureRegion(false);
@@ -690,7 +690,7 @@ Rectangle {
 
                 ZMenuRow {
                     icon: "crop"
-                    label: I18n.t("Chụp màn hình ẩn Tin Nhạn", "Capture screen hiding Tin Nhạn")
+                    label: I18n.t("Chụp màn hình ẩn Ríu Rít", "Capture screen hiding Ríu Rít")
                     onTriggered: {
                         snipMenu.close();
                         ZaloClient.screenshot.captureRegion(true);

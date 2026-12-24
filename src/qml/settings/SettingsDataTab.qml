@@ -160,7 +160,7 @@ ColumnLayout {
     ZFilePicker {
         id: importBackupPicker
         fileMode: ZFilePicker.OpenFile
-        title: I18n.t("Chọn bản sao lưu Tin Nhạn hoặc Zalo PC", "Choose Tin Nhạn or Zalo PC backup")
+        title: I18n.t("Chọn bản sao lưu Ríu Rít hoặc Zalo PC", "Choose Ríu Rít or Zalo PC backup")
         nameFilters: [I18n.t("Bản sao lưu (*.zbak *.zl.zip)", "Backups (*.zbak *.zl.zip)")]
         property string pickedFile: ""
         onAccepted: {

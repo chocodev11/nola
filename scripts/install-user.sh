@@ -7,10 +7,10 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 SOURCE_INPUT="${1:-}"
 
 if [ -z "${SOURCE_INPUT}" ]; then
-    if [ -f "${ROOT_DIR}/build/tinnhan" ]; then
-        SOURCE_INPUT="${ROOT_DIR}/build/tinnhan"
+    if [ -f "${ROOT_DIR}/build/riurit" ]; then
+        SOURCE_INPUT="${ROOT_DIR}/build/riurit"
     else
-        SOURCE_INPUT="$(ls -1v "${ROOT_DIR}"/dist/TinNhan-*-x86_64.AppImage 2>/dev/null | tail -n 1 || true)"
+        SOURCE_INPUT="$(ls -1v "${ROOT_DIR}"/dist/RiuRit-*-x86_64.AppImage 2>/dev/null | tail -n 1 || true)"
     fi
 fi
 
@@ -26,50 +26,50 @@ ICON_DIR="${HOME}/.local/share/icons/hicolor/scalable/apps"
 
 mkdir -p "${BIN_DIR}" "${APP_DIR}" "${ICON_DIR}"
 
-echo "==> Installing TinNhan executable from ${SOURCE_INPUT} to ${BIN_DIR}/tinnhan..."
-cp -f "${SOURCE_INPUT}" "${BIN_DIR}/tinnhan"
-chmod +x "${BIN_DIR}/tinnhan"
+echo "==> Installing RiuRit executable from ${SOURCE_INPUT} to ${BIN_DIR}/riurit..."
+cp -f "${SOURCE_INPUT}" "${BIN_DIR}/riurit"
+chmod +x "${BIN_DIR}/riurit"
 
-echo "==> Installing icon to ${ICON_DIR}/tinnhan.svg..."
-if [ -f "${ROOT_DIR}/assets/icons/tinnhan.svg" ]; then
-    cp -f "${ROOT_DIR}/assets/icons/tinnhan.svg" "${ICON_DIR}/tinnhan.svg"
+echo "==> Installing icon to ${ICON_DIR}/riurit.svg..."
+if [ -f "${ROOT_DIR}/assets/icons/riurit.svg" ]; then
+    cp -f "${ROOT_DIR}/assets/icons/riurit.svg" "${ICON_DIR}/riurit.svg"
 fi
-if [ -f "${ROOT_DIR}/assets/icons/tinnhan-symbolic.svg" ]; then
-    cp -f "${ROOT_DIR}/assets/icons/tinnhan-symbolic.svg" "${ICON_DIR}/tinnhan-symbolic.svg"
+if [ -f "${ROOT_DIR}/assets/icons/riurit-symbolic.svg" ]; then
+    cp -f "${ROOT_DIR}/assets/icons/riurit-symbolic.svg" "${ICON_DIR}/riurit-symbolic.svg"
 fi
 
-echo "==> Creating desktop entry at ${APP_DIR}/tinnhan.desktop..."
-EXEC_FIELD=$(printf '%s' "${BIN_DIR}/tinnhan" | sed -e 's/[\\"`$]/\\&/g' -e 's/%/%%/g')
-cat << EOF > "${APP_DIR}/tinnhan.desktop"
+echo "==> Creating desktop entry at ${APP_DIR}/riurit.desktop..."
+EXEC_FIELD=$(printf '%s' "${BIN_DIR}/riurit" | sed -e 's/[\\"`$]/\\&/g' -e 's/%/%%/g')
+cat << EOF > "${APP_DIR}/riurit.desktop"
 [Desktop Entry]
-Name=Tin Nhạn
+Name=Ríu Rít
 Comment=Native Qt6 (C++/QML) messaging client for Zalo on Linux
 Exec="${EXEC_FIELD}" %u
-Icon=tinnhan
+Icon=riurit
 Terminal=false
 Type=Application
 Categories=Network;InstantMessaging;Chat;Qt;
 MimeType=x-scheme-handler/zalo;
-StartupWMClass=tinnhan
+StartupWMClass=riurit
 Keywords=zalo;chat;im;messaging;
 EOF
-chmod +x "${APP_DIR}/tinnhan.desktop"
+chmod +x "${APP_DIR}/riurit.desktop"
 
 if command -v update-desktop-database &>/dev/null; then
     update-desktop-database "${APP_DIR}" 2>/dev/null || true
 fi
 
 echo "==> Verifying installed executable..."
-if "${BIN_DIR}/tinnhan" --help &>/dev/null; then
-    echo "✅ Execution self-test verified: ${BIN_DIR}/tinnhan is operational."
+if "${BIN_DIR}/riurit" --help &>/dev/null; then
+    echo "✅ Execution self-test verified: ${BIN_DIR}/riurit is operational."
 else
     echo "⚠️ Note: Host dependencies check warning. You can test run via container if system Qt libraries differ."
 fi
 
 echo "=========================================================="
-echo "✅ TinNhan installed successfully for current user!"
-echo "📍 Binary: ${BIN_DIR}/tinnhan"
-echo "📍 Desktop Entry: ${APP_DIR}/tinnhan.desktop"
-echo "You can launch TinNhan from your application launcher or terminal:"
-echo "    ${BIN_DIR}/tinnhan"
+echo "✅ RiuRit installed successfully for current user!"
+echo "📍 Binary: ${BIN_DIR}/riurit"
+echo "📍 Desktop Entry: ${APP_DIR}/riurit.desktop"
+echo "You can launch RiuRit from your application launcher or terminal:"
+echo "    ${BIN_DIR}/riurit"
 echo "=========================================================="

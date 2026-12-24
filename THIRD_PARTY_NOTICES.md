@@ -1,41 +1,41 @@
 # Third-Party Notices
 
-Tin Nhạn is released under the MIT License (see `LICENSE`). The packages (`.deb`, `.rpm`, AppImage, Snap, Flatpak, Nix) also ship the third-party components below. Each component keeps its own license. Full license texts are installed with the package in `/usr/share/licenses/tinnhan/` (the `licenses/` folder of this repository).
+Ríu Rít is released under the MIT License (see `LICENSE`). The packages (`.deb`, `.rpm`, AppImage, Snap, Flatpak, Nix) also ship the third-party components below. Each component keeps its own license. Full license texts are installed with the package in `/usr/share/licenses/riurit/` (the `licenses/` folder of this repository).
 
 ## Components shipped in the packages
 
 | Component | Version | License | Shipped as | Copyright / source |
 | :--- | :--- | :--- | :--- | :--- |
-| Qt (QtBase, QtDeclarative, QtMultimedia, QtImageFormats, QtSvg, QtWayland, QtShaderTools) | 6.12.1 | LGPL-3.0-only | `usr/lib/tinnhan/qt6/` (`LICENSE.Qt-LGPLv3`) | Copyright (C) The Qt Company Ltd. and other contributors. Source: https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ |
-| FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale; slim LGPL build) | 9.1 | LGPL-2.1-or-later | `usr/lib/tinnhan/qt6/lib/` | Copyright (c) the FFmpeg developers. Source: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz |
-| ICU (libicuuc, libicui18n, libicudata) | 73 (as shipped in Qt 6.12.1) | ICU License / Unicode-3.0 | `usr/lib/tinnhan/qt6/lib/` | Copyright (c) 2016 and later Unicode, Inc. and others |
-| libsodium (`libsodium.so`) | 1.0.18 (Ubuntu 24.04 builder); 1.0.20 in the Flatpak | ISC | `usr/lib/tinnhan/qt6/lib/` | Copyright (c) 2013-2024 Frank Denis. Source: https://github.com/jedisct1/libsodium |
-| libva, libva-drm | 2.20.0 | MIT | `usr/lib/tinnhan/qt6/lib/` | Copyright (c) the libva project authors |
-| libxcb, xcb-util modules (cursor, icccm, image, keysyms, randr, render, render-util, shape, shm, sync, util, xfixes) and libXext | 1.15 (Ubuntu 24.04 builder) | MIT | `usr/lib/tinnhan/qt6/lib/` | Copyright (C) the X Consortium and the XCB project authors |
-| GLib 2.90.3 (libglib-2.0, libgobject-2.0, libgio-2.0, libgmodule-2.0, libgthread-2.0; x86_64 packages only) | 2.90.3 | LGPL-2.1-or-later | `usr/lib/tinnhan/qt6/lib/` | Copyright (C) the GLib team and contributors. Source: https://download.gnome.org/sources/glib/2.90/glib-2.90.3.tar.xz |
-| SQLite (amalgamation in `third_party/sqlite/`, pinned by `VERSION.txt`) | 3.55.0 | Public domain | `usr/bin/tinnhan` (static) | https://www.sqlite.org/copyright.html |
-| PCRE2 (inside Qt Core, Qt-bundled) | 10.49 | BSD-3-Clause with PCRE2 exception; BSD-2-Clause (JIT) | `usr/lib/tinnhan/qt6/lib/libQt6Core.so.6` | Copyright (c) 1997-2024 University of Cambridge and contributors |
-| libwebp (inside `libqwebp.so`, Qt-bundled) | Qt 6.12.1 build | BSD-3-Clause | `usr/lib/tinnhan/qt6/plugins/imageformats/` | Copyright (c) Google Inc. |
-| KDE kimageformats JPEG XL plugin (`kimg_jxl.so`, decode only) | 6.33.0 | BSD-2-Clause | `usr/lib/tinnhan/qt6/plugins/imageformats/` | Copyright (c) KDE contributors. Source: https://download.kde.org/stable/frameworks/6.33/kimageformats-6.33.0.tar.xz |
-| fcitx5-qt (`libfcitx5platforminputcontextplugin.so`, Qt input-method plugin) | 5.1.17 | BSD-3-Clause | `usr/lib/tinnhan/qt6/plugins/platforminputcontexts/` | Copyright (c) the fcitx5-qt authors. Source: https://github.com/fcitx/fcitx5-qt |
+| Qt (QtBase, QtDeclarative, QtMultimedia, QtImageFormats, QtSvg, QtWayland, QtShaderTools) | 6.12.1 | LGPL-3.0-only | `usr/lib/riurit/qt6/` (`LICENSE.Qt-LGPLv3`) | Copyright (C) The Qt Company Ltd. and other contributors. Source: https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ |
+| FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale; slim LGPL build) | 9.1 | LGPL-2.1-or-later | `usr/lib/riurit/qt6/lib/` | Copyright (c) the FFmpeg developers. Source: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz |
+| ICU (libicuuc, libicui18n, libicudata) | 73 (as shipped in Qt 6.12.1) | ICU License / Unicode-3.0 | `usr/lib/riurit/qt6/lib/` | Copyright (c) 2016 and later Unicode, Inc. and others |
+| libsodium (`libsodium.so`) | 1.0.18 (Ubuntu 24.04 builder); 1.0.20 in the Flatpak | ISC | `usr/lib/riurit/qt6/lib/` | Copyright (c) 2013-2024 Frank Denis. Source: https://github.com/jedisct1/libsodium |
+| libva, libva-drm | 2.20.0 | MIT | `usr/lib/riurit/qt6/lib/` | Copyright (c) the libva project authors |
+| libxcb, xcb-util modules (cursor, icccm, image, keysyms, randr, render, render-util, shape, shm, sync, util, xfixes) and libXext | 1.15 (Ubuntu 24.04 builder) | MIT | `usr/lib/riurit/qt6/lib/` | Copyright (C) the X Consortium and the XCB project authors |
+| GLib 2.90.3 (libglib-2.0, libgobject-2.0, libgio-2.0, libgmodule-2.0, libgthread-2.0; x86_64 packages only) | 2.90.3 | LGPL-2.1-or-later | `usr/lib/riurit/qt6/lib/` | Copyright (C) the GLib team and contributors. Source: https://download.gnome.org/sources/glib/2.90/glib-2.90.3.tar.xz |
+| SQLite (amalgamation in `third_party/sqlite/`, pinned by `VERSION.txt`) | 3.55.0 | Public domain | `usr/bin/riurit` (static) | https://www.sqlite.org/copyright.html |
+| PCRE2 (inside Qt Core, Qt-bundled) | 10.49 | BSD-3-Clause with PCRE2 exception; BSD-2-Clause (JIT) | `usr/lib/riurit/qt6/lib/libQt6Core.so.6` | Copyright (c) 1997-2024 University of Cambridge and contributors |
+| libwebp (inside `libqwebp.so`, Qt-bundled) | Qt 6.12.1 build | BSD-3-Clause | `usr/lib/riurit/qt6/plugins/imageformats/` | Copyright (c) Google Inc. |
+| KDE kimageformats JPEG XL plugin (`kimg_jxl.so`, decode only) | 6.33.0 | BSD-2-Clause | `usr/lib/riurit/qt6/plugins/imageformats/` | Copyright (c) KDE contributors. Source: https://download.kde.org/stable/frameworks/6.33/kimageformats-6.33.0.tar.xz |
+| fcitx5-qt (`libfcitx5platforminputcontextplugin.so`, Qt input-method plugin) | 5.1.17 | BSD-3-Clause | `usr/lib/riurit/qt6/plugins/platforminputcontexts/` | Copyright (c) the fcitx5-qt authors. Source: https://github.com/fcitx/fcitx5-qt |
 | libjxl (JPEG XL, static in `kimg_jxl.so`) | 0.13.0 | BSD-3-Clause | `kimg_jxl.so` | Copyright (c) the JPEG XL Project Authors |
 | Highway (static in `kimg_jxl.so`) | 1.4.0 | Apache-2.0 | `kimg_jxl.so` | Copyright (c) the Highway Project Authors |
 | Brotli (static in `kimg_jxl.so`) | 1.2.1 | MIT | `kimg_jxl.so` | Copyright (c) the Brotli Authors |
 | skcms (static in `kimg_jxl.so`) | commit pinned in `packaging/common/build-libjxl.sh` | BSD-3-Clause | `kimg_jxl.so` | Copyright (c) Google Inc. |
-| Opus (static in `tinnhan-call-audio`) | 1.6.1 | BSD-3-Clause | `usr/libexec/tinnhan/tinnhan-call-audio` | Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, and others (`licenses/opus-COPYING.txt`) |
-| Tin Nhạn call engine (`zcall-cpp`) | in this repository | BSD-3-Clause | `usr/libexec/tinnhan/tinnhan-call`, `tinnhan-call-audio` | Copyright (c) 2024-now doandat943 and Việt Nam Linux Family (`zcall-cpp.LICENSE`) |
-| Noto Sans (variable font) | 2.015 | OFL-1.1 | `usr/share/tinnhan/fonts/NotoSans-VF.ttf` | Copyright 2022 The Noto Project Authors |
-| Noto Sans, Noto Sans CJK, Noto Sans Thai, Noto Sans Lao, Noto Sans Khmer (letter outlines of the language icons) | — | OFL-1.1 | `usr/bin/tinnhan` (in `ZIcon.qml`) | Copyright 2022 The Noto Project Authors; Copyright 2014-2021 Adobe (Noto Sans CJK) |
-| Twemoji Mozilla (COLR v0 emoji font, Twemoji emoji art) | Twemoji 17.0.3 (`jdecked/twemoji`), COLR built with `mozilla/twemoji-colr` 0.7.0 tooling | CC-BY-4.0 (art); Apache-2.0 (font build code) | `usr/share/tinnhan/fonts/TwemojiMozilla.ttf`, `usr/share/tinnhan/fonts/TwemojiMozilla-CC-BY-4.0.txt` | Copyright 2014–2021 Twitter; 2022–present Jason Sofonia & Justine De Caires (`jdecked/twemoji` LICENSE) |
-| mimalloc | 3.7.2 | MIT | `usr/bin/tinnhan` (static, bundled in `third_party/mimalloc/`) | Copyright (c) 2018-2026 Microsoft Corporation, Daan Leijen (`third_party/mimalloc/LICENSE`) |
-| yyjson | 0.13.0 | MIT | `usr/bin/tinnhan` (static, bundled in `third_party/yyjson/`) | Copyright (c) 2020 YaoYuan `<ibireme@gmail.com>` (`third_party/yyjson/LICENSE`) |
-| ankerl::unordered_dense | 5.4.0 | MIT | `usr/bin/tinnhan` (header-only, bundled in `third_party/unordered_dense/`) | Copyright (c) 2022 Martin Leitner-Ankerl (`third_party/unordered_dense/LICENSE`) |
+| Opus (static in `riurit-call-audio`) | 1.6.1 | BSD-3-Clause | `usr/libexec/riurit/riurit-call-audio` | Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, and others (`licenses/opus-COPYING.txt`) |
+| Ríu Rít call engine (`zcall-cpp`) | in this repository | BSD-3-Clause | `usr/libexec/riurit/riurit-call`, `riurit-call-audio` | Copyright (c) 2024-now doandat943 and Việt Nam Linux Family (`zcall-cpp.LICENSE`) |
+| Noto Sans (variable font) | 2.015 | OFL-1.1 | `usr/share/riurit/fonts/NotoSans-VF.ttf` | Copyright 2022 The Noto Project Authors |
+| Noto Sans, Noto Sans CJK, Noto Sans Thai, Noto Sans Lao, Noto Sans Khmer (letter outlines of the language icons) | — | OFL-1.1 | `usr/bin/riurit` (in `ZIcon.qml`) | Copyright 2022 The Noto Project Authors; Copyright 2014-2021 Adobe (Noto Sans CJK) |
+| Twemoji Mozilla (COLR v0 emoji font, Twemoji emoji art) | Twemoji 17.0.3 (`jdecked/twemoji`), COLR built with `mozilla/twemoji-colr` 0.7.0 tooling | CC-BY-4.0 (art); Apache-2.0 (font build code) | `usr/share/riurit/fonts/TwemojiMozilla.ttf`, `usr/share/riurit/fonts/TwemojiMozilla-CC-BY-4.0.txt` | Copyright 2014–2021 Twitter; 2022–present Jason Sofonia & Justine De Caires (`jdecked/twemoji` LICENSE) |
+| mimalloc | 3.7.2 | MIT | `usr/bin/riurit` (static, bundled in `third_party/mimalloc/`) | Copyright (c) 2018-2026 Microsoft Corporation, Daan Leijen (`third_party/mimalloc/LICENSE`) |
+| yyjson | 0.13.0 | MIT | `usr/bin/riurit` (static, bundled in `third_party/yyjson/`) | Copyright (c) 2020 YaoYuan `<ibireme@gmail.com>` (`third_party/yyjson/LICENSE`) |
+| ankerl::unordered_dense | 5.4.0 | MIT | `usr/bin/riurit` (header-only, bundled in `third_party/unordered_dense/`) | Copyright (c) 2022 Martin Leitner-Ankerl (`third_party/unordered_dense/LICENSE`) |
 
 Qt also bundles further third-party code inside its own libraries. Their licenses are listed in Qt's `qt_attribution.json` files, in `src/3rdparty/` of the Qt 6.12.1 source (https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz).
 
 ## Windows installer and zip
 
-Everything in this section is a separate file next to `tinnhan.exe`, taken unchanged from MSYS2 (UCRT64), and can be replaced with a compatible build. License texts are in `licenses/` in the install folder, one folder per component. Package sources: https://repo.msys2.org/mingw/sources/.
+Everything in this section is a separate file next to `riurit.exe`, taken unchanged from MSYS2 (UCRT64), and can be replaced with a compatible build. License texts are in `licenses/` in the install folder, one folder per component. Package sources: https://repo.msys2.org/mingw/sources/.
 
 | Component | License | Files |
 | :--- | :--- | :--- |
@@ -81,13 +81,13 @@ Qt 6.12.1, FFmpeg 9.1 and GLib are used under the GNU Lesser General Public Lice
 
 - Source code of Qt 6.12.1: https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/
 - Source code of FFmpeg 9.1: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
-- Source code of Tin Nhạn: the repository this package was built from. It is a fork of Zalos (https://github.com/cpfriend1721994/zalos).
+- Source code of Ríu Rít: the repository this package was built from. It is a fork of Zalos (https://github.com/cpfriend1721994/zalos).
 
 Full texts: `licenses/LGPL-3.0-only.txt` and `licenses/LGPL-2.1-or-later.txt`. How to replace a library is described in `README.md` (section "Qt and FFmpeg: replace the libraries").
 
 ## License texts
 
-The license texts used above are installed in `/usr/share/licenses/tinnhan/licenses/`:
+The license texts used above are installed in `/usr/share/licenses/riurit/licenses/`:
 
 - `LGPL-3.0-only.txt`, `LGPL-2.1-or-later.txt`
 - `Apache-2.0.txt`, `MIT.txt`, `BSD-2-Clause.txt`, `BSD-3-Clause.txt`

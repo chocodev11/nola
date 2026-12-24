@@ -46,7 +46,7 @@ void Log::setSink(LogFn s) {
 QString Log::stamp() { return QDateTime::currentDateTimeUtc().toString(QStringLiteral("HH:mm:ss.zzz")); }
 
 void Log::write(const QString& line) {
-    const QString full = stamp() + QStringLiteral(" [tinnhan-call] ") + line;
+    const QString full = stamp() + QStringLiteral(" [riurit-call] ") + line;
     QMutexLocker lock(&mutex());
     if (sink()) {
         sink()(line);

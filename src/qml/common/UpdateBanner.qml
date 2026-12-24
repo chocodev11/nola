@@ -20,14 +20,14 @@ Rectangle {
 
     function titleText(): string {
         if (root.showWhatsNew)
-            return I18n.t("Tin Nhạn đã được cập nhật lên %1", "Tin Nhạn was updated to %1").arg(ZaloClient.updates.whatsNewVersion);
+            return I18n.t("Ríu Rít đã được cập nhật lên %1", "Ríu Rít was updated to %1").arg(ZaloClient.updates.whatsNewVersion);
         if (root.restart)
-            return I18n.t("Đã cài xong Tin Nhạn %1", "Tin Nhạn %1 is installed").arg(ZaloClient.updates.latestVersion);
+            return I18n.t("Đã cài xong Ríu Rít %1", "Ríu Rít %1 is installed").arg(ZaloClient.updates.latestVersion);
         if (root.ready)
-            return I18n.t("Đã tải xong Tin Nhạn %1", "Tin Nhạn %1 is ready").arg(ZaloClient.updates.latestVersion);
+            return I18n.t("Đã tải xong Ríu Rít %1", "Ríu Rít %1 is ready").arg(ZaloClient.updates.latestVersion);
         if (root.busy || root.failed)
             return ZaloClient.updates.updateStatus;
-        return I18n.t("Đã có Tin Nhạn %1", "Tin Nhạn %1 is available").arg(ZaloClient.updates.latestVersion);
+        return I18n.t("Đã có Ríu Rít %1", "Ríu Rít %1 is available").arg(ZaloClient.updates.latestVersion);
     }
 
     function subtitleText(): string {
@@ -40,9 +40,9 @@ Rectangle {
             return I18n.t("Bản đang dùng không còn được hỗ trợ. Hãy cập nhật để tiếp tục dùng ổn định.",
                           "This version is no longer supported. Update to keep things working.");
         return ZaloClient.updates.canInAppUpdate
-               ? I18n.t("Tin Nhạn sẽ tải, kiểm tra tệp rồi cài đặt. Bạn vẫn nhắn tin được trong lúc chờ.",
-                        "Tin Nhạn downloads, verifies and installs it. You can keep chatting meanwhile.")
-               : I18n.t("Tải bản mới từ trang phát hành của Tin Nhạn.", "Download it from the Tin Nhạn release page.");
+               ? I18n.t("Ríu Rít sẽ tải, kiểm tra tệp rồi cài đặt. Bạn vẫn nhắn tin được trong lúc chờ.",
+                        "Ríu Rít downloads, verifies and installs it. You can keep chatting meanwhile.")
+               : I18n.t("Tải bản mới từ trang phát hành của Ríu Rít.", "Download it from the Ríu Rít release page.");
     }
 
     ColumnLayout {
@@ -183,7 +183,7 @@ Rectangle {
 
                 ZText {
                     Layout.fillWidth: true
-                    text: I18n.t("Có gì mới trong Tin Nhạn %1", "What's new in Tin Nhạn %1").arg(ZaloClient.updates.latestVersion)
+                    text: I18n.t("Có gì mới trong Ríu Rít %1", "What's new in Ríu Rít %1").arg(ZaloClient.updates.latestVersion)
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSubtitle
                     font.weight: Font.DemiBold

@@ -716,11 +716,11 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
     connect(m_voiceRecorder, &Media::VoiceRecorder::failed, this, [this](const QString& reason) {
         if (reason == QLatin1String("no_microphone")) emit notice(L("Không tìm thấy micro.", "No microphone found."));
         else if (reason == QLatin1String("no_multimedia"))
-            emit notice(L("Máy này thiếu thành phần ghi âm nên chưa ghi âm được. Hãy cập nhật hoặc cài lại Tin Nhạn.",
-                          "This computer is missing the recording component, so recording is unavailable. Update or reinstall Tin Nhạn."));
+            emit notice(L("Máy này thiếu thành phần ghi âm nên chưa ghi âm được. Hãy cập nhật hoặc cài lại Ríu Rít.",
+                          "This computer is missing the recording component, so recording is unavailable. Update or reinstall Ríu Rít."));
         else if (reason == QLatin1String("no_aac_encoder"))
-            emit notice(L("Máy này chưa lưu được định dạng tin nhắn thoại nên chưa ghi âm được. Hãy cập nhật hoặc cài lại Tin Nhạn.",
-                          "This computer can't save the voice message format, so recording is unavailable. Update or reinstall Tin Nhạn."));
+            emit notice(L("Máy này chưa lưu được định dạng tin nhắn thoại nên chưa ghi âm được. Hãy cập nhật hoặc cài lại Ríu Rít.",
+                          "This computer can't save the voice message format, so recording is unavailable. Update or reinstall Ríu Rít."));
         else {
             emit notice(L("Ghi âm thất bại. Vui lòng thử lại.", "Recording failed. Please try again."));
         }
@@ -2270,7 +2270,7 @@ bool ZaloClient::openDeepLink(const QString& url) {
     const DeepLink link = DeepLink::parse(url);
     if (!link.isValid()) {
         if (DeepLink::isLaunchUrl(url))
-            emit notice(L("Tin Nhạn chưa mở được loại liên kết Zalo này.", "Tin Nhạn can't open this kind of Zalo link yet."));
+            emit notice(L("Ríu Rít chưa mở được loại liên kết Zalo này.", "Ríu Rít can't open this kind of Zalo link yet."));
         return false;
     }
     if (!m_isLoggedIn || !m_apiClient->session() || (m_appLock && m_appLock->locked())) {
@@ -2505,8 +2505,8 @@ bool ZaloClient::isRiskyToOpen(const QString& path) {
 bool ZaloClient::openLocalFile(const QString& path) {
     if (isRiskyToOpen(path)) {
         Fs::FileUtils::openLocalPath(QFileInfo(path).absolutePath());
-        emit notice(L("Tệp này có thể chạy chương trình nên Tin Nhạn mở thư mục chứa tệp thay vì mở trực tiếp.",
-                      "This file can run programs, so Tin Nhạn opened its folder instead of the file."));
+        emit notice(L("Tệp này có thể chạy chương trình nên Ríu Rít mở thư mục chứa tệp thay vì mở trực tiếp.",
+                      "This file can run programs, so Ríu Rít opened its folder instead of the file."));
         return true;
     }
     if (Fs::FileUtils::openLocalPath(path)) return true;

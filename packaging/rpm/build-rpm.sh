@@ -5,18 +5,18 @@ WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
 . "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
 
 zalos_banner
-echo "📦 Building TinNhan RPM Package"
+echo "📦 Building RiuRit RPM Package"
 zalos_banner
 
-RPMBUILD_DIR="$(mktemp -d /tmp/tinnhan-rpmbuild.XXXXXX)"
+RPMBUILD_DIR="$(mktemp -d /tmp/riurit-rpmbuild.XXXXXX)"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
-SRC_LIST="$(mktemp /tmp/tinnhan-src-files.XXXXXX)"
+SRC_LIST="$(mktemp /tmp/riurit-src-files.XXXXXX)"
 trap 'rm -f "${SRC_LIST}"' EXIT
 
 mkdir -p "${RPMBUILD_DIR}/"{BUILD,RPMS,SOURCES,SPECS,SRPMS} "${OUTPUT_DIR}"
 
 VERSION=$(zalos_version)
-TARBALL_NAME="tinnhan-${VERSION}.tar.gz"
+TARBALL_NAME="riurit-${VERSION}.tar.gz"
 echo "==> Creating source tarball ${TARBALL_NAME}..."
 ( cd "${WORKSPACE_DIR}" &&
   find . -mindepth 1 \
@@ -26,7 +26,7 @@ echo "==> Creating source tarball ${TARBALL_NAME}..."
          -o -name '__pycache__' \) -prune -o \
       -type f \
       ! -name 'AGENTS.md' ! -name 'CLAUDE.md' ! -name 'GEMINI.md' \
-      ! -name 'zsess.json' ! -name '*.session.json' ! -name 'tinnhan_*.png' \
+      ! -name 'zsess.json' ! -name '*.session.json' ! -name 'riurit_*.png' \
       ! -name '*.AppImage' ! -name '*.rpm' ! -name '*.deb' ! -name '*.flatpak' ! -name '*.tar.gz' \
       ! -name 'CMakeLists.txt.user' ! -name '*.autosave' ! -name '*.pyc' \
       -printf '%P\0' ) > "${SRC_LIST}"
@@ -34,13 +34,13 @@ if [ ! -s "${SRC_LIST}" ] || ! tr '\0' '\n' < "${SRC_LIST}" | grep -qx 'CMakeLis
     echo "❌ Source list is empty or has no CMakeLists.txt: refusing to tar ${WORKSPACE_DIR}" >&2
     exit 1
 fi
-tar -C "${WORKSPACE_DIR}" --transform "s,^,tinnhan-${VERSION}/," \
+tar -C "${WORKSPACE_DIR}" --transform "s,^,riurit-${VERSION}/," \
     -czf "${RPMBUILD_DIR}/SOURCES/${TARBALL_NAME}" --null -T "${SRC_LIST}"
 
-cp "${WORKSPACE_DIR}/packaging/rpm/tinnhan.spec" "${RPMBUILD_DIR}/SPECS/"
+cp "${WORKSPACE_DIR}/packaging/rpm/riurit.spec" "${RPMBUILD_DIR}/SPECS/"
 
 echo "==> Running rpmbuild..."
-rpmbuild --define "_topdir ${RPMBUILD_DIR}" -bb "${RPMBUILD_DIR}/SPECS/tinnhan.spec"
+rpmbuild --define "_topdir ${RPMBUILD_DIR}" -bb "${RPMBUILD_DIR}/SPECS/riurit.spec"
 
 cp -v "${RPMBUILD_DIR}/RPMS/"*/*.rpm "${OUTPUT_DIR}/" || true
 cp -v "${RPMBUILD_DIR}/SRPMS/"*.src.rpm "${OUTPUT_DIR}/" || true

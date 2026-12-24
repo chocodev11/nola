@@ -170,8 +170,8 @@ inline void removeOfflineStore() {
 inline void systemTestSetup() {
     TestSupport::keepRequestsLocal();
     Zalos::Core::Network::ZaloClient::disableVulkanProbeForTesting();
-    QCoreApplication::setOrganizationName("TinNhan");
-    QCoreApplication::setApplicationName("TinNhanTest");
+    QCoreApplication::setOrganizationName("RiuRit");
+    QCoreApplication::setApplicationName("RiuRitTest");
     QSettings settings;
     settings.setValue("auth/isLoggedIn", false);
     settings.setValue("auth/userName", "");

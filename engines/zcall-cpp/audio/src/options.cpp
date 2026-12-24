@@ -10,7 +10,7 @@ namespace zcall::audio {
 namespace {
 
 const char* kUsage =
-    "usage: tinnhan-call-audio [-h] [--bitrate BITRATE] [--complexity COMPLEXITY] [--loss LOSS] [--no-fec]\n"
+    "usage: riurit-call-audio [-h] [--bitrate BITRATE] [--complexity COMPLEXITY] [--loss LOSS] [--no-fec]\n"
     "                        [--no-high-pass] [--no-ns] [--no-aec] [--vad] [--jitter JITTER]\n"
     "                        [--min-delay MIN_DELAY] [--max-delay MAX_DELAY] [--device DEVICE] [--out OUT]\n"
     "                        [--tone] [--mix] [--no-mic] [--mic MIC] [--speaker SPEAKER]\n";
@@ -142,7 +142,7 @@ int parseOptions(int argc, char** argv, Options& out) {
         std::fflush(stdout);
     } else if (code == 2) {
         std::fputs(kUsage, stderr);
-        std::fprintf(stderr, "tinnhan-call-audio: error: %s\n", error.c_str());
+        std::fprintf(stderr, "riurit-call-audio: error: %s\n", error.c_str());
     }
     return code;
 }

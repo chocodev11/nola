@@ -121,8 +121,8 @@ ZPopup {
         ZText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: I18n.t("Tin nhắn được gửi từ máy này, nên Tin Nhạn cần đang mở và đăng nhập vào thời điểm đó.",
-                         "The message is sent from this computer, so Tin Nhạn must be running and signed in at that time.")
+            text: I18n.t("Tin nhắn được gửi từ máy này, nên Ríu Rít cần đang mở và đăng nhập vào thời điểm đó.",
+                         "The message is sent from this computer, so Ríu Rít must be running and signed in at that time.")
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
         }

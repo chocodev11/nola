@@ -28,8 +28,8 @@ class TestE2E : public QObject {
 private slots:
     void initTestCase() {
         TestSupport::keepRequestsLocal();
-        QCoreApplication::setOrganizationName("TinNhan");
-        QCoreApplication::setApplicationName("TinNhanTest");
+        QCoreApplication::setOrganizationName("RiuRit");
+        QCoreApplication::setApplicationName("RiuRitTest");
         QSettings settings;
         settings.setValue("auth/isLoggedIn", false);
         settings.setValue("auth/userName", "");

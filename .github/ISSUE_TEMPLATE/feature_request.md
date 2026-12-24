@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest an idea or enhancement for Tin Nhạn
+about: Suggest an idea or enhancement for Ríu Rít
 title: '[FEAT] '
 labels: enhancement
 assignees: ''

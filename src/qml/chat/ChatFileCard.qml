@@ -210,8 +210,8 @@ Item {
                         text: fileCard.fileState.downloading
                             ? I18n.t("Hủy", "Cancel")
                             : fileCardBox.isVideoFile
-                                ? I18n.t("Tải video về (lưu trong Tải xuống/TinNhan)", "Download video (saved in Downloads/TinNhan)")
-                                : I18n.t("Tải tệp về (lưu trong Tải xuống/TinNhan)", "Download file (saved in Downloads/TinNhan)")
+                                ? I18n.t("Tải video về (lưu trong Tải xuống/RiuRit)", "Download video (saved in Downloads/RiuRit)")
+                                : I18n.t("Tải tệp về (lưu trong Tải xuống/RiuRit)", "Download file (saved in Downloads/RiuRit)")
                     }
                 }
             }

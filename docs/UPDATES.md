@@ -7,7 +7,7 @@ to stop calling a Zalo endpoint that broke. Both are off in a build that has no 
 
 ### Create the key
 
-    python3 scripts/update_manifest.py keygen --encrypt --out ~/keys/tinnhan-update.pem
+    python3 scripts/update_manifest.py keygen --encrypt --out ~/keys/riurit-update.pem
 
 The command prints the public key. It needs Python 3.9 or newer and OpenSSL 3 on the path.
 
@@ -43,7 +43,7 @@ off without an error.
            --notes-vi "Sửa lỗi gửi ảnh" --notes-en "Fixes sending pictures" \
            --file appimage:x86_64:./NAME.AppImage:https://github.com/<owner>/<repo>/releases/download/v1.8.0/NAME.AppImage
 
-4. Sign it: `python3 scripts/update_manifest.py sign --key ~/keys/tinnhan-update.pem --manifest manifest.json`
+4. Sign it: `python3 scripts/update_manifest.py sign --key ~/keys/riurit-update.pem --manifest manifest.json`
 5. Attach `manifest.json` and `manifest.json.sig` to the draft, then publish it.
 
 `--sequence` must be higher than in every manifest you published before. Keep the last one so you know the number.

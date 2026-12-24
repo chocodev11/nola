@@ -1,9 +1,9 @@
 [Desktop Entry]
-Name=Tin Nhạn
+Name=Ríu Rít
 Comment=Unofficial Zalo client for Linux
 Comment[vi]=Ứng dụng nhắn tin Zalo không chính thức cho Linux
-Exec=tinnhan %u
-Icon=tinnhan
+Exec=riurit %u
+Icon=riurit
 Terminal=false
 Type=Application
 GenericName=Messaging client
@@ -11,6 +11,6 @@ GenericName[vi]=Ứng dụng nhắn tin
 Categories=Network;InstantMessaging;Chat;
 Keywords=zalo;chat;messaging;linux;
 Keywords[vi]=zalo;chat;nhắn tin;tin nhắn;linux;
-StartupWMClass=tinnhan
+StartupWMClass=riurit
 MimeType=x-scheme-handler/zalo;
 X-GNOME-UsesNotifications=true

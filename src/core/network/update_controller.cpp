@@ -201,8 +201,8 @@ QString UpdateController::updateStatus() const {
         return L("Đang kiểm tra bản cập nhật...", "Checking for updates...");
     case State::CheckFailed:
         if (m_error == UpdateError::Network)
-            return L("Không kiểm tra được bản cập nhật. Tin Nhạn sẽ tự thử lại sau.",
-                     "Couldn't check for updates. Tin Nhạn will try again later.");
+            return L("Không kiểm tra được bản cập nhật. Ríu Rít sẽ tự thử lại sau.",
+                     "Couldn't check for updates. Ríu Rít will try again later.");
         if (m_error == UpdateError::Expired)
             return L("Thông tin cập nhật đã quá hạn. Hãy xem lại ngày giờ trên máy.",
                      "The update information is out of date. Check your computer's date and time.");
@@ -224,11 +224,11 @@ QString UpdateController::updateStatus() const {
     case State::Installing:
         return L("Đang cài đặt bản cập nhật...", "Installing update...");
     case State::ReadyToInstall:
-        return L("Đã tải xong bản cập nhật. Tin Nhạn sẽ đóng lại để cài rồi tự mở lại.",
-                 "The update is ready. Tin Nhạn will close, install it and open again.");
+        return L("Đã tải xong bản cập nhật. Ríu Rít sẽ đóng lại để cài rồi tự mở lại.",
+                 "The update is ready. Ríu Rít will close, install it and open again.");
     case State::InstalledRestartRequired:
-        return L("Đã cập nhật xong. Khởi động lại Tin Nhạn để dùng phiên bản mới.",
-                 "Update installed. Restart Tin Nhạn to use the new version.");
+        return L("Đã cập nhật xong. Khởi động lại Ríu Rít để dùng phiên bản mới.",
+                 "Update installed. Restart Ríu Rít to use the new version.");
     case State::DownloadFailed:
         return L("Tải bản cập nhật không thành công. Hãy thử lại.", "The update didn't download. Please try again.");
     case State::VerifyFailed:
@@ -238,8 +238,8 @@ QString UpdateController::updateStatus() const {
         return L("Không tự cài được bản cập nhật. Tệp đã tải nằm ở: ",
                  "Couldn't install the update. The downloaded file is at: ") + m_savedPath;
     case State::SavedToDownloads:
-        return L("Không ghi được vào thư mục chứa Tin Nhạn. Bản mới đã tải về: ",
-                 "Tin Nhạn's folder is read-only. The new version was saved to: ") + m_savedPath;
+        return L("Không ghi được vào thư mục chứa Ríu Rít. Bản mới đã tải về: ",
+                 "Ríu Rít's folder is read-only. The new version was saved to: ") + m_savedPath;
     case State::Idle:
         break;
     }

@@ -60,20 +60,20 @@ Rectangle {
         switch (card.backupState) {
         case CloudBackup.Detached: return I18n.t("Đăng nhập Zalo để dùng sao lưu.", "Sign in to Zalo to use backup.");
         case CloudBackup.Unsupported:
-            return I18n.t("Phần mềm mạng của máy quá cũ. Hãy cập nhật hệ điều hành rồi mở lại Tin Nhạn.",
-                          "This computer's network software is too old. Update the system, then reopen Tin Nhạn.");
+            return I18n.t("Phần mềm mạng của máy quá cũ. Hãy cập nhật hệ điều hành rồi mở lại Ríu Rít.",
+                          "This computer's network software is too old. Update the system, then reopen Ríu Rít.");
         case CloudBackup.NotConfigured:
             return I18n.t("Tin nhắn chưa được sao lưu. Bạn cần một kho lưu trữ loại S3 của riêng mình.",
                           "Your messages are not backed up. You need your own S3-type storage.");
         case CloudBackup.DatabaseUnavailable:
-            return I18n.t("Không mở được tin nhắn trên máy trong lần chạy này. Hãy thoát hẳn Tin Nhạn rồi mở lại.",
-                          "The messages on this computer could not be opened this time. Quit Tin Nhạn completely and reopen it.");
+            return I18n.t("Không mở được tin nhắn trên máy trong lần chạy này. Hãy thoát hẳn Ríu Rít rồi mở lại.",
+                          "The messages on this computer could not be opened this time. Quit Ríu Rít completely and reopen it.");
         case CloudBackup.NeedsCredentials:
             return CloudBackup.keyringAvailable
                 ? I18n.t("Không đọc được khóa bí mật của kho đã lưu trên máy. Hãy nhập lại để sao lưu tiếp.",
                          "The saved secret key of your storage could not be read. Enter it again to continue.")
-                : I18n.t("Máy này không có nơi cất mật khẩu an toàn, nên mỗi lần mở Tin Nhạn bạn cần nhập lại.",
-                         "This computer has no safe place for passwords, so you need to enter them each time Tin Nhạn starts.");
+                : I18n.t("Máy này không có nơi cất mật khẩu an toàn, nên mỗi lần mở Ríu Rít bạn cần nhập lại.",
+                         "This computer has no safe place for passwords, so you need to enter them each time Ríu Rít starts.");
         case CloudBackup.NeedsPassphrase:
             return I18n.t("Đã kết nối được kho. Chưa có gì được sao lưu cho tới khi bạn tạo cụm mật khẩu.",
                           "The storage is connected. Nothing is backed up until you create a passphrase.");
@@ -81,8 +81,8 @@ Rectangle {
             return I18n.t("Nhập cụm mật khẩu hoặc khóa khôi phục để sao lưu tiếp.",
                           "Enter your passphrase or recovery key to continue backing up.");
         case CloudBackup.WaitingForChats:
-            return I18n.t("Đang chờ Zalo gửi danh sách trò chuyện ẩn, để không đưa nhầm chúng lên kho. Nếu chờ lâu, hãy thoát hẳn Tin Nhạn rồi mở lại.",
-                          "Waiting for Zalo to send the list of hidden chats, so none is uploaded by mistake. If this takes long, quit Tin Nhạn and reopen it.");
+            return I18n.t("Đang chờ Zalo gửi danh sách trò chuyện ẩn, để không đưa nhầm chúng lên kho. Nếu chờ lâu, hãy thoát hẳn Ríu Rít rồi mở lại.",
+                          "Waiting for Zalo to send the list of hidden chats, so none is uploaded by mistake. If this takes long, quit Ríu Rít and reopen it.");
         case CloudBackup.Offline:
             return I18n.t("Chưa kết nối được với Zalo. Sao lưu sẽ tự tiếp tục khi có kết nối.",
                           "Not connected to Zalo. Backup continues by itself once connected.");
@@ -94,8 +94,8 @@ Rectangle {
         case CloudBackup.Restoring:
             return I18n.t("Bạn có thể đóng cửa sổ này, việc đang làm vẫn tiếp tục.", "You can close this window, it keeps going.");
         }
-        if (card.failing) return I18n.t("Tin mới có thể chưa có trong bản sao lưu. Tin Nhạn sẽ tự thử lại.",
-                                        "New messages may be missing from the backup. Tin Nhạn will try again.");
+        if (card.failing) return I18n.t("Tin mới có thể chưa có trong bản sao lưu. Ríu Rít sẽ tự thử lại.",
+                                        "New messages may be missing from the backup. Ríu Rít will try again.");
         if (card.asking)
             return I18n.t("Bạn đã xóa %1 trò chuyện có trong bản sao lưu. Một phần tin mới chưa được sao lưu cho tới khi bạn trả lời.",
                           "You deleted %1 chats that are in the backup. Some new messages are not backed up until you answer.")
@@ -103,8 +103,8 @@ Rectangle {
         if (CloudBackup.lastSuccessTime <= 0)
             return I18n.t("Lần đầu sẽ tự chạy sau vài phút. Bạn cũng có thể sao lưu ngay.",
                           "The first run starts by itself in a few minutes. You can also start it now.");
-        return I18n.t("Tin mới được tự sao lưu sau vài phút khi Tin Nhạn đang chạy.",
-                      "New messages are backed up after a few minutes while Tin Nhạn is running.");
+        return I18n.t("Tin mới được tự sao lưu sau vài phút khi Ríu Rít đang chạy.",
+                      "New messages are backed up after a few minutes while Ríu Rít is running.");
     }
 
     function runPrimary(): void {

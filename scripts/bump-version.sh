@@ -33,10 +33,10 @@ if [ "${1:-}" = "--check" ]; then
     check_file default.nix "version = \"${VER}\";" || FAIL=1
     check_file packaging/deb/build-deb.sh "ZALOS_VERSION=\"${VER}\"" || FAIL=1
     check_file packaging/nix/build-nix.sh "VERSION=\"${VER}\"" || FAIL=1
-    check_file packaging/rpm/tinnhan.spec "^Version:[[:space:]]+${VER}$" || FAIL=1
+    check_file packaging/rpm/riurit.spec "^Version:[[:space:]]+${VER}$" || FAIL=1
     check_file src/core/offline/data_transfer.h "m_appVersion\\{QStringLiteral\\(\"${VER}\"\\)\\};" || FAIL=1
     check_file .github/ISSUE_TEMPLATE/bug_report.md "\\[e\\.g\\. ${VER}\\]" || FAIL=1
-    check_file assets/metainfo/io.github.chocodev11.tinnhan.metainfo.xml "<release version=\"${VER}\"" || FAIL=1
+    check_file assets/metainfo/io.github.chocodev11.riurit.metainfo.xml "<release version=\"${VER}\"" || FAIL=1
     check_file CHANGELOG.md "^## \\[${VER}\\]" || FAIL=1
     if [ "${FAIL}" != "0" ]; then
         exit 1
@@ -75,9 +75,9 @@ sub_file("CMakeLists.txt", r"^(project\(zalos VERSION )\S+", rf"\g<1>{new_v}")
 sub_file("default.nix", r'(version = ")[^"]+(")', rf'\g<1>{new_v}\2')
 sub_file("packaging/deb/build-deb.sh", r'^(ZALOS_VERSION=")[^"]+(")', rf'\g<1>{new_v}\2')
 sub_file("packaging/nix/build-nix.sh", r'(VERSION=")[^"]+(")', rf'\g<1>{new_v}\2')
-sub_file("packaging/rpm/tinnhan.spec", r'^(Version:\s+)\S+', rf'\g<1>{new_v}')
+sub_file("packaging/rpm/riurit.spec", r'^(Version:\s+)\S+', rf'\g<1>{new_v}')
 sub_file("src/core/offline/data_transfer.h", r'(m_appVersion\{QStringLiteral\(")[^"]+("\)\};)', rf'\g<1>{new_v}\2')
 sub_file(".github/ISSUE_TEMPLATE/bug_report.md", r'(\[e\.g\. )[^\]]+(\])', rf'\g<1>{new_v}\2')
 PY
 
-echo "✅ Bumped version ${OLD_VER} -> ${NEW_VER} (also update CHANGELOG.md, metainfo XML, and tinnhan.spec %changelog)"
+echo "✅ Bumped version ${OLD_VER} -> ${NEW_VER} (also update CHANGELOG.md, metainfo XML, and riurit.spec %changelog)"

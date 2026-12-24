@@ -257,8 +257,8 @@ SettingsCloudBackupDialog {
             text: CloudBackup.keyringAvailable
                 ? I18n.t("Không đọc được khóa bí mật đã lưu. Sao lưu đang tạm dừng cho tới khi bạn nhập lại.",
                          "The saved secret key could not be read. Backup is paused until you enter it again.")
-                : I18n.t("Máy này không có nơi cất mật khẩu an toàn, nên mỗi lần mở Tin Nhạn bạn cần nhập lại khóa bí mật, rồi cụm mật khẩu. Sao lưu đang tạm dừng.",
-                         "This computer has no safe place for passwords, so each time Tin Nhạn starts you enter the secret key, then your passphrase. Backup is paused.")
+                : I18n.t("Máy này không có nơi cất mật khẩu an toàn, nên mỗi lần mở Ríu Rít bạn cần nhập lại khóa bí mật, rồi cụm mật khẩu. Sao lưu đang tạm dừng.",
+                         "This computer has no safe place for passwords, so each time Ríu Rít starts you enter the secret key, then your passphrase. Backup is paused.")
         }
         Label {
             text: I18n.t("Kho: %1 · bucket %2", "Storage: %1 · bucket %2").arg(CloudBackup.endpoint).arg(CloudBackup.bucket)
@@ -572,7 +572,7 @@ SettingsCloudBackupDialog {
         id: keyPicker
         fileMode: ZFilePicker.SaveFile
         title: I18n.t("Lưu khóa khôi phục", "Save the recovery key")
-        currentFile: ZaloClient.downloadFileUrl("tinnhan-khoa-khoi-phuc.txt")
+        currentFile: ZaloClient.downloadFileUrl("riurit-khoa-khoi-phuc.txt")
         onAccepted: saveNote.text = keyPicker.writeText(root.recoveryKey + "\n")
             ? I18n.t("Đã lưu. Hãy chuyển tệp sang nơi an toàn, đừng để trên máy này.",
                      "Saved. Move the file somewhere safe, off this computer.")

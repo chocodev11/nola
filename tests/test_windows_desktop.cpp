@@ -70,7 +70,7 @@ void send(const SystemTrayController& tray, UINT event) {
 }
 
 void save(const QImage& image, const QString& name) {
-    const QString dir = qEnvironmentVariable("TINNHAN_SHOTS");
+    const QString dir = qEnvironmentVariable("RIURIT_SHOTS");
     if (dir.isEmpty()) return;
     QDir().mkpath(dir);
     QVERIFY(image.save(dir + QLatin1Char('/') + name));
@@ -106,13 +106,13 @@ private slots:
         SystemTrayController tray;
         tray.setLanguage(QStringLiteral("vi"));
         QCOMPARE(labels(read(tray.shell()->buildMenu())),
-                 (QStringList{"Ẩn Tin Nhạn", "Cài đặt", "Thông báo", "Chống nhìn lén", "Ẩn người lạ", "-", "Thoát hoàn toàn"}));
+                 (QStringList{"Ẩn Ríu Rít", "Cài đặt", "Thông báo", "Chống nhìn lén", "Ẩn người lạ", "-", "Thoát hoàn toàn"}));
 
         tray.setUnreadCount(3);
         tray.setAntiPeeking(true);
         tray.setWindowVisible(false);
         QList<MenuEntry> menu = read(tray.shell()->buildMenu());
-        QCOMPARE(menu.at(0).label, QStringLiteral("Mở Tin Nhạn"));
+        QCOMPARE(menu.at(0).label, QStringLiteral("Mở Ríu Rít"));
         QCOMPARE(menu.at(1).label, QStringLiteral("Đánh dấu đã đọc"));
         QVERIFY(menu.at(4).checked);
         QVERIFY(!menu.at(5).checked);
@@ -303,22 +303,22 @@ private slots:
     }
 
     void autostartFollowsRunAndStartupApproved() {
-        const QString root = QStringLiteral("Software\\TinNhanTest-%1").arg(QRandomGenerator::global()->generate());
+        const QString root = QStringLiteral("Software\\RiuRitTest-%1").arg(QRandomGenerator::global()->generate());
         const auto wide = [](const QString& text) { return reinterpret_cast<const wchar_t*>(text.utf16()); };
         const auto cleanup = qScopeGuard([&] { RegDeleteTreeW(HKEY_CURRENT_USER, wide(root)); });
         const QString approved = root + QStringLiteral("\\Explorer\\StartupApproved\\Run");
         const auto approve = [&](BYTE first) {
             const BYTE state[12]{first};
-            return RegSetKeyValueW(HKEY_CURRENT_USER, wide(approved), L"TinNhan", REG_BINARY, state, sizeof(state));
+            return RegSetKeyValueW(HKEY_CURRENT_USER, wide(approved), L"RiuRit", REG_BINARY, state, sizeof(state));
         };
-        const QString command = QStringLiteral("\"C:\\Chỗ cài\\tinnhan.exe\" --autostart");
+        const QString command = QStringLiteral("\"C:\\Chỗ cài\\riurit.exe\" --autostart");
 
         QVERIFY(!BackgroundPortal::autostartEnabled(root));
         QVERIFY(BackgroundPortal::setAutostart(true, command, root));
         QVERIFY(BackgroundPortal::autostartEnabled(root));
         wchar_t stored[512]{};
         DWORD size = sizeof(stored);
-        QCOMPARE(RegGetValueW(HKEY_CURRENT_USER, wide(root + QStringLiteral("\\Run")), L"TinNhan", RRF_RT_REG_SZ, nullptr,
+        QCOMPARE(RegGetValueW(HKEY_CURRENT_USER, wide(root + QStringLiteral("\\Run")), L"RiuRit", RRF_RT_REG_SZ, nullptr,
                               stored, &size),
                  LSTATUS(ERROR_SUCCESS));
         QCOMPARE(QString::fromWCharArray(stored), command);
@@ -336,7 +336,7 @@ private slots:
     }
 
     void accentColourIsReadFromTheRegistry() {
-        const QString root = QStringLiteral("Software\\TinNhanTest-%1").arg(QRandomGenerator::global()->generate());
+        const QString root = QStringLiteral("Software\\RiuRitTest-%1").arg(QRandomGenerator::global()->generate());
         const auto wide = [](const QString& text) { return reinterpret_cast<const wchar_t*>(text.utf16()); };
         const auto cleanup = qScopeGuard([&] { RegDeleteTreeW(HKEY_CURRENT_USER, wide(root)); });
         QVERIFY(!ThemeDetail::accentFromRegistry(root).isValid());

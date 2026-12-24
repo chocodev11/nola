@@ -1135,8 +1135,8 @@ void MessageParser::finalize(QString* preview) {
         || (msg.contains(QLatin1String("params")) && msg.value(QLatin1String("params")).toString().contains(QLatin1String("e2ee")));
     if (item.isE2EE && (item.messageType.isEmpty() || item.messageType == QLatin1String("text"))
         && (item.text.trimmed().isEmpty() || Models::isEncryptedPayload(item.text))) {
-        item.text = L("Tin nhắn này được mã hóa đầu cuối nên chưa hiển thị được trên Tin Nhạn.",
-                      "This message is end-to-end encrypted, so Tin Nhạn can't show it yet.");
+        item.text = L("Tin nhắn này được mã hóa đầu cuối nên chưa hiển thị được trên Ríu Rít.",
+                      "This message is end-to-end encrypted, so Ríu Rít can't show it yet.");
         label = item.text;
     }
 

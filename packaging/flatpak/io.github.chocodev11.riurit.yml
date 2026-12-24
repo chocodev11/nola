@@ -1,10 +1,10 @@
-id: io.github.chocodev11.tinnhan
+id: io.github.chocodev11.riurit
 runtime: org.kde.Platform
 runtime-version: '6.11'
 sdk: org.kde.Sdk
-command: tinnhan
-rename-desktop-file: tinnhan.desktop
-rename-icon: tinnhan
+command: riurit
+rename-desktop-file: riurit.desktop
+rename-icon: riurit
 
 finish-args:
   - --share=ipc
@@ -35,14 +35,14 @@ modules:
         url: https://github.com/jedisct1/libsodium/releases/download/1.0.20-RELEASE/libsodium-1.0.20.tar.gz
         sha256: ebb65ef6ca439333c2bb41a0c1990587288da07f6c7fd07cb3a18cc18d30ce19
 
-  - name: tinnhan
+  - name: riurit
     buildsystem: cmake-ninja
     config-opts:
       - -DCMAKE_BUILD_TYPE=Release
       - -DBUILD_TESTING=OFF
       - -DZALOS_QML_AOT=ON
     post-install:
-      - sed -i 's|<launchable type="desktop-id">tinnhan.desktop</launchable>|<launchable type="desktop-id">io.github.chocodev11.tinnhan.desktop</launchable>|' /app/share/metainfo/io.github.chocodev11.tinnhan.metainfo.xml
+      - sed -i 's|<launchable type="desktop-id">riurit.desktop</launchable>|<launchable type="desktop-id">io.github.chocodev11.riurit.desktop</launchable>|' /app/share/metainfo/io.github.chocodev11.riurit.metainfo.xml
     sources:
       - type: dir
         path: ../..

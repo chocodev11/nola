@@ -1992,8 +1992,8 @@ Rectangle {
             ZText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: I18n.t("Nội dung tin bạn chọn dịch sẽ được gửi tới Google. Tin Nhạn không gửi tin nào khác. Bạn có thể tắt trong Cài đặt → Trò chuyện.",
-                             "The text of messages you choose to translate is sent to Google. Tin Nhạn sends no other messages. You can turn this off in Settings → Chat.")
+                text: I18n.t("Nội dung tin bạn chọn dịch sẽ được gửi tới Google. Ríu Rít không gửi tin nào khác. Bạn có thể tắt trong Cài đặt → Trò chuyện.",
+                             "The text of messages you choose to translate is sent to Google. Ríu Rít sends no other messages. You can turn this off in Settings → Chat.")
             }
             onAccepted: {
                 ZaloClient.translator.acceptConsent();

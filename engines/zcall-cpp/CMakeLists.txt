@@ -12,7 +12,7 @@ option(ZCALL_BUILD_TESTS "Build the call engine unit tests" ON)
 
 include(GNUInstallDirs)
 if(NOT DEFINED APP_SLUG)
-    set(APP_SLUG "tinnhan")
+    set(APP_SLUG "riurit")
 endif()
 set(ZCALL_LIBEXEC_DIR "${CMAKE_INSTALL_LIBEXECDIR}/${APP_SLUG}" CACHE STRING "Install directory of the call engine binaries")
 

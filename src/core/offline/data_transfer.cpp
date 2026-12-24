@@ -906,8 +906,8 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
             const QByteArray head = in.read(sizeof(kMagic));
             if (fSize < qint64(sizeof(kMagic) + 16) || head.size() != sizeof(kMagic)
                 || std::memcmp(head.constData(), kMagic, sizeof(kMagic)) != 0) {
-                failMsg = trText("Tệp này không phải định dạng sao lưu hợp lệ của Tin Nhạn.",
-                                 "This file is not a valid Tin Nhạn backup.");
+                failMsg = trText("Tệp này không phải định dạng sao lưu hợp lệ của Ríu Rít.",
+                                 "This file is not a valid Ríu Rít backup.");
             } else if (!in.seek(fSize - 16)) {
                 failMsg = trText("Không đọc được phần cuối tệp sao lưu.", "Couldn't read backup footer.");
             } else {
@@ -1084,8 +1084,8 @@ void DataTransfer::importArchive(const QString& resolved, const QString& accHash
                     if (!mr.ok) {
                         if (!mr.busy) qWarning("Import merge failed: %s", qPrintable(mr.error));
                         const QString err = mr.busy
-                            ? trText("Tin Nhạn đang lưu tin nhắn mới. Hãy thử nhập lại sau ít phút.",
-                                     "Tin Nhạn is still saving new messages. Try importing again in a few minutes.")
+                            ? trText("Ríu Rít đang lưu tin nhắn mới. Hãy thử nhập lại sau ít phút.",
+                                     "Ríu Rít is still saving new messages. Try importing again in a few minutes.")
                             : trText("Không gộp được dữ liệu tin nhắn. Hãy thử lại.", "Couldn't merge messages. Please try again.");
                         self->setProgressValue(0.0);
                         self->finishState(err);
@@ -1224,8 +1224,8 @@ void DataTransfer::startPcExport(const QString& path, bool messages, bool photos
                 if (ok) {
                     status = trText("Đã xuất dữ liệu Zalo PC.", "Zalo PC export complete.");
                     if (counts.localNotices > 0) {
-                        status += QLatin1Char(' ') + trText("Bỏ qua %1 thông báo chỉ có trong Tin Nhạn.",
-                                                           "Skipped %1 Tin Nhạn-only notices.").arg(counts.localNotices);
+                        status += QLatin1Char(' ') + trText("Bỏ qua %1 thông báo chỉ có trong Ríu Rít.",
+                                                           "Skipped %1 Ríu Rít-only notices.").arg(counts.localNotices);
                     }
                     if (counts.unsupportedMessages > 0) {
                         status += QLatin1Char(' ') + trText("Bỏ qua %1 tin nhắn Zalo PC chưa đọc được; định dạng .zbak vẫn giữ được các tin này.",

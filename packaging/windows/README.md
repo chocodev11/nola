@@ -17,7 +17,7 @@ bundled fonts and the licence texts. The script fails if a DLL has no licence en
 NSIS was chosen over Inno Setup: it is an ordinary MSYS2 package that runs from any folder, so the build fetches it with
 the rest of the toolchain and installs nothing on the machine, and it ships a Vietnamese translation.
 
-It installs to `%LOCALAPPDATA%\Programs\TinNhan` without administrator rights. Opening `zalo://` links is a choice that
+It installs to `%LOCALAPPDATA%\Programs\RiuRit` without administrator rights. Opening `zalo://` links is a choice that
 is off by default; the previous handler of the current user is put back on uninstall. Uninstalling keeps messages and
 settings unless the person ticks the box. It removes the app's start-with-Windows entry. Neither installing nor uninstalling closes a running app: they ask the person
 to quit it.

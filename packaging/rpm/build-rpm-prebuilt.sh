@@ -5,17 +5,17 @@ WORKSPACE_DIR="${WORKSPACE_DIR:-/workspace}"
 . "${WORKSPACE_DIR}/packaging/common/shell-lib.sh"
 
 zalos_banner
-echo "📦 Packaging TinNhan RPM from the .deb staging tree (no recompile)"
+echo "📦 Packaging RiuRit RPM from the .deb staging tree (no recompile)"
 zalos_banner
 
 PKG_DIR="${WORKSPACE_DIR}/build-deb/pkg"
 OUTPUT_DIR="${WORKSPACE_DIR}/dist"
 RPM_DIST="${ZALOS_RPM_DIST:-.fc43}"
-RPMBUILD_DIR="$(mktemp -d /tmp/tinnhan-rpmbuild.XXXXXX)"
+RPMBUILD_DIR="$(mktemp -d /tmp/riurit-rpmbuild.XXXXXX)"
 STAGE_DIR="${RPMBUILD_DIR}/stage"
 trap 'rm -rf "${RPMBUILD_DIR}"' EXIT
 
-if [ ! -x "${PKG_DIR}/usr/bin/tinnhan" ] || [ ! -d "${PKG_DIR}/usr/lib/tinnhan/qt6" ]; then
+if [ ! -x "${PKG_DIR}/usr/bin/riurit" ] || [ ! -d "${PKG_DIR}/usr/lib/riurit/qt6" ]; then
     echo "❌ ${PKG_DIR} has no staged build: run packaging/deb/build-deb.sh first" >&2
     exit 1
 fi
@@ -39,9 +39,9 @@ rpmbuild -bb \
     --define "zalos_stage ${STAGE_DIR}" \
     --define "dist ${RPM_DIST}" \
     --target "${RPM_ARCH}" \
-    "${WORKSPACE_DIR}/packaging/rpm/tinnhan-prebuilt.spec"
+    "${WORKSPACE_DIR}/packaging/rpm/riurit-prebuilt.spec"
 
-RPM_FILE=$(ls "${RPMBUILD_DIR}/RPMS/${RPM_ARCH}/"tinnhan-*.rpm)
+RPM_FILE=$(ls "${RPMBUILD_DIR}/RPMS/${RPM_ARCH}/"riurit-*.rpm)
 rpm -qp --requires "${RPM_FILE}" | grep -vE '^(rpmlib|/)' | sort -u
 cp -v "${RPM_FILE}" "${OUTPUT_DIR}/"
 echo "✅ RPM saved: dist/$(basename "${RPM_FILE}")"

@@ -85,7 +85,7 @@ class TestBackupExchange : public QObject {
 private:
     QTemporaryDir m_temp;
 
-    QString setDirectory() const { return qEnvironmentVariable("TINNHAN_EXCHANGE_DIR", m_temp.filePath("set")); }
+    QString setDirectory() const { return qEnvironmentVariable("RIURIT_EXCHANGE_DIR", m_temp.filePath("set")); }
 
 private slots:
     void initTestCase() {

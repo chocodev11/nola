@@ -419,7 +419,7 @@ private slots:
 
         click("backupNextButton");
         QCOMPARE(dialog->property("step").toInt(), 3);
-        QCOMPARE(find("backupSummaryTarget")->property("value").toString(), QStringLiteral("Tin Nhạn (.zbak)"));
+        QCOMPARE(find("backupSummaryTarget")->property("value").toString(), QStringLiteral("Ríu Rít (.zbak)"));
         QVERIFY(!find("backupSummaryContent")->property("value").toString().contains(
             find("expMessagesTile")->property("label").toString()));
         QVERIFY(!find("backupResultRow")->isVisible());

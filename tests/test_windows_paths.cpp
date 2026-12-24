@@ -77,7 +77,7 @@ private slots:
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         env.insert("TEMP", QDir::toNativeSeparators(parent));
         env.insert("TMP", QDir::toNativeSeparators(parent));
-        env.insert("TINNHAN_PROFILE_PARENT", parent);
+        env.insert("RIURIT_PROFILE_PARENT", parent);
         child.setProcessEnvironment(env);
         child.setProcessChannelMode(QProcess::MergedChannels);
         child.start(QCoreApplication::applicationFilePath(), {"profileInside"});
@@ -86,7 +86,7 @@ private slots:
     }
 
     void profileInside() {
-        const QString parent = qEnvironmentVariable("TINNHAN_PROFILE_PARENT");
+        const QString parent = qEnvironmentVariable("RIURIT_PROFILE_PARENT");
         if (parent.isEmpty()) QSKIP("run by userNameWithDiacritics in its own profile");
         const QString data = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
         QVERIFY2(data.startsWith(QDir::fromNativeSeparators(parent)), qPrintable(data));

@@ -1,6 +1,6 @@
-# Contributing to Tin Nhạn
+# Contributing to Ríu Rít
 
-Thank you for your interest in contributing to **Tin Nhạn**! Contributions from the community are welcome.
+Thank you for your interest in contributing to **Ríu Rít**! Contributions from the community are welcome.
 
 ---
 
@@ -21,8 +21,8 @@ You need:
 - Docker or Podman, with the Compose plugin (`docker compose` or `podman compose`)
 
 ```bash
-git clone <URL of this repository> tinnhan
-cd tinnhan
+git clone <URL of this repository> riurit
+cd riurit
 ```
 
 Run builds and tests through Compose:
@@ -42,9 +42,9 @@ Replace `docker` with `podman` if you use Podman.
 ### Reporting bugs
 Before filing an issue, search the existing GitHub issues. The bug report template asks for:
 
-- Tin Nhạn version, package type (AppImage, `.deb`, `.rpm`, Snap, Nix or source) and how you installed it.
+- Ríu Rít version, package type (AppImage, `.deb`, `.rpm`, Snap, Nix or source) and how you installed it.
 - Operating system, desktop environment and display server (Wayland or X11, from `echo $XDG_SESSION_TYPE`).
-- Steps to reproduce, and the output of `tinnhan --debug` (see the template for the exact steps).
+- Steps to reproduce, and the output of `riurit --debug` (see the template for the exact steps).
 - Never attach your session file, phone number, passwords or private messages.
 
 ### Suggesting features

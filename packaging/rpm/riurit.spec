@@ -4,7 +4,7 @@
 %undefine _include_gdb_index
 %global _find_debuginfo_dwz_opts %{nil}
 
-Name:           tinnhan
+Name:           riurit
 Version:        1.7.1
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
@@ -53,7 +53,7 @@ Requires:       krb5-libs
 Recommends:     openh264
 
 %description
-Tin Nhạn is an unofficial open-source, high-performance native messaging client
+Ríu Rít is an unofficial open-source, high-performance native messaging client
 for Zalo on Linux built with Qt6 (C++ and QML). It supports Wayland
 and Xorg seamlessly, integrates with GTK and Qt desktop environments, and
 includes native cryptographic verification for E2EE message synchronization.
@@ -82,8 +82,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 
 %files
 %{_bindir}/%{name}
-%{_libexecdir}/%{name}/tinnhan-call
-%{_libexecdir}/%{name}/tinnhan-call-audio
+%{_libexecdir}/%{name}/riurit-call
+%{_libexecdir}/%{name}/riurit-call-audio
 %{_libdir}/%{name}/qt6
 %license %{_datadir}/licenses/%{name}/zcall-cpp.LICENSE
 %license %{_datadir}/licenses/%{name}/LICENSE
@@ -91,12 +91,12 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/licenses/%{name}/licenses/*
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
-%{_datadir}/metainfo/io.github.chocodev11.tinnhan.metainfo.xml
+%{_datadir}/metainfo/io.github.chocodev11.riurit.metainfo.xml
 %{_datadir}/%{name}/fonts/TwemojiMozilla.ttf
 %{_datadir}/%{name}/fonts/NotoSans-VF.ttf
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 %license %{_datadir}/%{name}/fonts/TwemojiMozilla-CC-BY-4.0.txt
 
 %changelog
-* Thu Dec 24 2026 Tin Nhạn Contributors <noreply@tinnhan.invalid> - 1.7.1-1
+* Thu Dec 24 2026 Ríu Rít Contributors <noreply@riurit.invalid> - 1.7.1-1
 - First build of the fork, based on Zalos 1.7.1.

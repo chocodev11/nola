@@ -56,6 +56,8 @@ Rectangle {
     }
 
     readonly property int requiredContentHeight: Math.ceil(mainContainer.implicitHeight + 48)
+    readonly property bool compact: root.width < 480 || root.height < 600
+    readonly property real mascotWidth: Math.max(72, Math.min(root.compact ? 130 : 184, mainContainer.width - brandColumn.implicitWidth - 34))
     readonly property real qrSide: Math.min(Theme.dp(320), loginCard.width - Theme.dp(60))
 
     component LinkText: ZText {
@@ -102,60 +104,62 @@ Rectangle {
 
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.bottomMargin: -mainContainer.spacing
                     spacing: 12
 
-                    RowLayout {
-                        spacing: 10
+                    ColumnLayout {
+                        id: brandColumn
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignBottom
+                        Layout.bottomMargin: 14
+                        spacing: 12
 
-                        Image {
-                            objectName: "loginLogo"
-                            source: "qrc:/Zalos/assets/icons/tinnhan.svg"
-                            sourceSize.width: Math.ceil(36 * Screen.devicePixelRatio)
-                            sourceSize.height: Math.ceil(36 * Screen.devicePixelRatio)
-                            Layout.preferredWidth: 36
-                            Layout.preferredHeight: 36
-                            mipmap: true
-                            Accessible.ignored: true
+                        ZWordmark {
+                            size: root.compact ? 34 : 46
                         }
 
-                        ZText {
-                            text: "Tin Nhạn"
-                            color: Theme.zaloBlue
-                            font.weight: Font.DemiBold
-                            font.pixelSize: Theme.fontDisplay
+                        RowLayout {
+                            spacing: 12
+
+                            ZText {
+                                text: "Tiếng Việt"
+                                font.pixelSize: Theme.fontSmall
+                                font.weight: (I18n.currentLanguage === "vi") ? Font.DemiBold : Font.Normal
+                                color: I18n.currentLanguage === "vi" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: { ZaloClient.setAppLanguage("vi"); I18n.setLanguage("vi"); }
+                                }
+                            }
+
+                            ZText {
+                                text: "English"
+                                font.pixelSize: Theme.fontSmall
+                                font.weight: (I18n.currentLanguage === "en") ? Font.DemiBold : Font.Normal
+                                color: I18n.currentLanguage === "en" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: { ZaloClient.setAppLanguage("en"); I18n.setLanguage("en"); }
+                                }
+                            }
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
-
-                    RowLayout {
-                        spacing: 12
-
-                        ZText {
-                            text: "Tiếng Việt"
-                            font.pixelSize: Theme.fontSmall
-                            font.weight: (I18n.currentLanguage === "vi") ? Font.DemiBold : Font.Normal
-                            color: I18n.currentLanguage === "vi" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: { ZaloClient.setAppLanguage("vi"); I18n.setLanguage("vi"); }
-                            }
-                        }
-
-                        ZText {
-                            text: "English"
-                            font.pixelSize: Theme.fontSmall
-                            font.weight: (I18n.currentLanguage === "en") ? Font.DemiBold : Font.Normal
-                            color: I18n.currentLanguage === "en" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: { ZaloClient.setAppLanguage("en"); I18n.setLanguage("en"); }
-                            }
-                        }
+                    Image {
+                        objectName: "loginLogo"
+                        source: "qrc:/Zalos/assets/brand/cat-hello.svg"
+                        sourceSize.width: Math.ceil(184 * Screen.devicePixelRatio)
+                        sourceSize.height: Math.ceil(92 * Screen.devicePixelRatio)
+                        Layout.alignment: Qt.AlignBottom
+                        Layout.rightMargin: root.compact ? 8 : 22
+                        Layout.preferredWidth: root.mascotWidth
+                        Layout.preferredHeight: root.mascotWidth / 2
+                        mipmap: true
+                        Accessible.ignored: true
                     }
                 }
 
@@ -445,7 +449,7 @@ Rectangle {
                     objectName: "loginVersion"
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 4
-                    text: "Tin Nhạn v" + ZaloClient.appVersion
+                    text: "Ríu Rít v" + ZaloClient.appVersion
                     font.pixelSize: Theme.fontCaption
                     color: ThemeManager.secondaryTextColor
                 }

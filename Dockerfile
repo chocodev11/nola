@@ -4,8 +4,8 @@ FROM docker.io/library/fedora:${FEDORA_VERSION}
 
 ARG TARGETARCH
 
-LABEL maintainer="TinNhan Contributors"
-LABEL description="Containerized Qt 6.12.1 development and packaging environment (Fedora 43 base) for TinNhan"
+LABEL maintainer="RiuRit Contributors"
+LABEL description="Containerized Qt 6.12.1 development and packaging environment (Fedora 43 base) for RiuRit"
 
 ENV QT_QPA_PLATFORM=offscreen
 

@@ -498,7 +498,7 @@ QString SystemTrayController::installSymbolicIcon(const QString& baseDir) {
     QFile source(QStringLiteral(":/Zalos/assets/icons/" ZALOS_APP_SLUG "-symbolic.svg"));
     if (!source.open(QIODevice::ReadOnly)) return {};
     const QByteArray svg = source.readAll();
-    const QByteArray indexTheme = "[Icon Theme]\nName=Tin Nhạn Tray\nComment=Tin Nhạn symbolic tray icon\n"
+    const QByteArray indexTheme = "[Icon Theme]\nName=Ríu Rít Tray\nComment=Ríu Rít symbolic tray icon\n"
                                   "Directories=scalable/apps\n\n[scalable/apps]\nSize=16\nMinSize=8\nMaxSize=512\n"
                                   "Type=Scalable\nContext=Applications\n";
     const QString themeDir = baseDir + QStringLiteral("/" ZALOS_APP_SLUG "-tray");
@@ -703,8 +703,8 @@ void SystemTrayController::retranslate() {
     if (m_callSeparator) m_callSeparator->setVisible(active);
 
     if (m_openAction) {
-        m_openAction->setText(m_windowVisible ? L(QStringLiteral("Ẩn Tin Nhạn"), QStringLiteral("Hide Tin Nhạn"))
-                                              : L(QStringLiteral("Mở Tin Nhạn"), QStringLiteral("Open Tin Nhạn")));
+        m_openAction->setText(m_windowVisible ? L(QStringLiteral("Ẩn Ríu Rít"), QStringLiteral("Hide Ríu Rít"))
+                                              : L(QStringLiteral("Mở Ríu Rít"), QStringLiteral("Open Ríu Rít")));
     }
     if (m_markAllReadAction) {
         syncMarkAllReadAction();
@@ -723,8 +723,8 @@ void SystemTrayController::setWindowVisible(bool visible) {
     if (m_windowVisible == visible) return;
     m_windowVisible = visible;
     if (m_openAction) {
-        m_openAction->setText(visible ? L(QStringLiteral("Ẩn Tin Nhạn"), QStringLiteral("Hide Tin Nhạn"))
-                                      : L(QStringLiteral("Mở Tin Nhạn"), QStringLiteral("Open Tin Nhạn")));
+        m_openAction->setText(visible ? L(QStringLiteral("Ẩn Ríu Rít"), QStringLiteral("Hide Ríu Rít"))
+                                      : L(QStringLiteral("Mở Ríu Rít"), QStringLiteral("Open Ríu Rít")));
     }
     notifyMenuChanged();
 }
@@ -897,8 +897,8 @@ void SystemTrayController::refreshIconAndTooltip() {
 #endif
     }
     QString tip;
-    if (m_offline) tip += L(QStringLiteral("Đang mất kết nối, Tin Nhạn sẽ tự kết nối lại\n"),
-                            QStringLiteral("Offline, Tin Nhạn will reconnect automatically\n"));
+    if (m_offline) tip += L(QStringLiteral("Đang mất kết nối, Ríu Rít sẽ tự kết nối lại\n"),
+                            QStringLiteral("Offline, Ríu Rít will reconnect automatically\n"));
     if (!m_callPhase.isEmpty() && m_callPhase != QLatin1String("ended")) {
         const QString peer = callPeerLabel();
         if (m_callPhase == QLatin1String("incoming")) {
@@ -911,8 +911,8 @@ void SystemTrayController::refreshIconAndTooltip() {
         }
     }
     tip += m_unreadCount > 0
-        ? L(QStringLiteral("Tin Nhạn - Có %1 tin nhắn chưa đọc"), QStringLiteral("Tin Nhạn - %1 unread messages")).arg(m_unreadCount)
-        : L(QStringLiteral("Tin Nhạn - Ứng dụng chat bảo mật cho %1"), QStringLiteral("Tin Nhạn - private chat for %1"))
+        ? L(QStringLiteral("Ríu Rít - Có %1 tin nhắn chưa đọc"), QStringLiteral("Ríu Rít - %1 unread messages")).arg(m_unreadCount)
+        : L(QStringLiteral("Ríu Rít - Ứng dụng chat bảo mật cho %1"), QStringLiteral("Ríu Rít - private chat for %1"))
 #ifdef Q_OS_WIN
               .arg(QLatin1String("Windows"));
 #else

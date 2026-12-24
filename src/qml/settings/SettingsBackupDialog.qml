@@ -312,7 +312,7 @@ ZDialog {
                         TargetOption {
                             objectName: "backupTargetZalos"
                             iconName: "archive"
-                            label: "Tin Nhạn"
+                            label: "Ríu Rít"
                             hint: I18n.t("Đầy đủ nhất, tệp .zbak không mã hóa nên hãy giữ cẩn thận",
                                          "The most complete, the .zbak file is not encrypted so keep it safe")
                             selected: !root.toPc
@@ -345,7 +345,7 @@ ZDialog {
                         SummaryLine {
                             objectName: "backupSummaryTarget"
                             name: I18n.t("Mở bằng", "Opens in")
-                            value: root.toPc ? "Zalo PC (.zl.zip)" : "Tin Nhạn (.zbak)"
+                            value: root.toPc ? "Zalo PC (.zl.zip)" : "Ríu Rít (.zbak)"
                         }
                         SummaryLine {
                             name: I18n.t("Dung lượng", "Size")
@@ -433,9 +433,9 @@ ZDialog {
     ZFilePicker {
         id: exportBackupPicker
         fileMode: ZFilePicker.SaveFile
-        title: I18n.t("Lưu tệp sao lưu Tin Nhạn", "Save Tin Nhạn backup")
-        nameFilters: [I18n.t("Tệp sao lưu Tin Nhạn (*.zbak)", "Tin Nhạn backups (*.zbak)")]
-        currentFile: ZaloClient.downloadFileUrl("tinnhan-backup.zbak")
+        title: I18n.t("Lưu tệp sao lưu Ríu Rít", "Save Ríu Rít backup")
+        nameFilters: [I18n.t("Tệp sao lưu Ríu Rít (*.zbak)", "Ríu Rít backups (*.zbak)")]
+        currentFile: ZaloClient.downloadFileUrl("riurit-backup.zbak")
         onAccepted: {
             root.beginTransfer();
             ZaloClient.dataTransfer.startExport(

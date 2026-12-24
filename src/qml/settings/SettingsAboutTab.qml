@@ -7,7 +7,7 @@ ColumnLayout {
     id: aboutTab
     spacing: 16
 
-    SettingsSectionTitle { text: I18n.t("Về ứng dụng", "About Tin Nhạn") }
+    SettingsSectionTitle { text: I18n.t("Về ứng dụng", "About Ríu Rít") }
 
     Rectangle {
         id: aboutHeaderCard
@@ -27,7 +27,7 @@ ColumnLayout {
             Image {
                 Layout.preferredWidth: 48
                 Layout.preferredHeight: 48
-                source: "qrc:/Zalos/assets/icons/tinnhan.svg"
+                source: "qrc:/Zalos/assets/icons/riurit.svg"
                 sourceSize.width: Math.ceil(48 * Screen.devicePixelRatio)
                 sourceSize.height: Math.ceil(48 * Screen.devicePixelRatio)
             }
@@ -37,7 +37,7 @@ ColumnLayout {
                 spacing: 3
 
                 ZText {
-                    text: "Tin Nhạn v" + ZaloClient.appVersion
+                    text: "Ríu Rít v" + ZaloClient.appVersion
                     font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
                 }
@@ -45,8 +45,8 @@ ColumnLayout {
                 ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: I18n.t("Ứng dụng Zalo không chính thức cho Linux, viết bằng C++/Qt6 (mã nguồn mở MIT)",
-                                 "An unofficial Zalo client for Linux, built with C++/Qt6 (MIT open source)")
+                    text: I18n.t("Ứng dụng Zalo không chính thức cho Linux và Windows, viết bằng C++/Qt6 (mã nguồn mở MIT)",
+                                 "An unofficial Zalo client for Linux and Windows, built with C++/Qt6 (MIT open source)")
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }
@@ -143,7 +143,7 @@ ColumnLayout {
         ZComboBox {
             id: updateFreqBox
             readonly property list<int> hours: [0, 1, 24, 168]
-            readonly property list<var> labels: [I18n.t("Tắt", "Off"), I18n.t("Mỗi lần mở Tin Nhạn", "Every launch"),
+            readonly property list<var> labels: [I18n.t("Tắt", "Off"), I18n.t("Mỗi lần mở Ríu Rít", "Every launch"),
                     I18n.t("Hằng ngày", "Daily"), I18n.t("Hằng tuần", "Weekly")]
             model: labels
             currentIndex: Math.max(0, hours.indexOf(ZaloClient.updates.updateCheckHours))
@@ -271,8 +271,8 @@ ColumnLayout {
     ZText {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: I18n.t("Tin Nhạn được phát triển từ Zalos, dự án mã nguồn mở theo giấy phép MIT.",
-                     "Tin Nhạn is built on Zalos, an open-source project under the MIT license.")
+        text: I18n.t("Ríu Rít được phát triển từ Zalos, dự án mã nguồn mở theo giấy phép MIT.",
+                     "Ríu Rít is built on Zalos, an open-source project under the MIT license.")
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor
     }

@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.chocodev11.tinnhan</id>
+  <id>io.github.chocodev11.riurit</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-3.0</project_license>
-  <name>Tin Nhạn</name>
+  <name>Ríu Rít</name>
   <summary>Unofficial desktop client for Zalo</summary>
   <description>
     <p>
-      Tin Nhạn is an unofficial, open-source Linux messaging client for Zalo built with Qt6 (C++20 and QML).
+      Ríu Rít is an unofficial, open-source Linux messaging client for Zalo built with Qt6 (C++20 and QML).
       It is a fork of Zalos. Zalo does not allow unapproved third-party clients, so your account may be locked.
     </p>
   </description>
-  <launchable type="desktop-id">tinnhan.desktop</launchable>
+  <launchable type="desktop-id">riurit.desktop</launchable>
   <developer id="io.github.chocodev11">
-    <name>Tin Nhạn Contributors</name>
+    <name>Ríu Rít Contributors</name>
   </developer>
   <provides>
-    <binary>tinnhan</binary>
+    <binary>riurit</binary>
   </provides>
   <releases>
     <release version="1.7.1" date="2026-12-24">

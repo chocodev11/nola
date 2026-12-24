@@ -31,6 +31,11 @@ Var NoShortcuts
 
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "${ART}\header.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "${ART}\header.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${ART}\wizard.bmp"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_SLUG}.exe"
 
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipOnUpdate

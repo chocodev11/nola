@@ -851,7 +851,7 @@ int main(int argc, char* argv[]) {
     Zalos::Core::Platform::WheelZoom wheelZoom;
 
     QCommandLineParser parser;
-    parser.setApplicationDescription("Tin Nhạn - Native Qt6 (C++/QML) messaging client for Zalo on Linux");
+    parser.setApplicationDescription("Ríu Rít - Native Qt6 (C++/QML) messaging client for Zalo on Linux and Windows");
     parser.addHelpOption();
     parser.addVersionOption();
     QCommandLineOption testGuiOption("test-gui", "Run headless GUI sanity check and exit automatically.");
@@ -885,7 +885,7 @@ int main(int argc, char* argv[]) {
     const bool diagnosticRun = parser.isSet(testGuiOption) || parser.isSet(screenshotOption);
     if (!diagnosticRun && qEnvironmentVariable("ZALOS_ALLOW_MULTIPLE") != QLatin1String("1")
         && !singleInstance.start(launchUrls)) {
-        std::cout << "Tin Nhạn đang chạy: đã chuyển tới cửa sổ hiện có." << std::endl;
+        std::cout << "Ríu Rít đang chạy: đã chuyển tới cửa sổ hiện có." << std::endl;
         return 0;
     }
 

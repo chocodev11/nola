@@ -1330,7 +1330,7 @@ private slots:
             auto restoreConfig = qScopeGuard([&] { if (oldConfig.isEmpty()) qunsetenv("XDG_CONFIG_HOME"); else qputenv("XDG_CONFIG_HOME", oldConfig); });
             qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
             ZaloClient client;
-            QCOMPARE(ZaloClient::autostartFilePath(), config.path() + "/autostart/tinnhan.desktop");
+            QCOMPARE(ZaloClient::autostartFilePath(), config.path() + "/autostart/riurit.desktop");
             QVERIFY(!client.startWithSystem());
             client.setStartWithSystem(true);
             QVERIFY(client.startWithSystem());
@@ -1345,18 +1345,18 @@ private slots:
         }
 
         QTemporaryDir snapData;
-        qputenv("SNAP", "/snap/tinnhan/1");
-        qputenv("SNAP_NAME", "tinnhan");
+        qputenv("SNAP", "/snap/riurit/1");
+        qputenv("SNAP_NAME", "riurit");
         qputenv("SNAP_USER_DATA", snapData.path().toUtf8());
         {
             ZaloClient client;
-            QCOMPARE(ZaloClient::autostartFilePath(), snapData.path() + "/.config/autostart/tinnhan.desktop");
+            QCOMPARE(ZaloClient::autostartFilePath(), snapData.path() + "/.config/autostart/riurit.desktop");
             client.setStartWithSystem(true);
             QFile entry(ZaloClient::autostartFilePath());
             QVERIFY(entry.open(QIODevice::ReadOnly));
             const QByteArray text = entry.readAll();
-            QVERIFY(text.contains("Exec=\"tinnhan\" --autostart"));
-            QVERIFY(!text.contains("/snap/tinnhan/1"));
+            QVERIFY(text.contains("Exec=\"riurit\" --autostart"));
+            QVERIFY(!text.contains("/snap/riurit/1"));
             client.setStartWithSystem(false);
             QVERIFY(!QFile::exists(ZaloClient::autostartFilePath()));
         }
@@ -2035,13 +2035,13 @@ private slots:
         QVERIFY(tray.sniIconName().isEmpty());
         QVERIFY(tray.sniOverlayPixmaps().isEmpty());
         tray.setIconAppearance(true, false);
-        QCOMPARE(tray.sniIconName(), QStringLiteral("tinnhan-symbolic"));
+        QCOMPARE(tray.sniIconName(), QStringLiteral("riurit-symbolic"));
         const QString themeDir = tray.sniIconThemePath();
-        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/tinnhan-symbolic.svg")));
-        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/tinnhan-tray/index.theme")));
-        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/tinnhan-tray/scalable/apps/tinnhan-symbolic.svg")));
+        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/riurit-symbolic.svg")));
+        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/riurit-tray/index.theme")));
+        QVERIFY(QFileInfo::exists(themeDir + QStringLiteral("/riurit-tray/scalable/apps/riurit-symbolic.svg")));
         QVERIFY(QFileInfo::exists(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-                                  + QStringLiteral("/icons/hicolor/scalable/apps/tinnhan-symbolic.svg")));
+                                  + QStringLiteral("/icons/hicolor/scalable/apps/riurit-symbolic.svg")));
         QCOMPARE(tray.sniOverlayPixmaps().size(), 1);
         QCOMPARE(tray.overlayImage().pixelColor(0, 0).alpha(), 0);
         QVERIFY(tray.overlayImage().pixelColor(30, 44).red() > 200);
@@ -2069,9 +2069,9 @@ private slots:
             }
             return {};
         };
-        QCOMPARE(findByLabel(QStringLiteral("Open Tin Nhạn")).value(QStringLiteral("visible")).toBool(), true);
+        QCOMPARE(findByLabel(QStringLiteral("Open Ríu Rít")).value(QStringLiteral("visible")).toBool(), true);
         tray.setWindowVisible(true);
-        QCOMPARE(findByLabel(QStringLiteral("Hide Tin Nhạn")).value(QStringLiteral("visible")).toBool(), true);
+        QCOMPARE(findByLabel(QStringLiteral("Hide Ríu Rít")).value(QStringLiteral("visible")).toBool(), true);
 
         tray.setAntiPeeking(true);
         QCOMPARE(findByLabel(QStringLiteral("Anti-peeking")).value(QStringLiteral("toggle-state")).toInt(), 1);
@@ -2146,7 +2146,7 @@ private slots:
         QSignalSpy peekSpy(&tray, &SystemTrayController::antiPeekingToggled);
 
         tray.activateFromHost();
-        QVERIFY(tray.triggerMenuItem(findByLabel(QStringLiteral("Hide Tin Nhạn")).value(QStringLiteral("id")).toInt()));
+        QVERIFY(tray.triggerMenuItem(findByLabel(QStringLiteral("Hide Ríu Rít")).value(QStringLiteral("id")).toInt()));
         QVERIFY(tray.triggerMenuItem(findByLabel(QStringLiteral("Settings")).value(QStringLiteral("id")).toInt()));
         QVERIFY(tray.triggerMenuItem(findByLabel(QStringLiteral("Notifications")).value(QStringLiteral("id")).toInt()));
         QVERIFY(tray.triggerMenuItem(findByLabel(QStringLiteral("Anti-peeking")).value(QStringLiteral("id")).toInt()));

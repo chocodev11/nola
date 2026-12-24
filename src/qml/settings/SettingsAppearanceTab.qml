@@ -759,9 +759,9 @@ ColumnLayout {
 
         SettingsToggleRow {
             objectName: "customWindowFrameRow"
-            title: I18n.t("Dùng khung cửa sổ của Tin Nhạn", "Use Tin Nhạn window frame")
+            title: I18n.t("Dùng khung cửa sổ của Ríu Rít", "Use Ríu Rít window frame")
             subtitle: I18n.t("Tự vẽ thanh tiêu đề và nút điều khiển cửa sổ, bật nếu thiếu thanh tiêu đề",
-                             "Draw Tin Nhạn's own title bar and window controls; enable if the window lacks one")
+                             "Draw Ríu Rít's own title bar and window controls; enable if the window lacks one")
             checked: ZaloClient.customWindowFrame
             onToggled: function(value: bool): void { ZaloClient.customWindowFrame = value; }
         }
@@ -787,8 +787,8 @@ ColumnLayout {
                 ZText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: I18n.t("Cần khởi động lại Tin Nhạn để đổi khung cửa sổ",
-                                 "Restart Tin Nhạn to change the window frame")
+                    text: I18n.t("Cần khởi động lại Ríu Rít để đổi khung cửa sổ",
+                                 "Restart Ríu Rít to change the window frame")
                     font.pixelSize: Theme.fontSmall
                 }
 

@@ -1,5 +1,5 @@
 {
-  description = "Tin Nhạn - Native Qt6 (C++/QML) messaging client for Zalo on Linux";
+  description = "Ríu Rít - Native Qt6 (C++/QML) messaging client for Zalo on Linux";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

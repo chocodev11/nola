@@ -564,9 +564,9 @@ private slots:
         QVERIFY(SessionVault::writeFile(path("session"), "sealed session"));
         const QList<Item> items = m_keyring->items();
         QCOMPARE(items.size(), 1);
-        QCOMPARE(items[0].attributes, (QMap<QString, QString>{{QStringLiteral("application"), QStringLiteral("tinnhan")},
+        QCOMPARE(items[0].attributes, (QMap<QString, QString>{{QStringLiteral("application"), QStringLiteral("riurit")},
                                                               {QStringLiteral("purpose"), QStringLiteral("session-key")}}));
-        QCOMPARE(items[0].label, QString::fromUtf8("Tin Nh\xe1\xba\xa1n session key"));
+        QCOMPARE(items[0].label, QString::fromUtf8("R\xc3\xad" "u R\xc3\xad" "t session key"));
         const QByteArray raw = readAll(path("session"));
         QVERIFY(raw.startsWith("ZLSESS01"));
         bool decrypted = false;

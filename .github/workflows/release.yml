@@ -169,4 +169,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-            --title "Tin Nhạn ${GITHUB_REF_NAME#v}" --generate-notes
+            --title "Ríu Rít ${GITHUB_REF_NAME#v}" --generate-notes

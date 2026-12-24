@@ -36,10 +36,10 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-set(APP_NAME "Tin Nhạn")
-set(APP_ASCII_NAME "TinNhan")
-set(APP_SLUG "tinnhan")
-set(APP_ID "io.github.chocodev11.tinnhan")
+set(APP_NAME "Ríu Rít")
+set(APP_ASCII_NAME "RiuRit")
+set(APP_SLUG "riurit")
+set(APP_ID "io.github.chocodev11.riurit")
 configure_file(src/core/app_identity.h.in generated/app_identity.h @ONLY)
 include_directories(${CMAKE_CURRENT_BINARY_DIR}/generated)
 
@@ -777,6 +777,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZProgressBar.qml
         src/qml/common/ZTextArea.qml
         src/qml/common/ZTip.qml
+        src/qml/common/ZWordmark.qml
         src/qml/common/ZKeyList.qml
         src/qml/common/ZMultiPickList.qml
         src/qml/chat/ImageViewer.qml
@@ -806,8 +807,12 @@ qt_add_qml_module(zalos_app
         src/qml/modals/BusinessToolsAutoReplyTab.qml
         src/qml/modals/BusinessToolsPackageTab.qml
     RESOURCES
-        assets/icons/tinnhan.svg
-        assets/icons/tinnhan-symbolic.svg
+        assets/icons/riurit.svg
+        assets/icons/riurit-symbolic.svg
+        assets/brand/cat-asleep.svg
+        assets/brand/cat-hello.svg
+        assets/brand/wordmark-dark.svg
+        assets/brand/wordmark.svg
         assets/emoticons/annoyed.svg
         assets/emoticons/bandit.svg
         assets/emoticons/bye.svg
