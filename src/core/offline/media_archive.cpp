@@ -428,7 +428,7 @@ QString MediaArchive::restoreFile(const QString& url, const QString& sourcePath,
     if (target.isEmpty()) return {};
     QDir().mkpath(QFileInfo(target).absolutePath());
     QFile::remove(target);
-    if (!QFile::copy(sourcePath, target)) return {};
+    if (!QFile::rename(sourcePath, target)) return {};
     QFile::setPermissions(target, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     if (!insertMediaItem(uHash, url, msgId, cliMsgId, convId, kind, rel, fileName, size, msgTs)) {
         QFile::remove(target);

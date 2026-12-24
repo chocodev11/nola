@@ -45,6 +45,7 @@ struct PollResult {
 };
 
 PollResult pollChanges(AccountState& state, const QString& directory, const QString& dbPath, const QSet<QString>& hidden);
+QString indexPath(const QString& directory);
 RunResult runBackup(const Vault& vault, AccountState& state, const RunInput& input);
 Status deleteMachine(const Vault& vault, AccountState& state, const QString& directory);
 

@@ -2,6 +2,7 @@
 
 #include "backup_objects.h"
 
+#include <QHash>
 #include <QVector>
 
 namespace Zalos::Core::Backup {
@@ -30,12 +31,12 @@ QByteArray encodeMediaList(const QSet<QString>& hashes);
 std::optional<QSet<QString>> parseMediaList(const QByteArray& json);
 
 QVector<MediaFile> archivedMedia(const QString& indexPath, const QString& directory);
-MediaPlan planUploads(const QVector<MediaFile>& files, const QSet<QString>& wanted, const QSet<QString>& present,
-                      qint64 maxBytes);
+MediaPlan planUploads(const QVector<MediaFile>& files, const QSet<QString>& wanted, qint64 maxBytes);
 QSet<QString> deletableMedia(const QSet<QString>& released, const QSet<QString>& usedHere,
                              const std::optional<QSet<QString>>& listedElsewhere);
 QSet<QString> localMediaHashes(const QString& dbPath, const QSet<QString>& hidden);
-std::optional<MediaMessage> messageWithMedia(const QString& dbPath, const QString& url);
+QHash<QString, MediaMessage> messagesWithMedia(const QString& dbPath, const QString& indexPath,
+                                               const QStringList& urls);
 
 Status readMediaList(const Vault& vault, const QString& machine, const MediaList& list,
                      std::optional<QSet<QString>>* hashes);

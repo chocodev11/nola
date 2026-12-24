@@ -21,10 +21,6 @@ namespace {
 
 const QString kAux = QLatin1String(ZaloOfflineStore::kBackupAuxMonth);
 
-QString indexPath(const QString& directory) {
-    return QDir(directory).filePath(QStringLiteral("index.db"));
-}
-
 struct LocalView {
     QString epoch;
     QStringList months;
@@ -481,11 +477,12 @@ private:
         if (files.isEmpty()) return {};
         const QSet<QString> wanted = m_index.mediaHashes();
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
-        const bool fullCheck = now - m_state.mediaChecked >= m_input.fullCheckMs;
-        MediaPlan plan = planUploads(files, wanted, fullCheck ? QSet<QString>() : m_index.presentMedia(),
-                                     m_input.maxMediaBytes);
+        const MediaPlan plan = planUploads(files, wanted, m_input.maxMediaBytes);
         m_result.skippedMedia = plan.skipped;
-        if (plan.uploads.isEmpty()) return {};
+        const QSet<QString> present = m_index.presentMedia();
+        const bool allPresent = std::all_of(plan.uploads.begin(), plan.uploads.end(),
+                                            [&present](const MediaFile& file) { return present.contains(file.hash); });
+        if (plan.uploads.isEmpty() || (allPresent && now - m_state.mediaChecked < m_input.fullCheckMs)) return {};
         QStringList listing;
         const StoreResult listed = m_vault.store.list(QStringLiteral("b/"), &listing);
         if (!listed.ok) return storeStatus(listed);
@@ -493,11 +490,14 @@ private:
         m_state.mediaChecked = now;
         m_listed = true;
         QVector<MediaFile> missing;
-        for (const MediaFile& file : std::as_const(plan.uploads)) {
+        QSet<QString> found;
+        QSet<QString> lost;
+        for (const MediaFile& file : plan.uploads) {
             const bool there = objects.contains(mediaObjectName(m_vault.master, file.hash));
-            if (!m_index.setPresent(file.hash, there)) return {Cause::Local, {}};
             if (!there) missing.append(file);
+            if (there != present.contains(file.hash)) (there ? found : lost).insert(file.hash);
         }
+        if (!m_index.updatePresent(found, lost)) return {Cause::Local, {}};
         if (!missing.isEmpty()) {
             const Status saved = interruptible();
             if (!saved.ok()) return saved;
@@ -516,7 +516,7 @@ private:
                                                mediaObjectName(m_vault.master, file.hash), file.path);
             if (status.cause == Cause::Local && !QFile::exists(file.path)) continue;
             if (!status.ok()) return status;
-            if (!m_index.setPresent(file.hash, true)) return {Cause::Local, {}};
+            if (!m_index.updatePresent({file.hash}, {})) return {Cause::Local, {}};
         }
         return {};
     }
@@ -591,6 +591,10 @@ private:
     bool m_savedPending{false};
 };
 
+}
+
+QString indexPath(const QString& directory) {
+    return QDir(directory).filePath(QStringLiteral("index.db"));
 }
 
 PollResult pollChanges(AccountState& state, const QString& directory, const QString& dbPath, const QSet<QString>& hidden) {

@@ -738,14 +738,21 @@ std::function<void()> BackupEngine::fetcher() {
     return [this, account = m_account, queue = m_fetchQueue, factory = m_factory, proxy, temp]() {
         std::unique_ptr<BlobStore> store;
         const auto cancelled = [account]() { return account->gone.load(); };
+        QStringList urls;
+        QHash<QString, MediaMessage> messages;
         while (!cancelled()) {
-            QString url;
-            {
-                const QMutexLocker lock(&queue->mutex);
-                if (queue->urls.isEmpty()) break;
-                url = queue->urls.takeFirst();
+            if (urls.isEmpty()) {
+                {
+                    const QMutexLocker lock(&queue->mutex);
+                    urls = std::exchange(queue->urls, {});
+                }
+                if (urls.isEmpty()) break;
+                messages = messagesWithMedia(account->dbPath, indexPath(account->directory), urls);
             }
-            const std::optional<MediaMessage> found = messageWithMedia(account->dbPath, url);
+            const QString url = urls.takeFirst();
+            const auto message = messages.constFind(url);
+            const std::optional<MediaMessage> found =
+                message == messages.constEnd() ? std::nullopt : std::optional<MediaMessage>(*message);
             Status status{Cause::NothingFound, {}};
             QString plain;
             if (found && account->master && makePrivateDir(temp)) {

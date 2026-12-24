@@ -63,6 +63,7 @@
 #include "core/network/protocol_health_check.h"
 #include "core/network/hidden_chats.h"
 #include "core/offline/data_transfer.h"
+#include "core/offline/media_archive.h"
 #include "core/backup/backup_engine.h"
 
 Q_IMPORT_QML_PLUGIN(ZalosPlugin)

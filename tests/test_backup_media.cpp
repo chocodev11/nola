@@ -170,11 +170,11 @@ private slots:
                                                {"unwanted", file.fileName(), 5},   {"cut", file.fileName(), 9},
                                                {"gone", dir.filePath("none"), 5}};
         const QSet<QString> wanted{"new", "there", "cut", "gone"};
-        const Backup::MediaPlan plan = Backup::planUploads(files, wanted, {"there"}, 5);
-        QCOMPARE(plan.uploads.size(), 1);
+        const Backup::MediaPlan plan = Backup::planUploads(files, wanted, 5);
+        QCOMPARE(plan.uploads.size(), 2);
         QCOMPARE(plan.uploads.first().hash, QString("new"));
         QCOMPARE(plan.skipped, 0);
-        const Backup::MediaPlan small = Backup::planUploads(files, wanted, {}, 4);
+        const Backup::MediaPlan small = Backup::planUploads(files, wanted, 4);
         QVERIFY(small.uploads.isEmpty());
         QCOMPARE(small.skipped, 2);
     }
@@ -221,6 +221,16 @@ private slots:
         QCOMPARE(calls("^list b/", later), 1);
         QCOMPARE(calls("^put b/", later), 1);
         QVERIFY(stored(urlOf("b")));
+    }
+
+    void anObjectLostFromTheStoreComesBackWithTheNextUpload() {
+        Device device;
+        device.photo("1", urlOf("a"));
+        RUN_OK(device);
+        m_bucket->objects.remove(object(urlOf("a")));
+        device.photo("2", urlOf("b"));
+        RUN_OK(device);
+        QVERIFY(stored(urlOf("a")) && stored(urlOf("b")));
     }
 
     void aLargeArchiveContinuesWhereItStopped() {

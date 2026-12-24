@@ -223,9 +223,13 @@ QSet<QString> BackupIndex::presentMedia() const {
     return firstColumn(q);
 }
 
-bool BackupIndex::setPresent(const QString& hash, bool present) {
-    return run(m_db, present ? QStringLiteral("INSERT OR IGNORE INTO media_present (hash) VALUES (?);")
-                             : QStringLiteral("DELETE FROM media_present WHERE hash = ?;"), {hash});
+bool BackupIndex::updatePresent(const QSet<QString>& found, const QSet<QString>& lost) {
+    if (!m_db.transaction()) return false;
+    if (forEach(m_db, QStringLiteral("INSERT OR IGNORE INTO media_present (hash) VALUES (?);"), found)
+        && forEach(m_db, QStringLiteral("DELETE FROM media_present WHERE hash = ?;"), lost) && m_db.commit())
+        return true;
+    m_db.rollback();
+    return false;
 }
 
 bool BackupIndex::clearMedia() {

@@ -46,6 +46,23 @@ Db::Database openMessages(const QString& dbPath) {
     return db;
 }
 
+MediaMessage mediaMessage(const Db::Query& row, const QString& url) {
+    const QString type = row.textAt(3);
+    MediaMessage message{row.textAt(0), row.textAt(1), row.textAt(2), {}, {}, row.int64At(5)};
+    if (type == QLatin1String("voice")) {
+        message.kind = QStringLiteral("voice");
+    } else if (type == QLatin1String("file")) {
+        message.kind = QStringLiteral("files");
+        message.fileName = row.textAt(4);
+    } else if (type == QLatin1String("video") && row.textAt(6) == url) {
+        message.kind = QStringLiteral("videos");
+        message.fileName = row.textAt(4);
+    } else {
+        message.kind = QStringLiteral("photos");
+    }
+    return message;
+}
+
 }
 
 QByteArray encodeMediaList(const QSet<QString>& hashes) {
@@ -78,15 +95,14 @@ QVector<MediaFile> archivedMedia(const QString& indexPath, const QString& direct
     return files;
 }
 
-MediaPlan planUploads(const QVector<MediaFile>& files, const QSet<QString>& wanted, const QSet<QString>& present,
-                      qint64 maxBytes) {
+MediaPlan planUploads(const QVector<MediaFile>& files, const QSet<QString>& wanted, qint64 maxBytes) {
     MediaPlan plan;
     for (const MediaFile& file : files) {
         if (!wanted.contains(file.hash)) continue;
         const QFileInfo info(file.path);
         if (!info.isFile() || (file.size > 0 && info.size() != file.size)) continue;
         if (info.size() > maxBytes) ++plan.skipped;
-        else if (!present.contains(file.hash)) plan.uploads.append({file.hash, file.path, info.size()});
+        else plan.uploads.append({file.hash, file.path, info.size()});
     }
     return plan;
 }
@@ -119,29 +135,42 @@ QSet<QString> localMediaHashes(const QString& dbPath, const QSet<QString>& hidde
     return hashes;
 }
 
-std::optional<MediaMessage> messageWithMedia(const QString& dbPath, const QString& url) {
+QHash<QString, MediaMessage> messagesWithMedia(const QString& dbPath, const QString& indexPath,
+                                               const QStringList& urls) {
+    const QString select = QStringLiteral(
+        "SELECT conv_id, id, coalesce(cli_msg_id, ''), message_type, coalesce(text, ''), ts, coalesce(href, ''), "
+        "coalesce(media_url, '') FROM messages WHERE message_type IN ('image', 'video', 'voice', 'file') "
+        "AND coalesce(is_recalled, 0) = 0 AND coalesce(expire_on, 0) <= 0");
+    QHash<QString, MediaMessage> found;
+    QSet<QString> missing(urls.begin(), urls.end());
     const Db::Database db = openMessages(dbPath);
-    Db::Query q(db);
-    q.prepare(QStringLiteral(
-        "SELECT conv_id, id, coalesce(cli_msg_id, ''), message_type, coalesce(text, ''), ts, coalesce(href, '') "
-        "FROM messages WHERE (href = ?1 OR media_url = ?1) AND message_type IN ('image', 'video', 'voice', 'file') "
-        "AND coalesce(is_recalled, 0) = 0 AND coalesce(expire_on, 0) <= 0 LIMIT 1;"));
-    q.bindText(1, url);
-    if (!q.exec() || !q.next()) return std::nullopt;
-    const QString type = q.textAt(3);
-    MediaMessage message{q.textAt(0), q.textAt(1), q.textAt(2), {}, {}, q.int64At(5)};
-    if (type == QLatin1String("voice")) {
-        message.kind = QStringLiteral("voice");
-    } else if (type == QLatin1String("file")) {
-        message.kind = QStringLiteral("files");
-        message.fileName = q.textAt(4);
-    } else if (type == QLatin1String("video") && q.textAt(6) == url) {
-        message.kind = QStringLiteral("videos");
-        message.fileName = q.textAt(4);
-    } else {
-        message.kind = QStringLiteral("photos");
+    if (QFileInfo::exists(indexPath)) {
+        const Db::Database index = Db::Database::open(indexPath, Db::OpenMode::ReadOnly, 5000);
+        Db::Query ref(index);
+        Db::Query row(db);
+        if (ref.prepare(QStringLiteral("SELECT msg FROM media_refs WHERE hash = ?1;"))
+            && row.prepare(select + QStringLiteral(" AND id = ?1;"))) {
+            for (const QString& url : urls) {
+                ref.bindText(1, MediaArchive::urlHashOf(url));
+                if (!ref.exec()) continue;
+                while (missing.contains(url) && ref.next()) {
+                    row.bindText(1, ref.textAt(0));
+                    if (!row.exec() || !row.next() || (row.textAt(6) != url && row.textAt(7) != url)) continue;
+                    found.insert(url, mediaMessage(row, url));
+                    missing.remove(url);
+                }
+            }
+        }
     }
-    return message;
+    if (missing.isEmpty()) return found;
+    Db::Query scan(db);
+    if (!scan.exec(select)) return found;
+    while (!missing.isEmpty() && scan.next()) {
+        for (const QString& url : {scan.textAt(6), scan.textAt(7)}) {
+            if (missing.remove(url)) found.insert(url, mediaMessage(scan, url));
+        }
+    }
+    return found;
 }
 
 Status readMediaList(const Vault& vault, const QString& machine, const MediaList& list,

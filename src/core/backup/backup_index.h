@@ -25,7 +25,7 @@ public:
     bool postponeReleased(const QSet<QString>& hashes, qint64 now);
     bool forgetReleased(const QSet<QString>& hashes);
     QSet<QString> presentMedia() const;
-    bool setPresent(const QString& hash, bool present);
+    bool updatePresent(const QSet<QString>& found, const QSet<QString>& lost);
     bool clearMedia();
     int messageCount() const;
     qint64 nextExpiry() const;
