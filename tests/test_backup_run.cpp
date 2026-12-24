@@ -1,4 +1,7 @@
 #include "test_backup_support.h"
+#include "test_minio.h"
+
+#include "core/backup/s3_store.h"
 
 #include <QStandardPaths>
 #include <QThread>
@@ -604,6 +607,65 @@ private slots:
         QVERIFY(m_bucket->objects.contains("b/ab/abcd"));
         QCOMPARE(restored().result.messages, 12);
     }
+
+    void endToEndAgainstMinio() {
+        if (TestSupport::MinioServer::binary().isEmpty()) QSKIP("MinIO is not installed");
+        TestSupport::MinioServer server;
+        const QString started = server.start();
+        QVERIFY2(started.isEmpty(), qPrintable(started));
+        Backup::S3Config config = server.config("backup");
+        config.prefix = "tin nhắn/account";
+        Backup::S3Store store(config);
+        QTemporaryDir work;
+        const QString temp = work.filePath("minio-tmp");
+        Backup::emptyPrivateDir(temp);
+        const Backup::Vault open{store, {}, temp, [] { return false; }};
+
+        Backup::PendingKey pending;
+        Backup::SecretKey master;
+        QString recovery;
+        Backup::Status status = Backup::createKey(store, temp, kPassphrase, kCheapCost, pending, &master, &recovery);
+        QVERIFY2(status.ok(), qPrintable(status.detail));
+        const auto run = [&](Machine& machine) {
+            Backup::emptyPrivateDir(temp);
+            return Backup::runBackup({store, master, temp, open.cancelled}, machine.state,
+                                     {machine.account(), machine.path(), kOwner, {}, {}, {}});
+        };
+
+        Machine first;
+        Machine second;
+        QVERIFY(save(*first.db, message("100", at(2026, 1, 2), "mot")));
+        QVERIFY(save(*first.db, message("101", at(2026, 2, 2), "bi thu hoi")));
+        QVERIFY(save(*second.db, message("200", at(2026, 1, 3), "may hai")));
+        QVERIFY(run(first).status.ok());
+        QVERIFY(run(second).status.ok());
+        QVERIFY(first.db->recordRecall("2", "101", "undo", "2", "Tin nhắn đã thu hồi", at(2026, 3, 1)));
+        const Backup::RunResult again = run(first);
+        QVERIFY2(again.status.ok(), qPrintable(again.status.detail));
+
+        QStringList names;
+        QVERIFY(store.list({}, &names).ok);
+        auto bucket = std::make_shared<Bucket>();
+        for (const QString& name : std::as_const(names)) {
+            const QString path = work.filePath("minio-object");
+            QVERIFY(store.get(name, path).ok);
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            bucket->objects.insert(name, file.readAll());
+        }
+        QVERIFY(leaks(bucket, master, "bi thu hoi").isEmpty());
+        QVERIFY(!leaks(bucket, master, "may hai").isEmpty());
+
+        Restored restored;
+        restored.db = std::make_unique<ZaloOfflineStore>(restored.dir->filePath("offline.db"));
+        restored.db->bindOwner(kOwner);
+        Backup::emptyPrivateDir(temp);
+        restored.result = Backup::prepareRestore({store, master, temp, open.cancelled}, {}, {});
+        QVERIFY2(restored.result.status.ok(), qPrintable(restored.result.status.detail));
+        for (const QString& slice : std::as_const(restored.result.slices)) QVERIFY(restored.db->mergeFromSnapshot(slice).ok);
+        QCOMPARE(texts(restored.path()), (QStringList{"100=mot", "101=Tin nhắn đã thu hồi", "200=may hai"}));
+    }
+
 
 private:
     static bool sql(const QString& path, const QString& statement) {
