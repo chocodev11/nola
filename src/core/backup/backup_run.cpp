@@ -142,6 +142,8 @@ private:
         if (!status.ok()) return status;
         status = rewriteStale();
         if (!status.ok()) return status;
+        status = dropCoveredBases();
+        if (!status.ok()) return status;
         status = publish();
         if (!status.ok()) return status;
         if (m_auxUploaded && !kept.isEmpty() && !dropTombstones(m_input.directory, kept)) return {Cause::Local, {}};
@@ -369,6 +371,36 @@ private:
                 if (empty) entry.bases.removeAt(i);
             }
             if (!entry.current && entry.bases.isEmpty()) m_manifest.months.remove(month);
+        }
+        return {};
+    }
+
+    bool usable(const QString& object) const {
+        return !m_state.damaged.contains(object) && m_index.contains(object);
+    }
+
+    Status dropCoveredBases() {
+        for (auto it = m_manifest.months.begin(); it != m_manifest.months.end(); ++it) {
+            if (it.key() == kAux || !it->current || it->current->epoch != m_epoch) continue;
+            const QString current = it->current->object;
+            if (!usable(current)) continue;
+            QList<qsizetype> covered;
+            for (qsizetype i = it->bases.size() - 1; i >= 0; --i) {
+                const QString& base = it->bases[i].object;
+                if (usable(base) && m_index.covers(current, base)) covered << i;
+            }
+            if (covered.isEmpty()) continue;
+            if (!m_journal.contains(current)) {
+                const Status status = downloadSealed(m_vault, ObjectKind::Segment,
+                                                     machinePrefix(m_state.machine) + current, temp("current"));
+                if (status.cause == Cause::Damaged || status.cause == Cause::NothingFound) {
+                    m_state.damaged.insert(current);
+                    continue;
+                }
+                if (!status.ok()) return status;
+            }
+            for (const qsizetype i : std::as_const(covered)) it->bases.removeAt(i);
+            m_changed = true;
         }
         return {};
     }
