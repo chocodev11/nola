@@ -1,6 +1,7 @@
 #include "message_decoder.h"
 
 #include "epoch_time.h"
+#include "protocol_drift.h"
 #include "network/url_policy.h"
 #include "../models/encrypted_payload.h"
 #include "../models/text_fold.h"
@@ -1286,6 +1287,94 @@ QString MessageParser::fillHighlights(const QString& text, const QJsonArray& hig
     }
     out += text.mid(last);
     return out.simplified();
+}
+
+void reportMessageDrift(const QJsonObject& msg, bool isGroup, const QString& myUid) {
+    using ProtocolDrift::Array;
+    using ProtocolDrift::Id;
+    using ProtocolDrift::Number;
+    using ProtocolDrift::Object;
+    using ProtocolDrift::String;
+
+    static const QRegularExpression typeName(QStringLiteral("^[a-z0-9._]{1,40}$"));
+    const QJsonValue rawType = msg.value("msgType");
+    const QString type = rawType.toVariant().toString();
+    const QString source = typeName.match(type).hasMatch() ? type : QStringLiteral("message");
+    const auto expect = [&source](const char* field, const QJsonValue& value, int kinds) {
+        return ProtocolDrift::expect(source, QLatin1String(field), value, kinds);
+    };
+
+    expect("msgType", rawType, Id);
+    expect("msgId", msg.value("msgId"), Id);
+    expect("cliMsgId", msg.value("cliMsgId"), Id);
+    expect("uidFrom", msg.value("uidFrom"), Id);
+    expect("ts", msg.value("ts"), Id);
+    const QString uidFrom = idOf(msg.value("uidFrom"));
+    if (isGroup || uidFrom == QLatin1String("0") || (!myUid.isEmpty() && uidFrom == myUid)) expect("idTo", msg.value("idTo"), Id);
+    if (const QJsonObject quote = msg.value("quote").toObject(); !quote.isEmpty()) {
+        expect("quote.ownerId", quote.value("ownerId"), Id);
+        expect("quote.globalMsgId", quote.value("globalMsgId"), Id);
+    }
+
+    const QJsonValue content = msg.value("content");
+    if (!expect("content", content, String | Object | Array)) return;
+    if (type == QLatin1String("chat.delete")) {
+        for (const QJsonValue& v : content.isArray() ? content.toArray() : QJsonArray{content}) {
+            expect("content.uidTo", v.toObject().value("uidTo"), Id);
+            expect("content.globalDelMsgId", v.toObject().value("globalDelMsgId"), Id);
+        }
+        return;
+    }
+
+    static const QSet<QString> objectTypes{
+        QStringLiteral("chat.photo"), QStringLiteral("chat.gif"), QStringLiteral("chat.doodle"),
+        QStringLiteral("chat.video.msg"), QStringLiteral("chat.voice"), QStringLiteral("chat.sticker"),
+        QStringLiteral("share.file"), QStringLiteral("chat.location.new"), QStringLiteral("chat.recommended"),
+        QStringLiteral("chat.link"), QStringLiteral("chat.contact"), QStringLiteral("group.poll"),
+        QStringLiteral("chat.poll"), QStringLiteral("chat.undo"), QStringLiteral("chat.delete.everyone")};
+    if (!objectTypes.contains(type)) return;
+    const QJsonObject obj = parseNestedJsonObject(content);
+    if (obj.isEmpty()) {
+        ProtocolDrift::report(source, QStringLiteral("content"));
+        return;
+    }
+    const QJsonObject params = parseNestedJsonObject(obj.value("params"));
+    const auto either = [](const QJsonValue& first, const QJsonValue& second) {
+        return first.isUndefined() ? second : first;
+    };
+
+    if (type == QLatin1String("chat.photo") || type == QLatin1String("chat.gif") || type == QLatin1String("chat.doodle")) {
+        if (pickString(obj, {"href", "hdUrl", "oriUrl", "normalUrl", "url"}).isEmpty())
+            ProtocolDrift::report(source, QStringLiteral("content.href"));
+    } else if (type == QLatin1String("chat.video.msg") || type == QLatin1String("share.file")) {
+        expect("content.href", obj.value("href"), String);
+    } else if (type == QLatin1String("chat.voice")) {
+        if (params.value("m4a").toString().isEmpty() && obj.value("href").toString().isEmpty())
+            ProtocolDrift::report(source, QStringLiteral("content.href"));
+    } else if (type == QLatin1String("chat.sticker")) {
+        expect("content.id", obj.value("id"), Id);
+    } else if (type == QLatin1String("chat.location.new")) {
+        expect("content.params.latitude", either(params.value("latitude"), obj.value("latitude")), Id);
+        expect("content.params.longitude", either(params.value("longitude"), obj.value("longitude")), Id);
+    } else if (type == QLatin1String("chat.contact")) {
+        expect("content.contactUid", obj.value("contactUid"), Id);
+    } else if (type == QLatin1String("group.poll") || type == QLatin1String("chat.poll")) {
+        expect("content.params.pollId",
+               either(obj.value("poll_id"), either(params.value("pollId"), params.value("poll_id"))), Id);
+    } else if (type == QLatin1String("chat.undo") || type == QLatin1String("chat.delete.everyone")) {
+        expect("content.globalMsgId", obj.value("globalMsgId"), Id);
+        expect("content.deleteMsg", obj.value("deleteMsg"), Number);
+    } else {
+        const QString action = obj.value("action").toString();
+        if (type == QLatin1String("chat.recommended") && !expect("content.action", obj.value("action"), String)) return;
+        if (action == QLatin1String("recommened.user") || action == QLatin1String("recommened.vip")
+            || action == QLatin1String("recommened.calltime")) {
+            expect("content.params", obj.value("params"), String | Number | Object);
+        } else if ((type == QLatin1String("chat.link") || action == QLatin1String("recommened.link"))
+                   && linkHrefOf(obj, params).isEmpty()) {
+            ProtocolDrift::report(source, QStringLiteral("content.href"));
+        }
+    }
 }
 
 Models::MessageItem decodeMessage(const MessageContext& context, const QJsonObject& msg, bool isGroup, QString* threadId,

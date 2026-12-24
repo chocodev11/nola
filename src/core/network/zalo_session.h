@@ -20,6 +20,7 @@
 
 #include <functional>
 #include "core/offline/pc_backup.h"
+#include "endpoint_switch.h"
 
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -56,6 +57,7 @@ public:
     void setNextUrgency(int urgency) { m_nextUrgency = urgency; }
     void setPhotoSendExtras(const QString& clientId, const QJsonObject& extras) { m_photoSendExtras.insert(clientId, extras); }
     static QString defaultUserAgent();
+    EndpointSwitch& endpointSwitch() { return m_endpoints; }
 
     using Callback = std::function<void(bool ok, const QJsonValue& data, const QString& error, int errorCode)>;
     void fetchGifs(const QString& keyword, int offset, Callback cb);
@@ -433,6 +435,7 @@ private:
     QUrl makeUrl(const QString& base, const QList<QPair<QString, QString>>& query, bool withVersion = true) const;
     void applyHeaders(QNetworkRequest& req, bool isPost = false) const;
     void handleApiReply(QNetworkReply* reply, Callback cb);
+    bool refuseDisabled(const QString& path, const Callback& cb);
     void postMultipartFile(const QString& url, const QJsonObject& params, const QByteArray& content, Callback cb);
     void requestServerInfo(int retryCount = 0, bool signAll = false);
     QNetworkReply* startPcLoginInfo(int clientVersion, bool manualCookieSave, QByteArray* requestKey);
@@ -494,6 +497,7 @@ private:
                       const QString& sendClientId = QString(), qint64 ttl = 0);
     int sharefileSetting(const char* key, int fallback) const;
 
+    EndpointSwitch m_endpoints;
     QNetworkAccessManager* m_nam{nullptr};
     SessionCookieJar* m_jar{nullptr};
     QString m_imei;

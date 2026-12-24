@@ -169,6 +169,10 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/window_frame.cpp
     src/core/network/error_catalog.h
     src/core/network/error_catalog.cpp
+    src/core/network/protocol_drift.h
+    src/core/network/protocol_drift.cpp
+    src/core/network/endpoint_switch.h
+    src/core/network/endpoint_switch.cpp
     src/core/network/url_policy.h
     src/core/network/url_policy.cpp
     src/core/network/guarded_network_access_manager.h
@@ -891,6 +895,7 @@ if(BUILD_TESTING)
 
     zalos_add_unit_test(test_protocol APP_DEFINES LIBS OpenSSL::Crypto ZLIB::ZLIB)
     zalos_add_unit_test(test_errors APP_DEFINES)
+    zalos_add_unit_test(test_wire APP_DEFINES INCLUDE_DIRS tests LIBS zalos_app)
     zalos_add_unit_test(test_message_translator NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network Qt6::Qml)
     zalos_add_unit_test(test_sync_v2 APP_DEFINES LIBS OpenSSL::Crypto PkgConfig::ZSTD)
 

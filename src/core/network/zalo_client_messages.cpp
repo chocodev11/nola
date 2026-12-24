@@ -94,6 +94,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
 
     for (qsizetype i = 0; i < messages.size(); ++i) {
         const QJsonObject msg = messages.at(i).toObject();
+        if (!m_phoneImporting) reportMessageDrift(msg, isGroup, m_myUid);
 
         if (jsonStringIs(msg.value("msgType"), QLatin1StringView("chat.delete"))) {
             const QJsonValue content = msg.value("content");

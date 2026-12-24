@@ -3,6 +3,7 @@
 #include "json_view.h"
 #include "core/platform/app_settings.h"
 #include "error_catalog.h"
+#include "protocol_drift.h"
 #include "file_name_policy.h"
 #include "realtime_socket.h"
 #include "url_policy.h"
@@ -72,6 +73,7 @@ QString sanitizeUploadFilename(const QString& name) {
 
 ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObject* parent)
     : QObject(parent), m_nam(nam), m_jar(jar) {
+    m_endpoints.setDisabled(Platform::AppSettings::value(QStringLiteral("api/disabledEndpoints")).toStringList());
     m_pongWatchdog.setSingleShot(true);
     connect(&m_pongWatchdog, &QTimer::timeout, this, [this]() {
         QMetaObject::invokeMethod(this, [this, ws = QPointer<RealtimeSocket>(m_ws)]() {
@@ -424,6 +426,7 @@ void ZaloSession::requestLoginInfo(quint64 gen) {
             : ZaloCrypto::decodeRespAES(encryptKey, outer.value("data").toString(), &ok);
         const QJsonObject inner = QJsonDocument::fromJson(plain).object();
         const QJsonObject info = inner.value("data").toObject();
+        ProtocolDrift::checkLogin(outer, ok, inner);
         const LoginStep bodyStep = classifyLoginBody(outer.isEmpty(), ok, inner.value("error_code").toInt(-1),
                                                      !info.value("zpw_enk").toString().isEmpty());
         if (bodyStep == LoginStep::Unavailable) {
@@ -484,6 +487,9 @@ void ZaloSession::requestServerInfo(int retryCount, bool signAll) {
         if (settings.isEmpty() && !signAll) {
             requestServerInfo(retryCount, true);
             return;
+        }
+        if (settings.isEmpty() && reply->error() == QNetworkReply::NoError) {
+            ProtocolDrift::report(QStringLiteral("/api/login/getServerInfo"), QStringLiteral("data.settings"));
         }
         if (!settings.isEmpty()) {
             m_serverSettings = settings;
@@ -624,6 +630,7 @@ void ZaloSession::apiPost(const QString& service, const QString& path, const QJs
 
 void ZaloSession::sendApi(const QString& service, const QString& path, bool post, const QJsonObject& params,
                           Callback cb, const QHash<QString, QString>& extraQuery, int hostIndex) {
+    if (refuseDisabled(path, cb)) return;
     const QStringList hosts = serviceUrls(service);
     if (m_secretKey.isEmpty()) {
         cb(false, {}, QStringLiteral("not_logged_in"), -1);
@@ -691,13 +698,21 @@ void ZaloSession::sendApi(const QString& service, const QString& path, bool post
     });
 }
 
+bool ZaloSession::refuseDisabled(const QString& path, const Callback& cb) {
+    if (!m_endpoints.isDisabled(path)) return false;
+    QTimer::singleShot(0, this, [cb] { cb(false, {}, QStringLiteral("endpoint_disabled"), kEndpointDisabledCode); });
+    return true;
+}
+
 void ZaloSession::handleApiReply(QNetworkReply* reply, Callback cb) {
     reply->deleteLater();
     if (reply->error() != QNetworkReply::NoError || !reply->isOpen()) {
         cb(false, {}, reply->errorString(), -1);
         return;
     }
+    const QString path = reply->url().path();
     const QJsonObject outer = QJsonDocument::fromJson(reply->readAll()).object();
+    ProtocolDrift::expect(path, QStringLiteral("error_code"), outer.value("error_code"), ProtocolDrift::Number);
     const int outerCode = outer.value("error_code").toInt(-1);
     if (outerCode != 0) {
         cb(false, parseMaybeJsonString(outer.value("data")), outer.value("error_message").toString(), outerCode);
@@ -705,6 +720,7 @@ void ZaloSession::handleApiReply(QNetworkReply* reply, Callback cb) {
     }
     const QJsonValue rawData = outer.value("data");
     if (!rawData.isString()) {
+        ProtocolDrift::checkReply(path, rawData);
         cb(true, rawData, QString(), 0);
         return;
     }
@@ -714,6 +730,7 @@ void ZaloSession::handleApiReply(QNetworkReply* reply, Callback cb) {
         int innerCode{-1};
         QJsonValue data;
         QString errMsg;
+        bool hasInnerCode{false};
     };
     const auto decodePayload = [](const auto& key, const QString& payload) {
         DecodedApiReply res;
@@ -721,20 +738,23 @@ void ZaloSession::handleApiReply(QNetworkReply* reply, Callback cb) {
         const QJsonObject inner = QJsonDocument::fromJson(plain).object();
         res.innerEmpty = inner.isEmpty();
         if (!res.ok || res.innerEmpty) return res;
+        res.hasInnerCode = inner.value("error_code").isDouble();
         res.innerCode = inner.value("error_code").toInt(-1);
         res.errMsg = inner.value("error_message").toString();
         res.data = (res.innerCode == 0) ? parseMaybeJsonString(inner.value("data")) : inner.value("data");
         return res;
     };
-    const auto dispatchReply = [](const Callback& fn, const DecodedApiReply& res) {
+    const auto dispatchReply = [path](const Callback& fn, const DecodedApiReply& res) {
         if (!res.ok || res.innerEmpty) {
             fn(false, {}, QStringLiteral("decrypt_failed"), -1);
             return;
         }
+        if (!res.hasInnerCode) ProtocolDrift::report(path, QStringLiteral("data.error_code"));
         if (res.innerCode != 0) {
             fn(false, res.data, res.errMsg, res.innerCode);
             return;
         }
+        ProtocolDrift::checkReply(path, res.data);
         fn(true, res.data, QString(), 0);
     };
     const QString encoded = rawData.toString();
@@ -877,6 +897,8 @@ void ZaloSession::sendPreparedGif(const QString& threadId, bool isGroup, const Q
         cb(false, {}, QStringLiteral("file_unreadable"), -1);
         return;
     }
+    const QString gifPath = isGroup ? QStringLiteral("/api/group/gif?") : QStringLiteral("/api/message/gif?");
+    if (refuseDisabled(QStringLiteral("/api/message/upthumb"), cb) || refuseDisabled(gifPath, cb)) return;
     const qint64 totalSize = prepared.totalSize;
     const QByteArray gifBytes = prepared.bytes;
     const QByteArray thumbBytes = prepared.thumb;
@@ -938,8 +960,7 @@ void ZaloSession::sendPreparedGif(const QString& threadId, bool isGroup, const Q
                 params["toid"] = threadId;
             }
             const QString enc = ZaloCrypto::encodeAES(m_secretKey, compactJson(params).toUtf8());
-            const QString path = isGroup ? QStringLiteral("/api/group/gif?") : QStringLiteral("/api/message/gif?");
-            QNetworkRequest req(makeUrl(base + path,
+            QNetworkRequest req(makeUrl(base + gifPath,
                                         {qMakePair(QStringLiteral("nretry"), QStringLiteral("0")),
                                          qMakePair(QStringLiteral("params"), enc),
                                          qMakePair(QStringLiteral("type"), QStringLiteral("1"))}));
@@ -1002,6 +1023,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                                         : base + "/api/" + (isGroup ? "group" : "message") + "/"
                                               + (isImage ? "photo_original/upload"
                                                          : kind == UploadKind::Voice ? "voice/upload" : "asyncfile/upload");
+    if (refuseDisabled(QUrl(uploadUrl).path(), cb)) return;
 
     QJsonObject baseParams{
         {"totalChunk", totalChunk},
@@ -1312,6 +1334,7 @@ void ZaloSession::uploadGroupAvatar(const QString& groupId, const QString& image
 
 void ZaloSession::postMultipartFile(const QString& url, const QJsonObject& params, const QByteArray& content,
                                    Callback cb) {
+    if (refuseDisabled(QUrl(url).path(), cb)) return;
     const QString encrypted = ZaloCrypto::encodeAES(m_secretKey, compactJson(params).toUtf8());
     QNetworkRequest req(makeUrl(url, {qMakePair(QStringLiteral("params"), encrypted)}));
     applyHeaders(req, false);

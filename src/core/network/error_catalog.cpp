@@ -167,6 +167,9 @@ Message transportError(const QString& raw) {
     if (raw == QLatin1String("upload_timeout")) {
         return make("máy chủ không phản hồi", "the server didn't respond");
     }
+    if (raw == QLatin1String("endpoint_disabled")) {
+        return make("Tính năng này đang tạm ngừng", "This feature is temporarily unavailable");
+    }
     if (raw == QLatin1String("not_logged_in")) return make("bạn chưa đăng nhập", "you're not signed in");
     if (raw == QLatin1String("service_unavailable")) {
         return make("máy chủ Zalo chưa cung cấp dịch vụ này cho phiên đăng nhập hiện tại",
