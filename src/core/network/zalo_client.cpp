@@ -1459,6 +1459,10 @@ void ZaloClient::logout(bool clearMedia) {
     if (m_dataTransfer) m_dataTransfer->cancel();
     if (clearMedia && m_mediaArchive) m_mediaArchive->clearArchive();
     if (m_mediaArchive) m_mediaArchive->unbindAccount();
+    if (!m_pendingRecallId.isEmpty() && m_isLoggedIn && cacheUsable()) {
+        m_offlineStore->recordRecall(m_pendingRecallConvId, m_pendingRecallId, QStringLiteral("undo"), m_myUid,
+                                     L("Tin nhắn đã được thu hồi", "Message recalled"), 0);
+    }
     commitPendingRecall();
     ++m_accountLoadGen;
     ++m_logoutGen;
