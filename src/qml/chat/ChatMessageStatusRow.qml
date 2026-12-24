@@ -152,11 +152,11 @@ RowLayout {
         text: root.status === "failed" && root.mine && root.messageType === "text" && root.text !== ""
               ? root.statusLabel(root.status) + "  <a href=\"resend\">" + I18n.t("Gửi lại", "Resend") + "</a>"
               : root.statusLabel(root.status)
-        linkColor: Theme.zaloBlue
+        linkColor: ThemeManager.uiLinkColor
         onLinkActivated: ZaloClient.resendFailedText(root.msgId, root.text)
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSmall
         color: root.status === "failed" ? Theme.badgeRed
-               : root.status === "seen" ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+               : root.status === "seen" ? ThemeManager.uiLinkColor : ThemeManager.secondaryTextColor
     }
 }

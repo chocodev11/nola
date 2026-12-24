@@ -78,6 +78,9 @@ Rectangle {
 
         Rectangle {
             anchors.fill: parent
+            anchors.leftMargin: Theme.dp(8)
+            anchors.rightMargin: Theme.dp(8)
+            radius: Theme.dp(14)
             color: root.hoverColor()
             opacity: catMouse.containsMouse && !cat.selected ? 1 : 0
             visible: opacity > 0
@@ -85,6 +88,9 @@ Rectangle {
         }
         Rectangle {
             anchors.fill: parent
+            anchors.leftMargin: Theme.dp(8)
+            anchors.rightMargin: Theme.dp(8)
+            radius: Theme.dp(14)
             color: ThemeManager.selectedColor
             opacity: cat.selected ? 1 : 0
             visible: opacity > 0
@@ -103,7 +109,7 @@ Rectangle {
             ZIcon {
                 name: cat.icon
                 size: 20
-                color: cat.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                color: cat.selected ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
             }
             ZText {
                 Layout.fillWidth: true
@@ -111,7 +117,7 @@ Rectangle {
                 wrapMode: Text.WordWrap
                 font.pixelSize: Theme.fontBodyLarge
                 font.weight: cat.selected ? Font.DemiBold : Font.Normal
-                color: cat.selected ? Theme.zaloBlue : ThemeManager.textColor
+                color: cat.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
             }
             ZText {
                 objectName: "catCountText_" + cat.key
@@ -180,7 +186,7 @@ Rectangle {
                     ZSearchField {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.dp(36)
-                        cornerRadius: Theme.dp(8)
+                        cornerRadius: Theme.dp(18)
                         fillColor: ThemeManager.pinnedColor
                         focusFillColor: ThemeManager.surfaceColor
                         idleBorderColor: "transparent"

@@ -86,9 +86,11 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 12
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 12
+            columns: appearanceTab.compact ? 2 : 5
+            columnSpacing: 12
+            rowSpacing: 12
 
             SettingsPreviewOption {
                 label: I18n.t("Ban mai", "Daybreak")
@@ -299,7 +301,10 @@ ColumnLayout {
                 }
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                visible: !appearanceTab.compact
+                Layout.fillWidth: true
+            }
         }
 
         ZText {

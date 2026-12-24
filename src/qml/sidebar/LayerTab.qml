@@ -25,7 +25,7 @@ Item {
             text: layerTab.title
             font.weight: layerTab.selected ? Font.DemiBold : Font.Normal
             font.pixelSize: layerTab.fontPx
-            color: layerTab.selected ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+            color: layerTab.selected ? Theme.activeness : ThemeManager.secondaryTextColor
         }
 
         Rectangle {
@@ -51,7 +51,7 @@ Item {
         anchors.bottom: layerTab.bottom
         width: layerTab.width
         height: 2
-        color: layerTab.selected ? Theme.zaloBlue : "transparent"
+        color: layerTab.selected ? Theme.activeness : "transparent"
     }
 
     MouseArea {
