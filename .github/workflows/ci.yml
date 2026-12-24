@@ -1,418 +1,196 @@
-name: Zalos CD Pipeline
+name: CI
 
 on:
   push:
-    tags: [ 'v*' ]
-  workflow_dispatch:
-    inputs:
-      force_release:
-        description: 'Build every package without a tag (no GitHub release is published)'
-        required: false
-        type: boolean
-        default: false
-      publish_repo:
-        description: 'Publish APT & RPM repo from the latest GitHub Release to GitHub Pages'
-        required: false
-        type: boolean
-        default: true
+    branches: ['**']
+  pull_request:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
-  packages: read
+
+env:
+  QT_VERSION: '6.12.1'
+  AQT_VERSION: '3.3.0'
+  CCACHE_MAXSIZE: 1G
+  CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
 
 jobs:
-  release-gate:
-    name: Release gate
-    runs-on: [self-hosted, Linux, X64, tunnm-cicd]
-    outputs:
-      is_release: ${{ steps.gate.outputs.is_release }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 1
-      - id: gate
-        run: |
-          if [[ "${{ github.ref }}" == refs/tags/v* || "${{ inputs.force_release }}" == "true" ]]; then
-            if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-              bash scripts/bump-version.sh --check "${{ github.ref_name }}"
-            fi
-            echo "is_release=true" >> "$GITHUB_OUTPUT"
-            echo "🚀 Packaging enabled for ${{ github.ref_name }}"
-          else
-            echo "is_release=false" >> "$GITHUB_OUTPUT"
-            echo "ℹ️ Not a release: packaging is skipped"
-          fi
-
-  desktop-metadata:
-    name: Desktop metadata lint
+  linux:
+    name: Linux
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      PACKAGE_SIZE_LIMIT_MIB: 60
+      QT_ROOT: /home/runner/qt/6.12.1/gcc_64
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 1
-      - name: Install validators
+          persist-credentials: false
+      - name: Install system packages
+        run: bash scripts/ci/install-linux-deps.sh
+      - name: Restore Qt
+        id: qt
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/qt
+          key: qt-linux-${{ env.QT_VERSION }}-aqt${{ env.AQT_VERSION }}-1
+      - name: Install Qt
+        if: steps.qt.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends appstream desktop-file-utils
-      - name: Validate desktop entry
-        run: desktop-file-validate assets/zalos.desktop
-      - name: Validate AppStream metainfo
+          pip3 install --break-system-packages --no-cache-dir "aqtinstall==$AQT_VERSION"
+          cd "$RUNNER_TEMP"
+          python3 -m aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$HOME/qt" -m qtimageformats qtmultimedia qtshadertools
+      - name: Restore ccache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-linux-${{ github.sha }}
+          restore-keys: ccache-linux-
+      - name: Lint desktop entry and AppStream metadata
         run: |
-          report=$(appstreamcli validate --no-net --format=yaml assets/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml || true)
-          printf '%s\n' "$report"
-          case "$report" in *"Validator:"*) ;; *) exit 1 ;; esac
-          case "$report" in *"severity: error"*) exit 1 ;; esac
-
-  package:
-    name: ${{ matrix.target }}
-    needs: [release-gate, desktop-metadata]
-    if: needs.release-gate.outputs.is_release == 'true'
-    runs-on: [self-hosted, Linux, X64, tunnm-cicd]
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - target: ubuntu-x86_64
-            base_path: zalos-ubuntu:24.04
-            platform: linux/amd64
-            build: "bash packaging/common/build-ubuntu-all.sh"
-            wrap: 'yes'
-            need_binfmt: 'no'
-          - target: ubuntu-aarch64
-            base_path: zalos-ubuntu-cross:24.04
-            platform: linux/amd64
-            build: "bash packaging/common/build-ubuntu-all.sh"
-            wrap: 'yes'
-            need_binfmt: 'no'
-          - target: nix-x86_64
-            base_path: zalos-nix:latest
-            platform: linux/amd64
-            build: packaging/nix/build-nix.sh
-            wrap: 'no'
-            need_binfmt: 'no'
-          - target: nix-aarch64
-            base_path: zalos-nix:latest
-            platform: linux/amd64
-            build: "ZALOS_NIX_SYSTEM=aarch64-linux ZALOS_NIX_HYBRID_CROSS=1 bash packaging/nix/build-nix.sh"
-            wrap: 'no'
-            need_binfmt: 'no'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          clean: true
-      - name: Drop artifacts of a previous run on a reused runner
-        run: rm -rf dist
-      - name: Restore a package already built for this commit
-        id: cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: dist
-          key: zalos-pkg-${{ matrix.target }}-${{ github.sha }}
-      - name: Restore ccache for ${{ matrix.target }}
-        if: startsWith(matrix.target, 'nix-') && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .ccache
-          key: zalos-ccache-${{ matrix.target }}-${{ github.sha }}
-          restore-keys: |
-            zalos-ccache-${{ matrix.target }}-
-      - name: Use a job-private DOCKER_CONFIG
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: echo "DOCKER_CONFIG=$RUNNER_TEMP/docker" >> "$GITHUB_ENV"
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
-        if: steps.cache.outputs.cache-hit != 'true'
-        with:
-          registry: docker.io
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Prebuilt base image (multiarch, from base-images.yml)
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: echo "base_image=docker.io/${{ vars.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_NAMESPACE }}/${{ matrix.base_path }}" >> "$GITHUB_ENV"
-      - name: Pull base for ${{ matrix.platform }}
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          pulled=0
-          for attempt in 1 2 3 4 5; do
-            if docker pull --platform "${{ matrix.platform }}" "${base_image}"; then
-              pulled=1
-              break
-            fi
-            echo "==> docker pull failed (attempt ${attempt}), retrying..."
-            sleep $((attempt * 10))
+          desktop-file-validate assets/*.desktop
+          for file in assets/metainfo/*.metainfo.xml; do
+            report=$(appstreamcli validate --no-net --format=yaml "$file" || true)
+            printf '%s\n' "$report"
+            case "$report" in *"Validator:"*) ;; *) exit 1 ;; esac
+            case "$report" in *"severity: error"*) exit 1 ;; esac
           done
-          if [ "${pulled}" != "1" ]; then
-            echo "❌ Could not pull ${base_image} for ${{ matrix.platform }}"
+      - name: Configure
+        run: |
+          export CCACHE_DIR="$HOME/.cache/ccache"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: |
+          export CCACHE_DIR="$HOME/.cache/ccache"
+          LD_LIBRARY_PATH="$QT_ROOT/lib" cmake --build build
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
+          install -d -m 700 "$XDG_RUNTIME_DIR"
+          PATH="$QT_ROOT/bin:$PATH" LD_LIBRARY_PATH="$QT_ROOT/lib" ctest --test-dir build -j4 --timeout 600 --output-on-failure
+      - name: Check installed size
+        run: |
+          DESTDIR="$RUNNER_TEMP/stage" cmake --install build --strip
+          bash scripts/ci/check-size.sh "$PACKAGE_SIZE_LIMIT_MIB" "$RUNNER_TEMP/stage"
+      - name: Upload test log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-test-log
+          path: build/Testing/Temporary/
+          if-no-files-found: ignore
+
+  windows:
+    name: Windows (trial build)
+    runs-on: windows-2025
+    timeout-minutes: 90
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-ccache
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-xz
+            mingw-w64-ucrt-x86_64-zstd
+            mingw-w64-ucrt-x86_64-libsodium
+            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-openh264
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-declarative
+            mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-qt6-multimedia
+            mingw-w64-ucrt-x86_64-qt6-multimedia-wmf
+            mingw-w64-ucrt-x86_64-qt6-imageformats
+            mingw-w64-ucrt-x86_64-qt6-shadertools
+      - name: Check the Qt version
+        shell: msys2 {0}
+        run: |
+          installed=$(pacman -Q mingw-w64-ucrt-x86_64-qt6-base | awk '{print $2}')
+          if [ "${installed%-*}" != "$QT_VERSION" ]; then
+            echo "::error::MSYS2 now ships Qt $installed, but this workflow expects $QT_VERSION"
             exit 1
           fi
-          docker tag "${base_image}" "zalos-base-${{ matrix.target }}"
-      - name: Enable aarch64 emulation (binfmt)
-        if: matrix.need_binfmt == 'yes' && steps.cache.outputs.cache-hit != 'true'
-        run: docker run --privileged --rm tonistiigi/binfmt --install arm64 || true
-      - name: Build ${{ matrix.target }}
-        if: steps.cache.outputs.cache-hit != 'true'
-        env:
-          ZALOS_CCACHE_HOST_DIR: ${{ startsWith(matrix.target, 'nix-') && format('{0}/.ccache', github.workspace) || '' }}
-        run: bash scripts/ci-package.sh "zalos-base-${{ matrix.target }}" "${{ matrix.platform }}" "${{ matrix.build }}"
-      - name: Cross-package AppImages on the host (container fallback)
-        if: matrix.wrap == 'yes' && steps.cache.outputs.cache-hit != 'true'
-        run: |
-          mapfile -t ARCHIVES < <(ls dist/Zalos-*-AppDir.tar.gz 2>/dev/null || true)
-          if [ "${#ARCHIVES[@]}" -gt 0 ]; then
-            echo "==> Cross-packaging ${#ARCHIVES[@]} AppDir bundle(s) into AppImages..."
-            mkdir -p /tmp/tools/bin
-            if ! command -v file &>/dev/null; then
-              echo "==> Setting up file utility shim for appimagetool..."
-              cp scripts/file-shim.sh /tmp/tools/bin/file
-              chmod +x /tmp/tools/bin/file
-              (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends file) 2>/dev/null || true
-            fi
-            export PATH="/tmp/tools/bin:$PATH"
-            TOOL="/tmp/tools/appimagetool-x86_64"
-            if [ ! -f "${TOOL}" ]; then
-              curl -sSfL --retry 5 --retry-delay 3 --retry-all-errors \
-                -o "${TOOL}" "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
-              echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  ${TOOL}" | sha256sum -c -
-              chmod +x "${TOOL}"
-            fi
-            for ARCHIVE in "${ARCHIVES[@]}"; do
-              case "${ARCHIVE}" in
-                *-x86_64-AppDir.tar.gz) TARGET_ARCH=x86_64 ;;
-                *-aarch64-AppDir.tar.gz) TARGET_ARCH=aarch64 ;;
-                *) echo "❌ Unknown architecture in ${ARCHIVE}"; exit 1 ;;
-              esac
-              APPDIR=$(mktemp -d)
-              tar -xzf "${ARCHIVE}" -C "${APPDIR}"
-              OUT="${ARCHIVE%-AppDir.tar.gz}.AppImage"
-              echo "==> ${TARGET_ARCH}: ${ARCHIVE} -> ${OUT}"
-              UPDATE_INFO="gh-releases-zsync|cpfriend1721994|zalos|latest|Zalos-*-${TARGET_ARCH}.AppImage.zsync"
-              ARCH="${TARGET_ARCH}" "${TOOL}" --appimage-extract-and-run -n \
-                -u "${UPDATE_INFO}" \
-                --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 22 --mksquashfs-opt -b --mksquashfs-opt 1M \
-                "${APPDIR}" "${OUT}"
-              ZSYNC_LOCAL="$(basename "${OUT}").zsync"
-              [ -f "${ZSYNC_LOCAL}" ] && mv -f "${ZSYNC_LOCAL}" "$(dirname "${OUT}")/"
-              rm -rf "${APPDIR}" "${ARCHIVE}"
-            done
-          fi
-      - name: Verify ${{ matrix.target }} produced its files
-        run: |
-          ls -lh dist/
-          case "${{ matrix.target }}" in
-            ubuntu-*) ls dist/Zalos-*.AppImage dist/zalos_*.deb dist/zalos-*.rpm dist/zalos-*.pkg.tar.zst ;;
-            nix-*)    ls dist/zalos-*-nixos.tar.gz ;;
-          esac
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - name: Restore ccache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: ${{ matrix.target }}
-          path: dist/
-          retention-days: 1
-          if-no-files-found: error
-          overwrite: true
+          path: ${{ runner.temp }}/ccache
+          key: ccache-windows-${{ github.sha }}
+          restore-keys: ccache-windows-
+      - name: Build
+        shell: msys2 {0}
+        run: |
+          export CCACHE_DIR="$(cygpath -m "$RUNNER_TEMP/ccache")"
+          bash scripts/ci/build-trial.sh build -DZALOS_USE_MIMALLOC=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Upload error list
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-build-errors
+          path: ci-logs/
+          if-no-files-found: ignore
 
-  cleanup:
-    name: Reclaim runner disk
-    needs: [package]
-    if: always() && (needs.package.result == 'success' || needs.package.result == 'failure' || needs.package.result == 'cancelled')
-    runs-on: [self-hosted, Linux, X64, tunnm-cicd]
+  macos:
+    name: macOS arm64 (trial build)
+    runs-on: macos-15
+    timeout-minutes: 90
+    continue-on-error: true
     steps:
-      - name: Prune unused images and builder cache
-        run: |
-          docker image prune -f || true
-          docker builder prune -af || true
-
-  release:
-    name: GitHub release
-    needs: [package]
-    if: startsWith(github.ref, 'refs/tags/v')
-    permissions:
-      contents: write
-    runs-on: [self-hosted, Linux, X64, tunnm-cicd]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+          persist-credentials: false
+      - name: Install dependencies
+        run: brew install ninja pkgconf ccache openssl@3 xz zstd libsodium
+      - name: Restore Qt
+        id: qt
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: release
-          merge-multiple: true
-      - name: Verify version matches tag
+          path: ~/qt
+          key: qt-macos-${{ env.QT_VERSION }}-aqt${{ env.AQT_VERSION }}-1
+      - name: Install Qt
+        if: steps.qt.outputs.cache-hit != 'true'
         run: |
-          TAG_VER="${GITHUB_REF_NAME#v}"
-          CMAKE_VER=$(sed -n 's/^[[:space:]]*project(zalos VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt | head -n1)
-          if [ "${CMAKE_VER}" != "${TAG_VER}" ]; then
-            echo "Version mismatch: CMakeLists.txt=${CMAKE_VER}, tag=${TAG_VER}" >&2
-            exit 1
-          fi
-      - name: SHA256 checksums
-        run: |
-          cd release
-          for f in *; do
-            case "$f" in
-              *[!A-Za-z0-9._-]*)
-                echo "Release asset name contains characters GitHub Releases rewrites: $f" >&2
-                exit 1
-                ;;
-            esac
-          done
-          sha256sum * > SHA256SUMS
-          cat SHA256SUMS
-      - name: Build release notes from CHANGELOG.md
-        run: bash scripts/ci-release-notes.sh "${GITHUB_REF_NAME}" release-notes.md
-        env:
-          GITHUB_REF_NAME: ${{ github.ref_name }}
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5
+          python3 -m venv "$RUNNER_TEMP/aqt"
+          "$RUNNER_TEMP/aqt/bin/pip" install --no-cache-dir "aqtinstall==$AQT_VERSION"
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/aqt/bin/python" -m aqt install-qt mac desktop "$QT_VERSION" clang_64 -O "$HOME/qt" -m qtimageformats qtmultimedia qtshadertools
+      - name: Restore ccache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          tag_name: ${{ github.ref_name }}
-          name: Zalos ${{ github.ref_name }}
-          files: release/*
-          body_path: release-notes.md
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  publish-repo:
-    name: Publish APT & RPM repo
-    needs: [release]
-    if: ${{ always() && (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.publish_repo)) }}
-    runs-on: [self-hosted, Linux, X64, tunnm-cicd]
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+          path: ~/Library/Caches/ccache
+          key: ccache-macos-${{ github.sha }}
+          restore-keys: ccache-macos-
+      - name: Build
+        run: |
+          prefix="$(brew --prefix)"
+          export CCACHE_DIR="$HOME/Library/Caches/ccache"
+          export PKG_CONFIG_PATH="$prefix/opt/openssl@3/lib/pkgconfig:$prefix/lib/pkgconfig"
+          export LIBRARY_PATH="$prefix/lib"
+          bash scripts/ci/build-trial.sh build -DZALOS_USE_MIMALLOC=OFF -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_PREFIX_PATH="$HOME/qt/$QT_VERSION/macos" -DOPENSSL_ROOT_DIR="$prefix/opt/openssl@3" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Upload error list
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          clean: true
-      - name: Download .deb and .rpm release assets
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          rm -rf repo-pkgs _repo
-          mkdir -p repo-pkgs
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            gh release download "${{ github.ref_name }}" -p '*.deb' -p '*.rpm' -p '*.pkg.tar.zst' -D repo-pkgs --clobber
-          else
-            gh release download -p '*.deb' -p '*.rpm' -p '*.pkg.tar.zst' -D repo-pkgs --clobber
-          fi
-          ls -lh repo-pkgs/
-      - name: Build and sign APT & RPM repository
-        env:
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: |
-          GPG_KEY_HOST="${RUNNER_TEMP}/zalos-gpg.key"
-          GPG_PASS_HOST="${RUNNER_TEMP}/zalos-gpg.pass"
-          (
-            umask 077
-            printf '%s\n' "${GPG_PRIVATE_KEY}" > "${GPG_KEY_HOST}"
-            printf '%s' "${GPG_PASSPHRASE}" > "${GPG_PASS_HOST}"
-          )
-          CID=""
-          cleanup() {
-            rm -f "${GPG_KEY_HOST}" "${GPG_PASS_HOST}"
-            [ -n "${CID}" ] && docker rm -f "${CID}" >/dev/null 2>&1 || true
-          }
-          trap cleanup EXIT
-          CID=$(docker create \
-            -e GPG_PRIVATE_KEY_FILE=/tmp/zalos-gpg.key \
-            -e GPG_PASSPHRASE_FILE=/tmp/zalos-gpg.pass \
-            ubuntu:24.04 bash -c "
-              set -e
-              export DEBIAN_FRONTEND=noninteractive
-              apt-get update -qq
-              apt-get install -y --no-install-recommends dpkg-dev apt-utils createrepo-c rpm gnupg ca-certificates zstd python3
-              bash /tmp/scripts/build-pkg-repo.sh /tmp/repo-pkgs /tmp/_repo
-              rm -f /tmp/zalos-gpg.key /tmp/zalos-gpg.pass
-            ")
-          docker cp "${GITHUB_WORKSPACE}/scripts" "${CID}:/tmp/scripts"
-          docker cp "${GITHUB_WORKSPACE}/repo-pkgs" "${CID}:/tmp/repo-pkgs"
-          docker cp "${GPG_KEY_HOST}" "${CID}:/tmp/zalos-gpg.key"
-          docker cp "${GPG_PASS_HOST}" "${CID}:/tmp/zalos-gpg.pass"
-          docker start -a "${CID}"
-          docker cp "${CID}:/tmp/_repo" "${GITHUB_WORKSPACE}/_repo"
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
-        with:
-          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-          path: './_repo'
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
-        with:
-          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-
-  publish-snap:
-    name: Publish Snap (version-synced)
-    needs: [release]
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Check Snapcraft credentials
-        id: creds
-        env:
-          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
-        run: |
-          if [ -n "${SNAPCRAFT_STORE_CREDENTIALS}" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "SNAPCRAFT_STORE_CREDENTIALS not set — skipping Store upload (Launchpad uses snap/snapcraft.yaml override-pull)."
-          fi
-      - name: Build Snap
-        if: steps.creds.outputs.enabled == 'true'
-        id: snapcraft
-        uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79
-      - name: Publish Snap to stable
-        if: steps.creds.outputs.enabled == 'true'
-        uses: snapcore/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40
-        env:
-          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
-        with:
-          snap: ${{ steps.snapcraft.outputs.snap }}
-          release: stable
-
-  sync-flatpak:
-    name: Sync Flatpak manifest
-    needs: [release]
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Check Flathub token
-        id: flathub
-        env:
-          FLATHUB_TOKEN: ${{ secrets.FLATHUB_TOKEN }}
-        run: |
-          if [ -n "${FLATHUB_TOKEN}" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "FLATHUB_TOKEN not set — Flathub x-checker-data bot will pick up tag ${GITHUB_REF_NAME}."
-          fi
-      - name: Open Flathub update PR
-        if: steps.flathub.outputs.enabled == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.FLATHUB_TOKEN }}
-          TAG_NAME: ${{ github.ref_name }}
-          COMMIT_SHA: ${{ github.sha }}
-        run: |
-          gh repo clone flathub/io.github.cpfriend1721994.zalos flathub-repo
-          cd flathub-repo
-          git checkout -b "update-${TAG_NAME}"
-          sed -i "s/tag: v.*/tag: ${TAG_NAME}/" io.github.cpfriend1721994.zalos.yml
-          sed -i "s/commit: [0-9a-f]*/commit: ${COMMIT_SHA}/" io.github.cpfriend1721994.zalos.yml
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add io.github.cpfriend1721994.zalos.yml
-          git commit -m "Update to ${TAG_NAME}" || exit 0
-          git push -u origin "update-${TAG_NAME}" --force
-          gh pr create --title "Update to ${TAG_NAME}" --body "Automated update for ${TAG_NAME} (${COMMIT_SHA})." || true
+          name: macos-build-errors
+          path: ci-logs/
+          if-no-files-found: ignore

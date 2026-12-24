@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report a problem with Zalos
+about: Report a problem with Tin Nhạn
 title: '[BUG] '
 labels: bug
 assignees: ''
@@ -8,20 +8,22 @@ assignees: ''
 
 **Before you start**
 - Search the open and closed issues for the same problem.
-- Do not paste your session file, phone number, passwords, or private messages. Zalos keeps its session in `~/.local/share/Zalos/Zalos/session.json`; never attach it.
+- Do not report a security vulnerability here. See `SECURITY.md`.
+- Do not paste or attach your session file, phone number, passwords or private messages.
+- Tin Nhạn is an unofficial fork of Zalos. Report problems with this app here, not to Zalos or Zalo.
 
 **Describe the bug**
 What went wrong, in one or two sentences.
 
 **Environment**
-- Zalos version: run `zalos --version` (or `./Zalos-*-x86_64.AppImage --version`) [e.g. 1.7.1]
-- Package type: AppImage / `.deb` / `.rpm` / Snap / Nix / built from source
-- OS and version: e.g. Fedora 43, Ubuntu 24.04
-- Desktop environment and version: e.g. GNOME 48, KDE Plasma 6.3
-- Display server: Wayland or X11 (run `echo $XDG_SESSION_TYPE`)
-- Audio server, if the problem involves calls or sounds: e.g. PipeWire with PulseAudio compatibility
-- Graphics: GPU vendor and driver, if the problem involves rendering or video
-- Display scaling: e.g. 100 %, 150 % fractional
+- Tin Nhạn version: run `tinnhan --version` [e.g. 1.7.1]
+- Package type: AppImage / `.deb` / `.rpm` / Arch / built from source
+- OS and version: e.g. Ubuntu 24.04, Fedora 43, Windows 11
+- Desktop environment and display server, on Linux: e.g. GNOME 48 on Wayland
+- Audio server, if the problem involves calls or sounds
+- Graphics, if the problem involves rendering or video
+- Display scaling: e.g. 100 %, 150 %
+- Input method, if the problem involves typing: e.g. fcitx5, IBus, Unikey, EVKey
 
 **Steps to reproduce**
 1. Go to '...'
@@ -32,18 +34,18 @@ What went wrong, in one or two sentences.
 What should have happened.
 
 **Actual behaviour**
-What happened instead. Include the exact message shown in the app, in Vietnamese or English.
+What happened instead. Include the exact message shown in the app.
 
 **Logs**
-Quit Zalos, then start it from a terminal with `zalos --debug` (or `./Zalos-*-x86_64.AppImage --debug`). Reproduce the problem and paste the last 100 lines of output here. Remove anything private before posting.
+Quit the app, start it from a terminal with `tinnhan --debug`, reproduce the problem and paste the last 100 lines here. Remove anything private before posting.
 
 **Screenshots or recordings**
 Attach them if they help. Hide chat content and contact names first.
 
 **Frequency and scope**
 - Does it happen every time, or sometimes?
-- Does it affect one-to-one chats, group chats, calls, or all of Zalos?
-- Did it start after a specific Zalos version or system update? If so, which one?
+- Does it affect one-to-one chats, group chats, calls, backup or the whole app?
+- Did it start after a specific version or system update?
 
 **Additional context**
-Anything else that may matter, for example a Firejail or sandbox setup, a custom theme, or a second Zalo session on another device.
+Anything else that may matter, for example a sandbox, a custom theme or another session on a different device.
