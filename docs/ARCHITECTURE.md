@@ -18,6 +18,7 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 | `src/core/models/` | Qt item models exposed to QML (conversations, messages, contacts, search, emoji, My Documents). |
 | `src/core/offline/` | Local database and backup/restore of message data. |
 | `src/core/backup/` | Encrypted cloud backup to S3-compatible storage. See [BACKUP.md](BACKUP.md). |
+| `src/core/network/update_*` | Signed update manifest, downloads and the endpoint list. See [UPDATES.md](UPDATES.md). |
 | `src/core/sync/` | Synchronisation of read state and history between this computer and the account. |
 | `src/core/platform/` | Desktop integration: tray icon (StatusNotifierItem), notifications, XDG portals for file dialogs, screen capture and background mode, theme and font detection, printing, and the media-controls bus. |
 | `src/core/views/` | View-model objects that QML binds to, including typed per-row views (`map_views.h`) that read one list row each. |
@@ -42,7 +43,8 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 - **Freedesktop integration.** Tray, notifications, file dialogs, screen capture and background start use the
   standard D-Bus interfaces and XDG portals, so the app follows the desktop's own look and sandbox rules.
 - **Local data only.** Tin Nhạn has no servers of its own. The session and the message database stay on the user's
-  computer. The app connects to Zalo and to map providers for location previews.
+  computer. The app connects to Zalo, to map providers for location previews and, in builds that set one, to the
+  update manifest address.
 - **Honest features.** Features that cannot be verified against a live account are labelled as such in the interface
   and in the documentation.
 - **Containerised builds.** Builds and tests run inside Docker or Podman containers, so results do not depend on the

@@ -132,6 +132,7 @@ private:
     qint64 now() const;
     QString manifestPath() const;
     void loadStoredManifest();
+    bool storedUpdateUsable() const;
     void applyEndpoints();
     void fetch(const QUrl& url, qint64 limit, int stallMs, int hop, Sink sink, Done done);
     UpdateError acceptManifest(const QByteArray& body, const QByteArray& signature, const QDateTime& serverTime);
@@ -153,6 +154,7 @@ private:
     QTimer* m_timer{nullptr};
     bool m_checking{false};
     bool m_updateAvailable{false};
+    bool m_checked{false};
     bool m_updatingApp{false};
     qreal m_updateProgress{0.0};
     QString m_savedPath;

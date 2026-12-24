@@ -580,6 +580,78 @@ private slots:
         QVERIFY(controller.updateBannerVisible());
     }
 
+    void remembersAKnownUpdateAfterRestart() {
+        Fixture fixture;
+        QJsonObject manifest = fixture.manifest();
+        manifest["minimumVersion"] = "1.5.0";
+        fixture.publish(manifest);
+        AppSettings::setValue(QStringLiteral("settings/updateCheckHours"), 0);
+        QCOMPARE(checkedError(fixture), UpdateError::None);
+        const int requests = fixture.server.requests.size();
+        AppSettings::setValue(QStringLiteral("settings/autoInstallUpdates"), true);
+
+        UpdateController restarted({}, fixture.config());
+        QVERIFY(restarted.updateAvailable());
+        QVERIFY(restarted.updateRequired());
+        QVERIFY(restarted.updateBannerVisible());
+        QVERIFY(restarted.canInAppUpdate());
+        QCOMPARE(restarted.latestVersion(), QStringLiteral("2.0.0"));
+        QTest::qWait(100);
+        QCOMPARE(fixture.server.requests.size(), requests);
+        install(restarted);
+        QVERIFY(restarted.updateInstalledRestartRequired());
+        QCOMPARE(read(fixture.appPath()), fixture.package);
+    }
+
+    void offersNothingOnceTheUpdateIsRunning() {
+        Fixture fixture;
+        fixture.publish(fixture.manifest());
+        QCOMPARE(checkedError(fixture), UpdateError::None);
+        UpdateConfig config = fixture.config();
+        config.currentVersion = QStringLiteral("2.0.0");
+        UpdateController updated({}, config);
+        QVERIFY(!updated.updateAvailable());
+        QVERIFY(!updated.updateBannerVisible());
+        QVERIFY(!updated.canInAppUpdate());
+    }
+
+    void offersNothingFromAnExpiredStoredManifest() {
+        Fixture fixture;
+        fixture.publish(fixture.manifest());
+        QCOMPARE(checkedError(fixture), UpdateError::None);
+        const int requests = fixture.server.requests.size();
+
+        UpdateController beforeExpiry({}, fixture.config());
+        QVERIFY(beforeExpiry.canInAppUpdate());
+        fixture.clock = kNow + 1000;
+        beforeExpiry.installAvailableUpdate();
+        QVERIFY(!beforeExpiry.updatingApp());
+        QCOMPARE(beforeExpiry.lastError(), UpdateError::Expired);
+        QVERIFY(!beforeExpiry.updateAvailable());
+
+        UpdateController afterExpiry({}, fixture.config());
+        QVERIFY(!afterExpiry.updateAvailable());
+        QVERIFY(!afterExpiry.canInAppUpdate());
+        QTest::qWait(100);
+        QCOMPARE(fixture.server.requests.size(), requests);
+    }
+
+    void keepsAKnownUpdateWhenACheckFails() {
+        Fixture fixture;
+        fixture.publish(fixture.manifest());
+        QCOMPARE(checkedError(fixture), UpdateError::None);
+        fixture.server.routes.clear();
+
+        UpdateController restarted({}, fixture.config());
+        check(restarted);
+        QCOMPARE(restarted.lastError(), UpdateError::Network);
+        QVERIFY(restarted.updateAvailable());
+
+        fixture.clock = kNow + 1000;
+        check(restarted);
+        QVERIFY(!restarted.updateAvailable());
+    }
+
     void leavesStorePackagesToTheStore() {
         Fixture fixture;
         fixture.publish(fixture.manifest());

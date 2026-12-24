@@ -70,6 +70,8 @@ UpdateController::UpdateController(std::function<QString(const QString&, const Q
     if (!updatesEnabled()) return;
     m_nam = new SafeNetworkAccessManager(this);
     loadStoredManifest();
+    m_updateAvailable = storedUpdateUsable();
+    if (m_updateAvailable) m_state = State::Available;
 
     const QString lastRun = Platform::AppSettings::value(QStringLiteral("updates/lastRunVersion")).toString();
     Platform::AppSettings::setValue(QStringLiteral("updates/lastRunVersion"), m_config.currentVersion);
@@ -87,7 +89,7 @@ UpdateController::UpdateController(std::function<QString(const QString&, const Q
                 if (!guard) return;
                 guard->m_packageKind = kind;
                 emit guard->updateCheckChanged();
-                guard->handleUpdateFound();
+                if (guard->m_checked) guard->handleUpdateFound();
             }, Qt::QueuedConnection);
         });
     }
@@ -128,6 +130,11 @@ void UpdateController::loadStoredManifest() {
     }
     m_manifest = manifest;
     m_signedManifest = stored;
+}
+
+bool UpdateController::storedUpdateUsable() const {
+    return m_manifest && m_manifest->expires > now()
+           && compareVersions(m_manifest->version, m_config.currentVersion) > 0;
 }
 
 void UpdateController::bindEndpointSwitch(EndpointSwitch* endpoints) {
@@ -286,7 +293,6 @@ void UpdateController::fetch(const QUrl& url, qint64 limit, int stallMs, int hop
 void UpdateController::checkForUpdates() {
     if (!updatesEnabled() || m_checking || m_updatingApp || updateInstalledRestartRequired()) return;
     m_checking = true;
-    m_updateAvailable = false;
     m_updateProgress = 0.0;
     m_savedPath.clear();
     m_error = UpdateError::None;
@@ -341,6 +347,7 @@ void UpdateController::finishCheck(UpdateError error) {
     m_checking = false;
     m_error = error;
     if (error != UpdateError::None) {
+        m_updateAvailable = storedUpdateUsable();
         m_state = State::CheckFailed;
         emit updateCheckChanged();
         return;
@@ -348,6 +355,7 @@ void UpdateController::finishCheck(UpdateError error) {
     Platform::AppSettings::setValue(QStringLiteral("settings/updateLastCheck"), now());
     Platform::AppSettings::setValue(QStringLiteral("updates/checkedVersion"), m_config.currentVersion);
     applyEndpoints();
+    m_checked = true;
     m_updateAvailable = compareVersions(m_manifest->version, m_config.currentVersion) > 0;
     m_state = m_updateAvailable ? State::Available : State::UpToDate;
     emit updateCheckChanged();
@@ -455,6 +463,13 @@ void UpdateController::handleUpdateFound() {
 
 void UpdateController::installAvailableUpdate() {
     if (m_updatingApp || m_checking || !canInAppUpdate()) return;
+    if (m_manifest->expires <= now()) {
+        m_updateAvailable = false;
+        m_error = UpdateError::Expired;
+        m_state = State::CheckFailed;
+        emit updateCheckChanged();
+        return;
+    }
 
     const UpdateFile file = *packageFile();
     const QString path = Platform::updateFilePath(m_config.directory, file.url.fileName());
