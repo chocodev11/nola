@@ -81,6 +81,7 @@ jobs:
           update: false
           install: >-
             mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-lld
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-pkgconf
@@ -114,7 +115,7 @@ jobs:
         env:
           ZALOS_UPDATE_PUBLIC_KEY: ${{ vars.ZALOS_UPDATE_PUBLIC_KEY }}
           ZALOS_UPDATE_MANIFEST_URL: ${{ vars.ZALOS_UPDATE_MANIFEST_URL }}
-        run: bash scripts/ci/build-trial.sh build -DZALOS_USE_MIMALLOC=OFF -DCMAKE_EXE_LINKER_FLAGS=-s
+        run: bash scripts/ci/build-trial.sh build -DZALOS_USE_MIMALLOC=OFF "-DCMAKE_EXE_LINKER_FLAGS=-s -fuse-ld=lld"
       - name: Build the installer and zip
         shell: msys2 {0}
         env:

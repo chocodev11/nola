@@ -33,6 +33,36 @@ Tin Nhạn is released under the MIT License (see `LICENSE`). The packages (`.de
 
 Qt also bundles further third-party code inside its own libraries. Their licenses are listed in Qt's `qt_attribution.json` files, in `src/3rdparty/` of the Qt 6.12.1 source (https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz).
 
+## Windows installer and zip
+
+Everything in this section is a separate file next to `tinnhan.exe`, taken unchanged from MSYS2 (UCRT64), and can be replaced with a compatible build. License texts are in `licenses/` in the install folder, one folder per component. Package sources: https://repo.msys2.org/mingw/sources/.
+
+| Component | License | Files |
+| :--- | :--- | :--- |
+| Qt 6.12.1 (QtBase, QtDeclarative, QtMultimedia, QtImageFormats, QtSvg) | LGPL-3.0-only | `Qt6*.dll`, plugin and `qml` folders |
+| ICU | Unicode-3.0 | `libicu*.dll` |
+| GCC runtime | GPL-3.0 with the GCC Runtime Library Exception | `libstdc++-6.dll`, `libgcc_s_seh-1.dll` |
+| winpthreads | MIT and BSD | `libwinpthread-1.dll` |
+| OpenSSL | Apache-2.0 | `libssl-*.dll`, `libcrypto-*.dll` |
+| curl | curl (MIT-style) | `libcurl-4.dll` |
+| nghttp2, nghttp3, ngtcp2 | MIT | `libnghttp*.dll`, `libngtcp2*.dll` |
+| libssh2 | BSD-3-Clause | `libssh2-1.dll` |
+| libpsl | MIT | `libpsl-5.dll` |
+| libidn2, libunistring | LGPL-3.0-or-later or GPL-2.0-or-later | `libidn2-0.dll`, `libunistring-5.dll` |
+| GLib, gettext runtime, libiconv | LGPL-2.1-or-later | `libglib-2.0-0.dll`, `libintl-8.dll`, `libiconv-2.dll` |
+| libsodium | ISC | `libsodium-*.dll` |
+| zlib | Zlib | `zlib1.dll`, `libz-1.dll` |
+| xz (liblzma) | 0BSD | `liblzma-5.dll` |
+| Zstandard | BSD-3-Clause | `libzstd.dll` |
+| Brotli, bzip2, libdeflate | MIT, bzip2, MIT | `libbrotli*.dll`, `libbz2-1.dll`, `libdeflate.dll` |
+| FreeType | FTL or GPL-2.0-only | `libfreetype-6.dll` |
+| HarfBuzz, Graphite2 | MIT; LGPL-2.1-or-later | `libharfbuzz-0.dll`, `libgraphite2.dll` |
+| PCRE2 | BSD-3-Clause with PCRE2 exception | `libpcre2-*.dll` |
+| double-conversion, md4c, libb2 | BSD-3-Clause, MIT, CC0-1.0 | `libdouble-conversion.dll`, `libmd4c.dll`, `libb2-1.dll` |
+| libpng, libjpeg-turbo, libwebp | libpng, IJG and BSD-3-Clause, BSD-3-Clause | `libpng16-16.dll`, `libjpeg-8.dll`, `libwebp*.dll`, `libsharpyuv-0.dll` |
+
+The components compiled into the program (SQLite, yyjson, unordered_dense) and the bundled fonts are the ones listed above. The call engine, mimalloc, FFmpeg and OpenH264 are not shipped on Windows.
+
 ## Libraries required from the system (not shipped)
 
 These libraries are loaded from the host at run time. They are not in the packages:
