@@ -537,6 +537,17 @@ private slots:
         settings.remove("appearance/fontFamily");
         const QString fallback = ThemeManager::fallbackUiFamily();
 
+        QStringList loadedInBackground;
+        {
+            ThemeManager loading;
+            QSignalSpy ready(&loading, &ThemeManager::availableFontFamiliesChanged);
+            loading.loadFontsInBackground();
+            QVERIFY(loading.availableFontFamilies().isEmpty());
+            QTRY_COMPARE_WITH_TIMEOUT(ready.count(), 1, 30000);
+            loadedInBackground = loading.availableFontFamilies();
+            loading.loadFontsInBackground();
+        }
+
         ThemeManager tm;
         QVERIFY(tm.fontChoice().isEmpty());
         QCOMPARE(tm.defaultFontFamily(), fallback);
@@ -544,6 +555,7 @@ private slots:
 
         const QStringList families = tm.availableFontFamilies();
         QVERIFY(!families.isEmpty());
+        QCOMPARE(loadedInBackground, families);
         QVERIFY(!families.contains(fallback, Qt::CaseInsensitive));
         for (const char* alias : {"Sans Serif", "Serif", "Monospace", "Sans", "Mono"})
             QVERIFY2(!families.contains(QString::fromLatin1(alias), Qt::CaseInsensitive), alias);

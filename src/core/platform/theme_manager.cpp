@@ -64,7 +64,11 @@ ThemeManager::ThemeManager(QObject* parent)
     }
     settings.remove("appearance/cachedSystemFont");
     m_fontChoice = settings.value("appearance/fontFamily").toString().trimmed();
-    connect(qGuiApp, &QGuiApplication::fontDatabaseChanged, this, [this]() { m_availableFontFamilies.clear(); });
+    connect(qGuiApp, &QGuiApplication::fontDatabaseChanged, this, [this]() {
+        m_availableFontFamilies.clear();
+        if (m_loadsFontsInBackground)
+            QMetaObject::invokeMethod(this, &ThemeManager::loadFontsInBackground, Qt::QueuedConnection);
+    });
     const QString cachedFont = installedFamilyName(settings.value("appearance/cachedDesktopFont").toString());
     if (isUsableUiFamily(cachedFont)) m_desktopFontFamily = cachedFont;
     applyFontChoice();
@@ -81,6 +85,10 @@ ThemeManager::ThemeManager(QObject* parent)
     connect(this, &ThemeManager::themeVariantChanged, this, &ThemeManager::refreshPreviewColors);
     connect(this, &ThemeManager::accentPresetChanged, this, &ThemeManager::refreshPreviewColors);
     connect(this, &ThemeManager::darkModeChanged, this, &ThemeManager::refreshPreviewColors);
+}
+
+ThemeManager::~ThemeManager() {
+    stopLoadingFonts();
 }
 
 void ThemeManager::setThemeMode(int mode) {

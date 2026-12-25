@@ -71,6 +71,7 @@ ColumnLayout {
         target: ThemeManager
         function onDesktopFontFamilyChanged(): void { appearanceTab.refreshFontOptions() }
         function onFontChoiceChanged(): void { appearanceTab.refreshFontOptions() }
+        function onAvailableFontFamiliesChanged(): void { appearanceTab.refreshFontOptions() }
     }
 
     Connections {

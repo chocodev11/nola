@@ -92,6 +92,53 @@ private slots:
         QVERIFY(ZaloClient::isReparsedOnLoad("chat.location.new"));
     }
 
+    void testNewRowNeverStaysFaded() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const QString chat = QStringLiteral("u-fade");
+        const qint64 start = QDateTime::currentMSecsSinceEpoch();
+        const auto message = [&](int number) {
+            MessageItem item;
+            item.id = QStringLiteral("m-%1").arg(number);
+            item.senderId = chat;
+            item.text = QStringLiteral("Tin nhắn mẫu %1").arg(number);
+            item.ts = start + number * 1000LL;
+            return item;
+        };
+        client.selectConversation(chat, QStringLiteral("Bạn Mẫu"), QString());
+        QVector<MessageItem> items;
+        for (int i = 0; i < 12; ++i) items.append(message(i));
+        client.messageModel()->mergeMessages(chat, items);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1100, 700);
+        TestSupport::waitForUiSettled(window, 800);
+
+        const auto row = [window](const QString& id) -> QQuickItem* {
+            QList<QQuickItem*> rows;
+            findVisual(window->contentItem(), QStringLiteral("messageRow"), rows);
+            for (QQuickItem* item : std::as_const(rows)) if (item->property("msgId").toString() == id) return item;
+            return nullptr;
+        };
+        for (int added = 12; added < 15; ++added) {
+            const QString id = QStringLiteral("m-%1").arg(added);
+            client.messageModel()->mergeMessages(chat, {message(added)});
+            QTRY_VERIFY(row(id) && row(id)->opacity() > 0.0 && row(id)->opacity() < 1.0);
+            client.messageModel()->removeMessage(chat, QStringLiteral("m-%1").arg(added - 3));
+            QTRY_COMPARE_WITH_TIMEOUT(row(id)->opacity(), 1.0, 2000);
+        }
+    }
+
     void testMessageTranslationFlow() {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatTranslationBlock|ChatMessageMenu|ChatMessageRow|bound component")));
         TestSupport::LoopbackApi api([](const auto&) {

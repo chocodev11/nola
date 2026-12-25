@@ -334,11 +334,15 @@ private slots:
 
         {
             Zalos::Core::Media::VoiceRecorder recorder;
+#ifdef Q_OS_LINUX
             const bool hasHwMic = !QDir(QStringLiteral("/dev/snd")).entryList({QStringLiteral("pcm*c")}, QDir::System).isEmpty();
             if (!hasHwMic) {
                 QCOMPARE(recorder.available(), false);
                 QCOMPARE(recorder.unavailableReason(), QStringLiteral("no_microphone"));
             }
+#else
+            QVERIFY(recorder.available());
+#endif
         }
     }
 

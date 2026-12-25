@@ -25,9 +25,13 @@ QMediaFormat aacFormat() {
     return format;
 }
 
-bool hasCaptureDeviceNode() {
+bool mayHaveMicrophone() {
+#ifdef Q_OS_LINUX
     const QDir snd(QStringLiteral("/dev/snd"));
     return snd.exists() && !snd.entryList({QStringLiteral("pcm*c")}, QDir::System).isEmpty();
+#else
+    return true;
+#endif
 }
 
 }
@@ -50,7 +54,7 @@ VoiceRecorder::~VoiceRecorder() {
 void VoiceRecorder::ensurePassiveProbe() const {
     if (m_probed) return;
     m_probed = true;
-    if (!hasCaptureDeviceNode()) {
+    if (!mayHaveMicrophone()) {
         m_unavailableReason = QStringLiteral("no_microphone");
     }
 }

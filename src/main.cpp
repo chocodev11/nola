@@ -954,6 +954,7 @@ int main(int argc, char* argv[]) {
     }, Qt::QueuedConnection);
 
     engine.loadFromModule("Zalos", "Main");
+    QTimer::singleShot(1000, themeManager, &Zalos::Core::Platform::ThemeManager::loadFontsInBackground);
     for (const QString& url : std::as_const(launchUrls)) zaloClient->openDeepLink(url);
 
     installGracefulQuitOnTerm(app, [&engine, zaloClient, trayController]() {

@@ -10,6 +10,7 @@
 #include <QFileInfo>
 #include <QCoreApplication>
 #include <QStandardPaths>
+#include <QThread>
 
 #include <cmath>
 #include <QSet>
@@ -18,6 +19,8 @@
 namespace Zalos::Core::Platform {
 
 namespace {
+
+constexpr int kFontsPerTurn = 8;
 
 QString& cachedEmojiFallbackFamily() {
     static QString family;
@@ -45,6 +48,57 @@ QString findBundledFontPath(const QString& fileName) {
 
 QString findBundledEmojiFontPath() {
     return findBundledFontPath(QStringLiteral("TwemojiMozilla.ttf"));
+}
+
+bool drawsVietnamese(const QString& name) {
+    QFont probe(name);
+    probe.setStyleStrategy(QFont::NoFontMerging);
+    const QRawFont raw = QRawFont::fromFont(probe);
+    if (!raw.isValid()) return false;
+    for (const char16_t c : {u'a', u'\u1EA1', u'\u01B0', u'\u01A1', u'\u0111', u'\u1EC5'}) {
+        if (!raw.supportsCharacter(QChar(c))) return false;
+    }
+    return true;
+}
+
+QStringList collectUiFamilies(const QString& defaultFamily, QSemaphore* stop = nullptr) {
+    auto stopped = [stop, checked = 0]() mutable {
+        return stop && ++checked % kFontsPerTurn == 0 && stop->tryAcquire(1, 1);
+    };
+    QStringList installed;
+    for (const QString& entry : QFontDatabase::families()) {
+        if (stopped()) return {};
+        if (QFontDatabase::writingSystems(entry).isEmpty() || QFontDatabase::isPrivateFamily(entry)) continue;
+        QString name = entry;
+        const int bracket = name.indexOf(QLatin1String(" ["));
+        if (bracket > 0) name.truncate(bracket);
+        if (!name.startsWith(QLatin1Char('.')) && !installed.contains(name, Qt::CaseInsensitive)) installed << name;
+    }
+    static const QSet<QString> kGenericAliases{"sans", "sans serif", "sans-serif", "serif", "monospace", "mono",
+                                               "system-ui", "cursive", "fantasy", "emoji", "math"};
+    QStringList out;
+    for (const QString& name : std::as_const(installed)) {
+        if (stopped()) return {};
+        if (name.compare(defaultFamily, Qt::CaseInsensitive) == 0 || kGenericAliases.contains(name.toLower())) continue;
+        if (ThemeManager::baseFontFamily(name, installed).compare(name, Qt::CaseInsensitive) != 0) continue;
+        if (ThemeManager::isEmojiOrSymbolFamily(name)) continue;
+        const QList<QFontDatabase::WritingSystem> systems = QFontDatabase::writingSystems(name);
+        if (!systems.contains(QFontDatabase::Vietnamese)) {
+            if (!systems.contains(QFontDatabase::Latin)) continue;
+            const bool cjk = systems.contains(QFontDatabase::SimplifiedChinese)
+                             || systems.contains(QFontDatabase::TraditionalChinese)
+                             || systems.contains(QFontDatabase::Japanese) || systems.contains(QFontDatabase::Korean);
+            if (cjk || !drawsVietnamese(name)) continue;
+        }
+#ifdef Q_OS_WIN
+        if (!drawsVietnamese(name)) continue;
+#endif
+        out << name;
+    }
+    std::sort(out.begin(), out.end(), [](const QString& a, const QString& b) {
+        return QString::compare(a, b, Qt::CaseInsensitive) < 0;
+    });
+    return out;
 }
 
 }
@@ -145,15 +199,7 @@ bool ThemeManager::isEmojiOrSymbolFamily(const QString& family) {
 
 bool ThemeManager::isUsableUiFamily(const QString& family) {
     const QString name = installedFamilyName(family);
-    if (name.isEmpty() || isEmojiOrSymbolFamily(name)) return false;
-    QFont probe(name);
-    probe.setStyleStrategy(QFont::NoFontMerging);
-    const QRawFont raw = QRawFont::fromFont(probe);
-    if (!raw.isValid()) return false;
-    for (const char16_t c : {u'a', u'\u1EA1', u'\u01B0', u'\u01A1', u'\u0111', u'\u1EC5'}) {
-        if (!raw.supportsCharacter(QChar(c))) return false;
-    }
-    return true;
+    return !name.isEmpty() && !isEmojiOrSymbolFamily(name) && drawsVietnamese(name);
 }
 
 QString ThemeManager::chooseUiFont(const QStringList& specs, const std::function<bool(const QString&)>& usable,
@@ -260,41 +306,36 @@ QString ThemeManager::baseFontFamily(const QString& family, const QStringList& i
 }
 
 QStringList ThemeManager::availableFontFamilies() {
-    if (!m_availableFontFamilies.isEmpty()) return m_availableFontFamilies;
-    const QString defaultFamily = fallbackUiFamily();
-    QStringList installed;
-    for (const QString& entry : QFontDatabase::families()) {
-        if (QFontDatabase::isPrivateFamily(entry)) continue;
-        QString name = entry;
-        const int bracket = name.indexOf(QLatin1String(" ["));
-        if (bracket > 0) name.truncate(bracket);
-        if (!name.startsWith(QLatin1Char('.')) && !installed.contains(name, Qt::CaseInsensitive)) installed << name;
-    }
-    static const QSet<QString> kGenericAliases{"sans", "sans serif", "sans-serif", "serif", "monospace", "mono",
-                                               "system-ui", "cursive", "fantasy", "emoji", "math"};
-    QStringList out;
-    for (const QString& name : installed) {
-        if (name.compare(defaultFamily, Qt::CaseInsensitive) == 0 || kGenericAliases.contains(name.toLower())) continue;
-        if (baseFontFamily(name, installed).compare(name, Qt::CaseInsensitive) != 0) continue;
-        if (isEmojiOrSymbolFamily(name)) continue;
-        const QList<QFontDatabase::WritingSystem> systems = QFontDatabase::writingSystems(name);
-        if (!systems.contains(QFontDatabase::Vietnamese)) {
-            if (!systems.contains(QFontDatabase::Latin)) continue;
-            const bool cjk = systems.contains(QFontDatabase::SimplifiedChinese)
-                             || systems.contains(QFontDatabase::TraditionalChinese)
-                             || systems.contains(QFontDatabase::Japanese) || systems.contains(QFontDatabase::Korean);
-            if (cjk || !isUsableUiFamily(name)) continue;
-        }
-#ifdef Q_OS_WIN
-        if (!isUsableUiFamily(name)) continue;
-#endif
-        out << name;
-    }
-    std::sort(out.begin(), out.end(), [](const QString& a, const QString& b) {
-        return QString::compare(a, b, Qt::CaseInsensitive) < 0;
-    });
-    m_availableFontFamilies = out;
+    if (m_availableFontFamilies.isEmpty() && !m_fontLoader) m_availableFontFamilies = collectUiFamilies(fallbackUiFamily());
     return m_availableFontFamilies;
+}
+
+void ThemeManager::loadFontsInBackground() {
+    if (!m_loadsFontsInBackground) {
+        m_loadsFontsInBackground = true;
+        connect(qGuiApp, &QCoreApplication::aboutToQuit, this, &ThemeManager::stopLoadingFonts);
+    }
+    stopLoadingFonts();
+    m_fontLoader = QThread::create([this, defaultFamily = fallbackUiFamily()]() {
+        const QStringList families = collectUiFamilies(defaultFamily, &m_stopFontLoader);
+        if (families.isEmpty()) return;
+        QMetaObject::invokeMethod(this, [this, loader = QThread::currentThread(), families]() {
+            if (m_fontLoader != loader) return;
+            stopLoadingFonts();
+            m_availableFontFamilies = families;
+            emit availableFontFamiliesChanged();
+        }, Qt::QueuedConnection);
+    });
+    m_fontLoader->start();
+}
+
+void ThemeManager::stopLoadingFonts() {
+    if (!m_fontLoader) return;
+    m_stopFontLoader.release();
+    m_fontLoader->wait();
+    m_stopFontLoader.tryAcquire();
+    m_fontLoader->deleteLater();
+    m_fontLoader = nullptr;
 }
 
 }

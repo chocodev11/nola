@@ -7,8 +7,10 @@
 
 class QQmlEngine;
 class QJSEngine;
+class QThread;
 
 #include <QObject>
+#include <QSemaphore>
 #include <QColor>
 #include <QPalette>
 #include <QString>
@@ -231,6 +233,7 @@ public:
     static constexpr int kMaxMessageText = 22;
 
     explicit ThemeManager(QObject* parent = nullptr);
+    ~ThemeManager() override;
 
     bool isDarkMode() const { return m_isDarkMode; }
     Q_INVOKABLE void setDarkMode(bool dark);
@@ -295,6 +298,7 @@ public:
     QString emojiFontFamily() const { return registerEmojiFallbackFont(); }
     QString desktopFontFamily() const { return m_desktopFontFamily; }
     Q_INVOKABLE QStringList availableFontFamilies();
+    void loadFontsInBackground();
     static QString baseFontFamily(const QString& family, const QStringList& installed);
     static QString familyFromFontSpec(const QString& spec);
     static QString registerEmojiFallbackFont();
@@ -490,6 +494,7 @@ signals:
     void systemFontFamilyChanged(const QString& family);
     void fontChoiceChanged();
     void desktopFontFamilyChanged();
+    void availableFontFamiliesChanged();
     void systemAccentColorChanged(const QColor& color);
     void uiScaleChanged();
     void windowButtonLayoutChanged();
@@ -502,6 +507,7 @@ public slots:
 
 private:
     void personalize(int& field, int value, int lowest, int highest, const char* key);
+    void stopLoadingFonts();
     void initSystemThemeDetection();
     void detectKdeTheme();
     const QByteArray& kdeGlobals();
@@ -582,6 +588,9 @@ private:
     QString m_fontChoice;
     QString m_desktopFontFamily;
     QStringList m_availableFontFamilies;
+    QThread* m_fontLoader{nullptr};
+    QSemaphore m_stopFontLoader;
+    bool m_loadsFontsInBackground{false};
     QStringList m_titleBarLeftButtons;
     QStringList m_titleBarRightButtons{QStringLiteral("minimize"), QStringLiteral("maximize"), QStringLiteral("close")};
     int m_configuredScale{100};

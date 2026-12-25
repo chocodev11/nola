@@ -313,6 +313,18 @@ private slots:
                     0, {}, Zalos::Core::Platform::QrImageProvider::Style::Plain).isEmpty());
     }
 
+#ifdef Q_OS_WIN
+    void testInstalledMultimediaPluginIsFound() {
+        const QStringList paths = QCoreApplication::libraryPaths();
+        const bool shipped = std::any_of(paths.cbegin(), paths.cend(), [](const QString& path) {
+            return QFile::exists(path + QStringLiteral("/multimedia/windowsmediaplugin.dll"));
+        });
+        QVERIFY(shipped);
+        QVERIFY2(Zalos::Core::Platform::MultimediaSupport::available(),
+                 qPrintable(Zalos::Core::Platform::MultimediaSupport::unavailableReason()));
+    }
+#endif
+
     void testNoMultimediaBackendDegradesHonestly() {
         qputenv("ZALOS_NO_MULTIMEDIA", "1");
         QVERIFY(!Zalos::Core::Platform::MultimediaSupport::available());

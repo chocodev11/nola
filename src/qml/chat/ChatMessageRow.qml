@@ -138,6 +138,16 @@ Item {
     readonly property real swipeReplyDistance: Theme.dp(64)
     readonly property real swipeMaxDistance: Theme.dp(88)
     property real swipeOffset: 0
+    ListView.onAdd: appearing.start()
+    NumberAnimation {
+        id: appearing
+        target: msgRow
+        property: "opacity"
+        from: 0
+        to: 1
+        duration: 150
+        easing.type: Easing.OutQuad
+    }
     ListView.onPooled: {
         msgRow.reusing = true;
         msgRow.quickReactBarOpen = false;

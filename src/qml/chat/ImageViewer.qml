@@ -1006,7 +1006,7 @@ Rectangle {
             Row {
                 id: annotateRow
                 objectName: "imageViewerAnnotateRow"
-                anchors.verticalCenter: annotateFlick.verticalCenter
+                y: Math.round((annotateFlick.height - height) / 2)
                 height: Theme.dp(32)
                 spacing: Theme.dp(8)
 

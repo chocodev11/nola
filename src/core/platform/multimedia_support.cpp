@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QLibrary>
 #include <QLibraryInfo>
 #include <QPluginLoader>
 
@@ -22,7 +23,8 @@ Probe probe() {
     bool sawPlugin = false;
     for (const QString& root : std::as_const(roots)) {
         const QDir dir(QDir(root).filePath(QStringLiteral("multimedia")));
-        for (const QString& file : dir.entryList({QStringLiteral("*.so")}, QDir::Files)) {
+        for (const QString& file : dir.entryList(QDir::Files)) {
+            if (!QLibrary::isLibrary(file)) continue;
             sawPlugin = true;
             QPluginLoader loader(dir.filePath(file));
             if (loader.load()) {

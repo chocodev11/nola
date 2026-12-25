@@ -26,6 +26,11 @@ testing without showing anything on the desktop. Run these by hand before a Wind
 - [ ] The cut picture matches the selected area on each monitor.
 - [ ] Printing a picture works on a real printer and on "Microsoft Print to PDF"; cancelling shows no error.
 
+## Video and sound
+
+- [ ] A video in a chat plays with picture and sound, both an H.264 and an H.265 one.
+- [ ] A voice message plays, and recording one works.
+
 ## Start with the system
 
 - [ ] Turning the setting on starts the app at the next sign-in.

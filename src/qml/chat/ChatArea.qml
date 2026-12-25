@@ -1042,10 +1042,6 @@ Rectangle {
                     policy: T.ScrollBar.AsNeeded
                 }
 
-                add: Transition {
-                    NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 150; easing.type: Easing.OutQuad }
-                }
-
                 function scrollToEnd(): void {
                     scrollPolicy.beginAutoScroll();
                     messageList.positionViewAtEnd();
