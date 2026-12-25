@@ -29,6 +29,8 @@ testing without showing anything on the desktop. Run these by hand before a Wind
 ## Video and sound
 
 - [ ] A video in a chat plays with picture and sound, both an H.264 and an H.265 one.
+- [ ] A video sent in a group downloads and plays, and a file sent in a chat downloads and opens. If one fails,
+      `nola.log` names the host it was sent to.
 - [ ] A voice message plays, and recording one works.
 
 ## Start with the system

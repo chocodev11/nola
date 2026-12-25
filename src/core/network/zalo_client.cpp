@@ -1428,8 +1428,8 @@ void ZaloClient::watchConnectivity() {
 #endif
 }
 
-void ZaloClient::onNetworkManagerChanged(const QString& interface, const QVariantMap& changed, const QStringList&) {
-    if (interface != QLatin1String("org.freedesktop.NetworkManager")) return;
+void ZaloClient::onNetworkManagerChanged(const QString& changedInterface, const QVariantMap& changed, const QStringList&) {
+    if (changedInterface != QLatin1String("org.freedesktop.NetworkManager")) return;
     for (const char* key : {"ActiveConnections", "ActivatingConnection", "PrimaryConnection", "Connectivity", "State"}) {
         if (changed.contains(QLatin1String(key))) {
             scheduleReconnectProbe();
