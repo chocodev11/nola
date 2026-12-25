@@ -1728,6 +1728,39 @@ private slots:
         QCOMPARE(api.count(QStringLiteral("/api/social/group/members")), 4);
     }
 
+    void testEscapeClosesLabelMembersDialog() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.labels()->applyServer(QJsonObject{{"version", 1}, {"labelData", QJsonArray{
+            QJsonObject{{"id", 1}, {"text", "Fixture A"}, {"color", "#D91B1B"}, {"offset", 0}, {"conversations", QJsonArray{}}}}}});
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+
+        client.ui()->setLabelMembers(1);
+        QTRY_VERIFY(window->findChild<QObject*>(QStringLiteral("labelMembersDialog")) != nullptr);
+        QObject* dialog = window->findChild<QObject*>(QStringLiteral("labelMembersDialog"));
+        QTRY_VERIFY(dialog->property("activeFocus").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(client.ui()->labelMembersId(), 0);
+    }
+
     void testConversationMuteOptionsLiveInASubmenu() {
         ZaloClient client;
         ThemeManager themeMgr;
