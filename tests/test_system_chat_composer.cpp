@@ -894,6 +894,7 @@ private slots:
                 }
             }, false, false);
 
+            QTRY_VERIFY(client.messageModel()->rowOfMessage(QStringLiteral("91001")) >= 0);
             const int r1 = client.messageModel()->rowOfMessage(QStringLiteral("91001"));
             QVERIFY(r1 >= 0);
             const QModelIndex idx1 = client.messageModel()->index(r1);

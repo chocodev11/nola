@@ -156,6 +156,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString scannedUserAvatar READ scannedUserAvatar NOTIFY qrLoginStepChanged FINAL)
 
     Q_PROPERTY(QString currentConversationId READ currentConversationId NOTIFY currentConversationChanged FINAL)
+    Q_PROPERTY(QString selectedConversationId READ currentConversationId NOTIFY selectedConversationChanged FINAL)
     Q_PROPERTY(QString currentConversationName READ currentConversationName NOTIFY currentConversationDetailsChanged FINAL)
     Q_PROPERTY(QString currentConversationAvatar READ currentConversationAvatar NOTIFY currentConversationDetailsChanged FINAL)
     Q_PROPERTY(bool currentConversationIsGroup READ currentConversationIsGroup NOTIFY currentConversationDetailsChanged FINAL)
@@ -1179,6 +1180,7 @@ signals:
     void qrLoginStepChanged();
 
     void currentConversationChanged();
+    void selectedConversationChanged();
     void currentConversationDetailsChanged();
     void currentConversationFlagsChanged();
     void currentMutualGroupsChanged();
@@ -1364,6 +1366,7 @@ private:
     void hydrateProfilesFromStore();
     bool hydrateConversations();
     void mergeCachedThreadAsync(const QString& convId, std::function<void()> done = {});
+    void showSelectedThread(const QString& id);
     void finishSelectConversation(const QString& id);
     bool claimCacheMerge(const QString& convId);
     void applyCachedFirstPage(const QString& convId, QVector<Models::MessageItem> rows,
@@ -1625,6 +1628,7 @@ private:
     QHash<QString, CachePagingKey> m_cachePagingInFlight;
     quint64 m_cachePagingSeq{0};
     quint64 m_selectionSeq{0};
+    bool m_slowThreadLoad{false};
     QHash<QString, QVector<std::function<void()>>> m_cacheMergeWaiters;
     QStringList m_residentThreads;
     QSet<QString> m_recentIds;

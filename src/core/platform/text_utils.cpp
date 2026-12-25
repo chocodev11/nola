@@ -1,5 +1,6 @@
 #include "text_utils.h"
 
+#include "avatar_image_provider.h"
 #include "../models/message_model.h"
 #include "../models/byte_format.h"
 #include "../models/text_fold.h"
@@ -7,6 +8,7 @@
 #include <QAbstractItemModel>
 #include <QDate>
 #include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QHash>
 #include <QJSValue>
 #include <QDateTime>
@@ -328,6 +330,10 @@ QString TextUtils::mediaSourceUrl(const QVariant& url) const {
         return QStringLiteral("image://media/") + urlEncode(s);
     }
     return s;
+}
+
+QString TextUtils::readyImageUrl(const QString& source, int width, int height) const {
+    return AvatarImageProvider::readySource(source, QSize(width, height) * qGuiApp->devicePixelRatio());
 }
 
 QString TextUtils::roundedMediaSourceUrl(const QVariant& url, int radiusPx, bool topOnly, bool crop, int boxW, int boxH,

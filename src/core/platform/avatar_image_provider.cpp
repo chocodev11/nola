@@ -51,10 +51,12 @@ constexpr int kMaxCachedMediaImageKiB = 4 * 1024;
 constexpr int kRetryDelayMs = 750;
 constexpr qint64 kTouchIntervalSecs = 24 * 3600;
 constexpr qint64 kMaxAvatarBytes = 32LL * 1024 * 1024;
+constexpr qint64 kMaxDirectReadBytes = 64 * 1024;
 
 QMutex s_memCacheMutex;
 QCache<QString, QImage> s_avatarMemCache(kMaxAvatarCacheKiB);
 QCache<QString, QImage> s_mediaMemCache(kMaxMediaCacheKiB);
+int s_readyProviders = 0;
 QMutex s_tooLargeMutex;
 QSet<QString> s_tooLargeUrls;
 QMutex s_transientMutex;
@@ -144,6 +146,41 @@ QImage decodeMediaScaled(QIODevice* device, const QSize& targetSize, bool circul
     return AvatarImageProvider::decodeScaled(device, targetSize, circular, errorOut);
 }
 
+struct ImageRequest {
+    QUrl url;
+    QString hashHex;
+    QString memKey;
+    QSize targetSize;
+    RoundSpec round;
+};
+
+ImageRequest parseRequest(const QString& id, const QSize& requestedSize, bool circular) {
+    ImageRequest out;
+    out.targetSize = QSize(requestedSize.width() > 0 ? requestedSize.width() : (circular ? kDefaultDiameter : kDefaultCoverWidth),
+                           requestedSize.height() > 0 ? requestedSize.height() : 0);
+    const QString rawId = parseRoundId(id, circular, &out.round);
+    out.url = QUrl(QUrl::fromPercentEncoding(rawId.toUtf8()));
+    out.hashHex = AvatarImageProvider::cacheKey(out.url);
+    if (circular) {
+        out.memKey = out.hashHex + QLatin1Char('@') + QString::number(out.targetSize.width());
+        return out;
+    }
+    out.memKey = out.hashHex + QLatin1Char('#') + QString::number(out.targetSize.width()) + QLatin1Char('x')
+                 + QString::number(out.targetSize.height());
+    if (out.round.radius <= 0) return out;
+    out.memKey += QStringLiteral(":r%1%2%3%4x%5")
+                      .arg(out.round.radius)
+                      .arg(out.round.topOnly ? QLatin1Char('t') : QLatin1Char('a'))
+                      .arg(out.round.crop ? QLatin1Char('c') : QLatin1Char('f'))
+                      .arg(out.round.boxSize.width())
+                      .arg(out.round.boxSize.height());
+    if (out.round.blur > 0) out.memKey += QStringLiteral(":b%1").arg(out.round.blur);
+    if (qAlpha(out.round.tint) > 0) {
+        out.memKey += QStringLiteral(":t%1%2").arg(out.round.tint, 8, 16, QLatin1Char('0')).arg(out.round.tintContrast);
+    }
+    return out;
+}
+
 class AvatarResponse : public QQuickImageResponse {
 public:
     struct State {
@@ -151,7 +188,6 @@ public:
         AvatarResponse* response{nullptr};
         QImage image;
         QString error;
-        int diameter{0};
         QSize targetSize;
         bool circular{false};
         RoundSpec round;
@@ -159,51 +195,28 @@ public:
         bool cancelled{false};
     };
 
-    AvatarResponse(const QString& id, const QSize& requestedSize, bool circular)
-        : m_circular(circular),
-          m_diameter(requestedSize.isValid() && requestedSize.width() > 0
-                         ? requestedSize.width()
-                         : (circular ? kDefaultDiameter : kDefaultCoverWidth)),
-          m_targetSize(requestedSize.width() > 0 ? requestedSize.width() : (circular ? kDefaultDiameter : kDefaultCoverWidth),
-                       requestedSize.height() > 0 ? requestedSize.height() : 0) {
-        const QString rawId = parseRoundId(id, circular, &m_round);
-        const QUrl url(QUrl::fromPercentEncoding(rawId.toUtf8()));
-        const QString hashHex = AvatarImageProvider::cacheKey(url);
-        m_memKey = hashHex + (circular ? QLatin1Char('@') + QString::number(m_diameter)
-                                       : QLatin1Char('#') + QString::number(m_targetSize.width()) + QLatin1Char('x') + QString::number(m_targetSize.height()));
-        if (!circular && m_round.radius > 0) {
-            m_memKey += QStringLiteral(":r%1%2%3%4x%5")
-                            .arg(m_round.radius)
-                            .arg(m_round.topOnly ? QLatin1Char('t') : QLatin1Char('a'))
-                            .arg(m_round.crop ? QLatin1Char('c') : QLatin1Char('f'))
-                            .arg(m_round.boxSize.width())
-                            .arg(m_round.boxSize.height());
-            if (m_round.blur > 0) m_memKey += QStringLiteral(":b%1").arg(m_round.blur);
-            if (qAlpha(m_round.tint) > 0) {
-                m_memKey += QStringLiteral(":t%1%2").arg(m_round.tint, 8, 16, QLatin1Char('0'))
-                                .arg(m_round.tintContrast);
-            }
-        }
+    AvatarResponse(const QString& id, const QSize& requestedSize, bool circular) {
+        const ImageRequest request = parseRequest(id, requestedSize, circular);
+        const QUrl url = request.url;
         m_state = std::make_shared<State>();
         m_state->response = this;
-        m_state->diameter = m_diameter;
-        m_state->targetSize = m_targetSize;
-        m_state->circular = m_circular;
-        m_state->round = m_round;
-        m_state->memKey = m_memKey;
+        m_state->targetSize = request.targetSize;
+        m_state->circular = circular;
+        m_state->round = request.round;
+        m_state->memKey = request.memKey;
 
         QImage memCached;
-        if (AvatarImageProvider::lookupMemCache(m_memKey, &memCached)) {
+        if (AvatarImageProvider::lookupMemCache(request.memKey, &memCached)) {
             m_state->image = memCached;
             QMetaObject::invokeMethod(this, &QQuickImageResponse::finished, Qt::QueuedConnection);
             return;
         }
 
-        const QString cachePath = AvatarImageProvider::cacheDirectory() + "/" + hashHex;
-        const QSize targetSize = m_targetSize;
-        const bool circularFlag = m_circular;
-        const RoundSpec roundSpec = m_round;
-        const QString memKey = m_memKey;
+        const QString cachePath = AvatarImageProvider::cacheDirectory() + "/" + request.hashHex;
+        const QSize targetSize = request.targetSize;
+        const bool circularFlag = circular;
+        const RoundSpec roundSpec = request.round;
+        const QString memKey = request.memKey;
         const QString urlStr = url.toString();
         const std::weak_ptr<State> weak = m_state;
         startDecode([weak, url, urlStr, cachePath, targetSize, circularFlag, roundSpec, memKey]() {
@@ -581,13 +594,17 @@ private:
         QMetaObject::invokeMethod(s->response, &QQuickImageResponse::finished, Qt::QueuedConnection);
     }
 
-    bool m_circular;
-    int m_diameter;
-    QSize m_targetSize;
-    RoundSpec m_round;
-    QString m_memKey;
     std::shared_ptr<State> m_state;
 };
+
+QImage readNow(const ImageRequest& request, bool circular, const QString& path) {
+    QFile file(path);
+    if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) return {};
+    const QImage shaped = AvatarResponse::shape(decodeMediaScaled(&file, request.targetSize, circular, request.round, nullptr),
+                                                request.targetSize, circular, request.round);
+    AvatarImageProvider::insertMemCache(request.memKey, shaped);
+    return shaped;
+}
 
 }
 
@@ -599,6 +616,46 @@ AvatarImageProvider::~AvatarImageProvider() = default;
 
 QQuickImageResponse* AvatarImageProvider::requestImageResponse(const QString& id, const QSize& requestedSize) {
     return new AvatarResponse(id, requestedSize, m_circular);
+}
+
+QString AvatarImageProvider::readySource(const QString& source, const QSize& requestedSize) {
+    static constexpr QLatin1StringView kPrefix("image://");
+    if (s_readyProviders == 0 || !source.startsWith(kPrefix)) return source;
+    const QUrl parsed(source);
+    const QString provider = parsed.host();
+    const bool circular = provider == QLatin1String("avatar");
+    const bool cover = provider == QLatin1String("cover");
+    if (!circular && !cover && provider != QLatin1String("media")) return source;
+    const QString id = parsed.toString(QUrl::RemoveScheme | QUrl::RemoveAuthority).mid(1);
+    const ImageRequest request = parseRequest(id, requestedSize, circular);
+    if (!lookupMemCache(request.memKey, nullptr)) {
+        if (!circular && !cover) return source;
+        const QString path = cacheDirectory() + QLatin1Char('/') + request.hashHex;
+        const qint64 bytes = QFileInfo(path).size();
+        if (bytes <= 0 || bytes > kMaxDirectReadBytes || readNow(request, circular, path).isNull()) return source;
+    }
+    return QStringLiteral("image://ready/") + source.mid(kPrefix.size());
+}
+
+ReadyImageProvider::ReadyImageProvider() : QQuickImageProvider(QQuickImageProvider::Image) {
+    ++s_readyProviders;
+}
+
+ReadyImageProvider::~ReadyImageProvider() {
+    --s_readyProviders;
+}
+
+QImage ReadyImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize) {
+    const qsizetype slash = id.indexOf(QLatin1Char('/'));
+    const bool circular = id.left(slash) == QLatin1String("avatar");
+    const ImageRequest request = parseRequest(id.mid(slash + 1), requestedSize, circular);
+    QImage image;
+    if (!AvatarImageProvider::lookupMemCache(request.memKey, &image)) {
+        const QString local = circular ? QString() : AvatarImageProvider::resolveLocalMedia(request.url.toString());
+        image = readNow(request, circular, local.isEmpty() ? AvatarImageProvider::cacheDirectory() + QLatin1Char('/') + request.hashHex : local);
+    }
+    if (size) *size = image.size();
+    return image;
 }
 
 QString AvatarImageProvider::cacheDirectory() {

@@ -41,6 +41,7 @@ Rectangle {
         atYBeginning: messageList.atYBeginning
         loadingHistory: ZaloClient.isLoadingHistory
         historyExhausted: ZaloClient.historyExhausted
+        settling: switchSettleTimer.running
         onLoadOlderRequested: ZaloClient.loadOlderMessages()
         onFollowEndRequested: function(deferred: bool): void {
             if (deferred) stickyFollowTimer.restart();
@@ -86,6 +87,23 @@ Rectangle {
     DeferredRowScroll { id: convScrollTimer }
     DeferredRowScroll { id: resetScrollTimer }
 
+    Timer { id: switchSettleTimer; interval: 200 }
+    function placeConversation(): void {
+        switchSettleTimer.restart();
+        resetScrollTimer.stop();
+        scrollPolicy.endReset();
+        scrollPolicy.beginConversation(switchSource.stickToBottom);
+        if (messageList.count === 0) return;
+        const row = switchSource.scrollRow;
+        if (row < 0) {
+            messageList.scrollToEnd();
+            stickyFollowTimer.restart();
+            return;
+        }
+        messageList.positionViewAtIndex(row, ListView.Beginning);
+        convScrollTimer.row = row;
+        convScrollTimer.restart();
+    }
     function followEndIfSticky(): void {
         if (messageList.stickToBottom) messageList.scrollToEnd();
     }
@@ -570,7 +588,15 @@ Rectangle {
 
     Component.onCompleted: {
         ZaloClient.screenshot.registerChatItem(root);
-        if (ZaloClient.currentConversationId !== "") root.swapDraft();
+        if (ZaloClient.currentConversationId !== "") {
+            switchSource.source = ZaloClient.chatController.switchConversation("", "");
+            root.swapDraft();
+            switchSettleTimer.restart();
+            scrollPolicy.beginConversation(switchSource.stickToBottom);
+            convScrollTimer.row = switchSource.scrollRow;
+            if (switchSource.stickToBottom) stickyFollowTimer.restart();
+            else convScrollTimer.restart();
+        }
         draftAttachments.drainPending();
     }
 
@@ -754,16 +780,10 @@ Rectangle {
             root.swapDraft();
             pinBar.expanded = false;
             root.convSwitchAt = TextUtils.nowMs();
-            scrollPolicy.beginConversation(switchSource.stickToBottom);
-            if (switchSource.stickToBottom) stickyFollowTimer.restart();
+            root.placeConversation();
             root.floatingDateTs = -1;
             floatingDatePill.shown = false;
             root.updateFloatingDate(messageList.distanceToEnd);
-            const scrollRow = switchSource.scrollRow;
-            if (scrollRow >= 0) {
-                convScrollTimer.row = scrollRow;
-                convScrollTimer.restart();
-            }
         }
         function onNavigationTabChanged(): void {
             if (ZaloClient.currentNavigationTab !== "messages" || root.draftConvId === "") return;
@@ -1223,6 +1243,7 @@ Rectangle {
             Layout.preferredHeight: calculatedHeight
 
             Behavior on Layout.preferredHeight {
+                enabled: !switchSettleTimer.running
                 NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
             }
             color: ThemeManager.chatChromeColor

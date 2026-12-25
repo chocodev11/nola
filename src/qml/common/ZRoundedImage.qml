@@ -8,7 +8,9 @@ Item {
     readonly property AnimatedImage anim: animLoader.item as AnimatedImage
     readonly property bool animReady: root.anim !== null && root.anim.status === Image.Ready
     readonly property int status: root.animReady ? Image.Ready : img.status
-    property alias sourceSize: img.sourceSize
+    property size sourceSize
+    sourceSize.width: root.decodeEdge(root.width)
+    sourceSize.height: root.decodeEdge(root.height)
     property alias fillMode: img.fillMode
     readonly property real implicitImageWidth: (root.animReady && root.anim.implicitWidth > 0)
                                                ? root.anim.implicitWidth : img.implicitWidth
@@ -22,6 +24,7 @@ Item {
     property color tint: "transparent"
     property int tintContrast: 0
     property bool cache: true
+    property bool instant: true
     property bool errorGlyph: true
     property bool autoRetryRecent: false
     property int retryCount: 0
@@ -44,6 +47,9 @@ Item {
                                              root.roundedBoxW, root.roundedBoxH, root.blur, root.tint, root.tintContrast)
         : MediaSource.toRoundedSource(root.source, root.roundedRadius, root.topOnly, root.cropMode,
                                       root.roundedBoxW, root.roundedBoxH)
+
+    readonly property string directSource: root.instant
+        ? TextUtils.readyImageUrl(root.resolvedSource, root.sourceSize.width, root.sourceSize.height) : root.resolvedSource
 
     function decodeEdge(px: real): int {
         return Math.min(2048, Math.max(128, Math.ceil(px / 128) * 128));
@@ -115,14 +121,13 @@ Item {
     Image {
         id: img
         anchors.fill: parent
-        source: root.resolvedSource
-        asynchronous: true
+        source: root.directSource
+        asynchronous: !TextUtils.startsWith(root.directSource, "image://ready/")
         cache: root.cache
         smooth: true
         mipmap: root.needsMipmap
         fillMode: Image.PreserveAspectCrop
-        sourceSize.width: root.decodeEdge(root.width)
-        sourceSize.height: root.decodeEdge(root.height)
+        sourceSize: root.sourceSize
         visible: !root.animReady
         opacity: img.status === Image.Ready ? 1.0 : 0.0
         Behavior on opacity {

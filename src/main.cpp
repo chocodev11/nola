@@ -941,6 +941,7 @@ int main(int argc, char* argv[]) {
     engine.addImageProvider("avatar", new Zalos::Core::Platform::AvatarImageProvider);
     engine.addImageProvider("cover", new Zalos::Core::Platform::AvatarImageProvider(false));
     engine.addImageProvider("media", new Zalos::Core::Platform::AvatarImageProvider(false));
+    engine.addImageProvider("ready", new Zalos::Core::Platform::ReadyImageProvider);
     engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
     engine.addImageProvider("qr", new Zalos::Core::Platform::QrImageProvider);
     engine.addImportPath("qrc:/");

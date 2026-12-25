@@ -37,7 +37,9 @@ Item {
             imgH = mediaImg.implicitImageHeight;
         }
     }
-    readonly property bool useDeclared: declW > 0 && declH > 0
+    readonly property bool declared: declW > 0 && declH > 0
+    readonly property real declFit: declared ? Math.min(maxW / declW, 380 / declH, 1.0) : 1.0
+    readonly property bool useDeclared: declared
         && (imgW <= 0 || imgH <= 0 || Math.abs(declW / declH - imgW / imgH) <= 0.03 * (imgW / imgH))
     readonly property real srcW: useDeclared ? declW : (imgW > 0 ? imgW : 240)
     readonly property real srcH: useDeclared ? declH : (imgH > 0 ? imgH : 180)
@@ -54,10 +56,11 @@ Item {
         errorGlyph: false
         animate: mediaBox.inViewport
         source: mediaBox.mediaUrl
+        instant: mediaBox.declared
         animatedSource: mediaBox.extra.animatedUrl
         fillMode: Image.PreserveAspectFit
-        sourceSize.width: Math.min(640, Math.max(240, Math.ceil(mediaBox.implicitWidth)))
-        sourceSize.height: Math.min(480, Math.max(180, Math.ceil(mediaBox.implicitHeight)))
+        sourceSize.width: Math.min(640, Math.max(240, Math.ceil(mediaBox.declW * mediaBox.declFit)))
+        sourceSize.height: Math.min(480, Math.max(180, Math.ceil(mediaBox.declH * mediaBox.declFit)))
         topOnly: !mediaBox.bubbleless
         onStatusChanged: {
             mediaBox.captureSize();

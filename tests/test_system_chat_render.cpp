@@ -751,6 +751,71 @@ private slots:
         client.ui()->closeSettings();
     }
 
+    void testFirstChatOpensAtTheEndWithWholePhotos() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting("u-me");
+        QImage pic(480, 640, QImage::Format_RGB32);
+        pic.fill(qRgb(90, 120, 160));
+        QVERIFY(QDir().mkpath(AvatarImageProvider::cacheDirectory()));
+        QStringList cached;
+        const auto forget = qScopeGuard([&]() { for (const QString& path : std::as_const(cached)) QFile::remove(path); });
+        const qint64 base = QDateTime::currentMSecsSinceEpoch() - 200LL * 60000;
+        QJsonArray msgs;
+        for (int i = 0; i < 90; ++i) {
+            const QString id = QString::number(60000 + i);
+            QJsonValue content = QStringLiteral("Fixture line %1").arg(i);
+            const bool photo = i == 85 || i == 88;
+            if (photo) {
+                const QString url = QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/tall-%1.png").arg(i);
+                cached.append(AvatarImageProvider::cacheDirectory() + QLatin1Char('/') + AvatarImageProvider::cacheKey(QUrl(url)));
+                QVERIFY(pic.save(cached.last(), "PNG"));
+                content = QJsonObject{{"thumb", url}, {"href", url}, {"title", ""},
+                                      {"params", i == 88 ? QStringLiteral("{\"width\":480,\"height\":640}") : QString()}};
+            }
+            msgs.append(QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-first"}, {"idTo", "u-me"},
+                                    {"msgType", photo ? "chat.photo" : "webchat"}, {"content", content},
+                                    {"ts", QString::number(base + qint64(i) * 60000)}});
+        }
+        client.setUserForTesting("u-first", "Fixture First", "");
+        emit client.apiClient()->session()->messagesReceived(msgs, false, true);
+        client.conversationModel()->clearUnread("u-first");
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("ready", new Zalos::Core::Platform::ReadyImageProvider);
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        TestSupport::waitForUiSettled(window, 600);
+        QVERIFY(window->findChild<QQuickItem*>("messageList") == nullptr);
+
+        client.selectConversation("u-first", "Fixture First", "");
+        QTRY_VERIFY(window->findChild<QQuickItem*>("messageList") != nullptr);
+        auto* list = window->findChild<QQuickItem*>("messageList");
+        TestSupport::waitForUiSettled(window, 600);
+        QVERIFY(list->property("stickToBottom").toBool());
+        QTRY_VERIFY(list->property("distanceToEnd").toReal() < 1.0);
+
+        QList<QQuickItem*> photos;
+        const std::function<void(QQuickItem*)> collect = [&](QQuickItem* item) {
+            if (item->property("implicitImageWidth").toReal() > 0 && item->isVisible()) photos.append(item);
+            for (QQuickItem* child : item->childItems()) collect(child);
+        };
+        QTRY_VERIFY((photos.clear(), collect(list), photos.size() == 2));
+        for (const QQuickItem* photo : std::as_const(photos)) {
+            QVERIFY2(qAbs(photo->width() / photo->height() - 0.75) < 0.03,
+                     qPrintable(QStringLiteral("bubble %1x%2").arg(photo->width()).arg(photo->height())));
+        }
+    }
+
     void testChatScrollbarDragIsNotPulledBack() {
         ZaloClient client;
         ThemeManager themeMgr;
@@ -1062,6 +1127,7 @@ private slots:
         QTRY_VERIFY(atEnd());
         client.selectConversation("u-right", "Fixture Right", "");
         QTRY_VERIFY(atEnd());
+        QTest::qWait(300);
         scrollAway();
         QVERIFY(!list->property("stickToBottom").toBool());
         QTest::qWait(1200);

@@ -62,6 +62,7 @@ public:
     Q_INVOKABLE QString avatarInitials(const QString& text) const;
     Q_INVOKABLE bool isPlaceholderName(const QString& text) const;
     Q_INVOKABLE QString mediaSourceUrl(const QVariant& url) const;
+    Q_INVOKABLE QString readyImageUrl(const QString& source, int width, int height) const;
     Q_INVOKABLE QString roundedMediaSourceUrl(const QVariant& url, int radiusPx, bool topOnly, bool crop, int boxW, int boxH,
                                               int blurPx = 0, const QColor& tint = QColor(),
                                               int tintContrast = 0) const;

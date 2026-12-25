@@ -531,7 +531,6 @@ Item {
 
     Image {
         anchors.fill: parent
-        asynchronous: true
         fillMode: Image.PreserveAspectFit
         visible: root.name === "dot" || root.pathData !== ""
         source: !root.visible ? ""

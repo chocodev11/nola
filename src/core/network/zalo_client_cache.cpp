@@ -434,7 +434,7 @@ void ZaloClient::mergeCachedThreadAsync(const QString& convId, std::function<voi
     QVector<std::function<void()>> waiters;
     if (done) waiters.append(std::move(done));
     m_cacheMergeWaiters.insert(convId, std::move(waiters));
-    const bool ownsLoading = convId == m_currentConvId && !m_loadingHistory;
+    const bool ownsLoading = convId == m_currentConvId && convId == m_messageModel->currentConversationId() && !m_loadingHistory;
     if (ownsLoading) {
         m_loadingHistory = true;
         emit historyLoadingChanged();

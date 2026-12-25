@@ -38,6 +38,7 @@ using namespace Detail;
 namespace {
 
 constexpr qint64 kReadPointMaxWaitMs = 15000;
+constexpr int kSlowThreadLoadMs = 150;
 
 }
 
@@ -410,15 +411,31 @@ void ZaloClient::selectConversation(const QString& id, const QString& name, cons
     evictColdThreads();
     pruneReactionCache();
     trimMessageCaches();
-    m_messageModel->loadConversation(id);
-    m_messageModel->setUnreadMarker(id, m_conversationModel->conversation(id).unreadCount);
+    emit selectedConversationChanged();
     const quint64 selection = ++m_selectionSeq;
     const quint64 gen = m_logoutGen;
+    m_slowThreadLoad = false;
     QPointer<ZaloClient> guard(this);
     mergeCachedThreadAsync(id, [guard, this, id, selection, gen]() {
         if (!guard || guard->m_selectionSeq != selection || gen != guard->m_logoutGen) return;
-        guard->finishSelectConversation(id);
+        if (std::exchange(m_slowThreadLoad, false)) resetHistoryLoading();
+        else showSelectedThread(id);
+        finishSelectConversation(id);
     });
+    if (!m_cacheMergeWaiters.contains(id)) return;
+    QTimer::singleShot(kSlowThreadLoadMs, this, [this, id, selection]() {
+        if (selection != m_selectionSeq || !m_cacheMergeWaiters.contains(id)) return;
+        m_slowThreadLoad = true;
+        showSelectedThread(id);
+        if (m_loadingHistory) return;
+        m_loadingHistory = true;
+        emit historyLoadingChanged();
+    });
+}
+
+void ZaloClient::showSelectedThread(const QString& id) {
+    if (m_messageModel->currentConversationId() != id) m_messageModel->loadConversation(id);
+    m_messageModel->setUnreadMarker(id, m_conversationModel->conversation(id).unreadCount);
 }
 
 void ZaloClient::finishSelectConversation(const QString& id) {

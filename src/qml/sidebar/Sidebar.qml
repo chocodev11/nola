@@ -899,7 +899,15 @@ Rectangle {
             id: connBanner
             Layout.fillWidth: true
             Layout.preferredHeight: visible ? Theme.dp(28) : 0
-            visible: ZaloClient.isOfflineMode || (ZaloClient.isLoggedIn && (!ZaloClient.isConnected || ZaloClient.isSyncing))
+            readonly property bool pending: ZaloClient.isLoggedIn && (!ZaloClient.isConnected || ZaloClient.isSyncing)
+            property bool overdue: false
+            onPendingChanged: connBanner.overdue = false
+            visible: ZaloClient.isOfflineMode || (connBanner.pending && connBanner.overdue)
+            Timer {
+                interval: 3000
+                running: connBanner.pending
+                onTriggered: connBanner.overdue = true
+            }
             color: ZaloClient.isConnected ? ThemeManager.infoBackgroundColor
                                           : ThemeManager.warningBackgroundColor
 

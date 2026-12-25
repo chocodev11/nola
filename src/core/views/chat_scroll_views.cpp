@@ -71,7 +71,7 @@ void ChatScrollPolicy::setContentY(qreal value) {
 
     const qreal distance = distanceToEnd();
     if (distance <= kEndSlack) m_endReached = true;
-    const bool scrolledUp = value < previous - kScrollSlack;
+    const bool scrolledUp = value < previous - kScrollSlack && (!m_settling || m_moving);
     if (scrolledUp && distance > kEndSlack && m_endReached) {
         setStick(false);
     } else if (distance <= kEndSlack || (value > previous + kScrollSlack && distance < kFollowNear)) {
@@ -121,7 +121,7 @@ void ChatScrollPolicy::setAtYBeginning(bool value) {
     if (value == m_atYBeginning) return;
     m_atYBeginning = value;
     if (value && m_count > 0 && !m_stickToBottom && !m_loadingHistory && !m_historyExhausted) {
-        emit loadOlderRequested();
+        QMetaObject::invokeMethod(this, &ChatScrollPolicy::loadOlderRequested, Qt::QueuedConnection);
     }
 }
 

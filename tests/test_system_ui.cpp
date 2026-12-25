@@ -1058,6 +1058,31 @@ private slots:
         delete response;
     }
 
+    void testReadyImagesSkipTheLoadingFrame() {
+        using Zalos::Core::Platform::ReadyImageProvider;
+        const QString url = QStringLiteral("https://s120.zdn.vn/fixture/ready.png");
+        const QString source = QStringLiteral("image://avatar/") + QString::fromLatin1(QUrl::toPercentEncoding(url));
+        QCOMPARE(AvatarImageProvider::readySource(source, QSize(48, 48)), source);
+
+        ReadyImageProvider ready;
+        QCOMPARE(AvatarImageProvider::readySource(source, QSize(48, 48)), source);
+        const QString cached = AvatarImageProvider::cacheDirectory() + QLatin1Char('/') + AvatarImageProvider::cacheKey(QUrl(url));
+        QVERIFY(QDir().mkpath(AvatarImageProvider::cacheDirectory()));
+        QImage picture(96, 96, QImage::Format_RGB32);
+        picture.fill(Qt::darkGreen);
+        QVERIFY(picture.save(cached, "PNG"));
+        const auto forget = qScopeGuard([&]() { QFile::remove(cached); });
+
+        const QString direct = AvatarImageProvider::readySource(source, QSize(48, 48));
+        QVERIFY2(direct.startsWith(QStringLiteral("image://ready/avatar/")), qPrintable(direct));
+        QSize size;
+        const QImage shown = ready.requestImage(direct.mid(QStringLiteral("image://ready/").size()), &size, QSize(48, 48));
+        QCOMPARE(size, QSize(48, 48));
+        QCOMPARE(shown.pixelColor(24, 24), QColor(Qt::darkGreen));
+        QCOMPARE(shown.pixelColor(0, 0).alpha(), 0);
+        QCOMPARE(AvatarImageProvider::readySource(QStringLiteral("qrc:/fixture.png"), QSize(48, 48)), QStringLiteral("qrc:/fixture.png"));
+    }
+
     void testMediaImageProviderReportsFailureReason() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());

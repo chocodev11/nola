@@ -81,8 +81,10 @@ Item {
     }
 
     function imageSource(url: string, side: int): string {
-        if (ThemeManager.avatarShape === 0) return "image://avatar/" + TextUtils.urlEncode(url);
-        return "image://cover/rr:" + Theme.avatarCorner(side) + ":0:1:" + side + "x" + side + "/" + TextUtils.urlEncode(url);
+        const source = ThemeManager.avatarShape === 0
+            ? "image://avatar/" + TextUtils.urlEncode(url)
+            : "image://cover/rr:" + Theme.avatarCorner(side) + ":0:1:" + side + "x" + side + "/" + TextUtils.urlEncode(url);
+        return TextUtils.readyImageUrl(source, side, side);
     }
 
     function initials(text: string): string {
@@ -137,7 +139,6 @@ Item {
     Image {
         id: avatarImage
         anchors.fill: parent
-        asynchronous: true
         cache: true
         smooth: true
         fillMode: Image.PreserveAspectFit
@@ -268,12 +269,14 @@ Item {
                 y: compositeBox.cellY(memberCell.index)
                 width: compositeBox.cell
                 height: compositeBox.cell
-                readonly property bool unnamed: memberCell.modelData.unnamed
-                readonly property bool pending: memberCell.modelData.hasAvatar && (memberImage.status === Image.Loading || memberImage.status === Image.Null)
+                readonly property bool unnamed: memberCell.modelData?.unnamed ?? true
+                readonly property string memberName: memberCell.modelData?.name ?? ""
+                readonly property string memberAvatar: memberCell.modelData?.avatar ?? ""
+                readonly property bool pending: memberCell.memberAvatar !== "" && (memberImage.status === Image.Loading || memberImage.status === Image.Null)
                 radius: Theme.avatarCorner(width)
                 color: memberCell.pending ? root.placeholderColor
                        : memberCell.unnamed ? (ThemeManager.isDarkMode ? "#4A5361" : "#B8C1CC")
-                                            : root.paletteColor(memberCell.modelData.name)
+                                            : root.paletteColor(memberCell.memberName)
                 border.color: ThemeManager.surfaceColor
                 border.width: 1
                 ZIcon {
@@ -288,22 +291,20 @@ Item {
                 ZText {
                     anchors.centerIn: parent
                     visible: !memberCell.unnamed && memberImage.status !== Image.Ready && !memberCell.pending
-                    text: TextUtils.substring(TextUtils.avatarInitials(memberCell.modelData.name), 0, 1)
+                    text: TextUtils.substring(TextUtils.avatarInitials(memberCell.memberName), 0, 1)
                     font.weight: Font.DemiBold
                     font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * 0.45))
-                    color: root.paletteInk(memberCell.modelData.name)
+                    color: root.paletteInk(memberCell.memberName)
                 }
                 Image {
                     id: memberImage
                     anchors.fill: parent
                     anchors.margins: 1
-                    asynchronous: true
                     cache: true
                     smooth: true
                     sourceSize.width: compositeBox.cell
                     sourceSize.height: compositeBox.cell
-                    source: memberCell.modelData.hasAvatar
-                            ? root.imageSource(memberCell.modelData.avatar, compositeBox.cell) : ""
+                    source: memberCell.memberAvatar !== "" ? root.imageSource(memberCell.memberAvatar, compositeBox.cell) : ""
                     visible: status === Image.Ready
                 }
             }

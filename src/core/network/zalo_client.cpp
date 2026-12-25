@@ -280,6 +280,7 @@ void ZaloClient::wireSession(ZaloSession* session) {
     connect(session, &ZaloSession::reactionsReceived, this, &ZaloClient::handleReactions);
     connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::currentConversationDetailsChanged);
     connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::currentConversationFlagsChanged);
+    connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::selectedConversationChanged);
     connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::refreshUnreadReactions);
     connect(session, &ZaloSession::typingReceived, this, &ZaloClient::handleTyping);
     connect(session, &ZaloSession::seenReceived, this, &ZaloClient::handleSeen);

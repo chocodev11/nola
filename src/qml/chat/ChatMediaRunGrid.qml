@@ -34,7 +34,11 @@ Item {
             objectName: "mediaRunTile"
             required property mediaRunCell modelData
             readonly property MediaTileView media: tile.modelData.tile
-            readonly property bool sticker: tile.media.isSticker
+            readonly property bool sticker: tile.media?.isSticker ?? false
+            readonly property string mediaUrl: tile.media?.mediaUrl ?? ""
+            readonly property bool video: (tile.media?.messageType ?? "") === "video"
+            readonly property real sentAt: tile.media?.ts ?? 0
+            readonly property string animatedUrl: tile.media?.animatedUrl ?? ""
             x: tile.modelData.x
             y: tile.modelData.y
             width: tile.modelData.width
@@ -44,10 +48,10 @@ Item {
                 visible: !tile.sticker
                 anchors.fill: tile
                 cache: false
-                autoRetryRecent: tile.media.ts > 0 && (TextUtils.nowMs() - tile.media.ts) < 300000
+                autoRetryRecent: tile.sentAt > 0 && (TextUtils.nowMs() - tile.sentAt) < 300000
                 animate: runItem.inViewport
-                source: tile.sticker ? "" : tile.media.mediaUrl
-                animatedSource: tile.sticker ? "" : tile.media.animatedUrl
+                source: tile.sticker ? "" : tile.mediaUrl
+                animatedSource: tile.sticker ? "" : tile.animatedUrl
                 errorGlyph: false
             }
             ColumnLayout {
@@ -57,20 +61,20 @@ Item {
                 spacing: 6
                 ZIcon {
                     Layout.alignment: Qt.AlignHCenter
-                    name: tile.media.messageType === "video" ? "video" : "image"
+                    name: tile.video ? "video" : "image"
                     size: 24
                     color: ThemeManager.secondaryTextColor
                 }
                 ZText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: tile.media.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
-                                                             : I18n.t("Không mở được ảnh", "Couldn't open this photo")
+                    text: tile.video ? I18n.t("Không mở được video", "Couldn't open this video")
+                                     : I18n.t("Không mở được ảnh", "Couldn't open this photo")
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
                 }
                 ZText {
                     Layout.alignment: Qt.AlignHCenter
-                    visible: !ZaloClient.isMediaTooLarge(tile.media.mediaUrl)
+                    visible: !ZaloClient.isMediaTooLarge(tile.mediaUrl)
                     text: I18n.t("Nhấn để thử lại", "Click to retry")
                     font.pixelSize: Theme.fontCaption
                     color: ThemeManager.uiLinkColor
@@ -80,8 +84,8 @@ Item {
                 id: tileSticker
                 visible: tile.sticker
                 anchors.fill: tile
-                info: tile.media.stickerInfo
-                fallbackUrl: tile.sticker ? tile.media.mediaUrl : ""
+                info: tile.media?.stickerInfo
+                fallbackUrl: tile.sticker ? tile.mediaUrl : ""
                 playing: tileSticker.visible && runItem.inViewport
             }
             Rectangle {
@@ -111,7 +115,7 @@ Item {
                         if (tileSticker.status === Image.Ready)
                             ImageViewerState.show(tile.media.viewerItems, 0);
                     } else if (tileImage.status === Image.Error
-                               && !ZaloClient.isMediaTooLarge(tile.media.mediaUrl)) {
+                               && !ZaloClient.isMediaTooLarge(tile.mediaUrl)) {
                         tileImage.retry();
                     } else {
                         runItem.viewerRequested(tile.media.msgId);

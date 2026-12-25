@@ -1516,6 +1516,13 @@ void ZaloClient::revealMessageAsync(const QString& msgId, std::function<void(Rev
         deferred(RevealResult::Missing);
         return;
     }
+    if (const auto waiters = m_cacheMergeWaiters.find(convId); waiters != m_cacheMergeWaiters.end()) {
+        waiters->append([this, convId, msgId, done]() {
+            if (m_currentConvId == convId) revealMessageAsync(msgId, done);
+            else done(RevealResult::Missing);
+        });
+        return;
+    }
     if (m_messageModel->rowOfMessage(msgId) >= 0) {
         deferred(RevealResult::Shown);
         return;

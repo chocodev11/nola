@@ -118,7 +118,10 @@ Item {
         pendingSection = "";
     }
 
+    Timer { id: openSettleTimer; interval: 250 }
+
     function onShown(): void {
+        openSettleTimer.restart();
         applyInitialTab();
         tabFlick.forceActiveFocus();
         ZaloClient.loadSystemSoundsAsync();
@@ -152,7 +155,10 @@ Item {
         height: fullWindow ? root.height : Math.max(0, Math.min(root.height - Theme.dp(32),
                                      Math.max(Theme.dp(520), Theme.dp(52) + contentContainer.implicitHeight + Theme.dp(8),
                                               Theme.dp(78) + tabColumn.implicitHeight)))
-        Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on height {
+            enabled: !openSettleTimer.running
+            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+        }
         radius: fullWindow ? 0 : Theme.radiusLarge
         color: ThemeManager.surfaceColor
         border.width: 0

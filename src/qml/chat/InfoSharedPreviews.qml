@@ -49,8 +49,7 @@ ColumnLayout {
                     ZIcon {
                         objectName: "sharedMediaGlyph"
                         anchors.centerIn: parent
-                        visible: !(mediaThumb.status === Image.Ready && TextUtils.urlText(mediaThumb.source) !== "")
-                                 && !mediaView.isVideo
+                        visible: (mediaThumb.status === Image.Error || mediaView.thumb === "") && !mediaView.isVideo
                         name: "image"
                         size: 20
                         color: ThemeManager.secondaryTextColor
@@ -59,8 +58,9 @@ ColumnLayout {
                 Image {
                     id: mediaThumb
                     anchors.fill: parent
-                    source: mediaView.thumb !== "" ? MediaSource.toSource(mediaView.thumb) : ""
-                    asynchronous: true
+                    readonly property string directSource: mediaView.thumb !== "" ? TextUtils.readyImageUrl(MediaSource.toSource(mediaView.thumb), 160, 0) : ""
+                    source: mediaThumb.directSource
+                    asynchronous: !TextUtils.startsWith(mediaThumb.directSource, "image://ready/")
                     fillMode: Image.PreserveAspectCrop
                     sourceSize.width: 160
                     clip: true

@@ -64,7 +64,7 @@ Rectangle {
     Item {
         id: rowBackground
         readonly property bool selected: conversationRow.selectionMode ? conversationRow.picked
-                                                                       : ZaloClient.currentConversationId === conversationRow.id
+                                                                       : ZaloClient.selectedConversationId === conversationRow.id
         anchors.fill: parent
         anchors.leftMargin: Theme.dp(8)
         anchors.rightMargin: Theme.dp(8)
@@ -86,12 +86,7 @@ Rectangle {
             anchors.fill: parent
             radius: Theme.corner(14)
             color: ThemeManager.selectedColor
-            opacity: rowBackground.selected ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity {
-                enabled: !conversationRow.reusing
-                NumberAnimation { duration: 130 }
-            }
+            visible: rowBackground.selected
         }
         transform: Translate { x: conversationRow.swipeX }
     }

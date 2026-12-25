@@ -9,6 +9,7 @@ namespace Zalos::Core::Views {
 ChatController::ChatController(Network::ZaloClient* client) : QObject(client), m_client(client) {}
 
 bool ChatController::submitComposer(const QString& text, const QVariantList& mentions, const QStringList& attachmentUrls) {
+    if (m_client->messageModel()->currentConversationId() != m_client->currentConversationId()) return false;
     Models::RichComposer* composer = m_client->composer();
     composer->flushPreedit();
     const QString trimmed = text.trimmed();

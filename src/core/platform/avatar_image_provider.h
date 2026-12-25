@@ -17,6 +17,8 @@ public:
 
     QQuickImageResponse* requestImageResponse(const QString& id, const QSize& requestedSize) override;
 
+    static QString readySource(const QString& source, const QSize& requestedSize);
+
     static QImage decodeScaled(QIODevice* device, const QSize& targetSize, bool circular, QString* errorOut = nullptr);
     static QImage decodeScaled(QIODevice* device, int targetWidth, bool circular, QString* errorOut = nullptr) {
         return decodeScaled(device, QSize(targetWidth, 0), circular, errorOut);
@@ -44,6 +46,13 @@ public:
 
 private:
     bool m_circular{true};
+};
+
+class ReadyImageProvider : public QQuickImageProvider {
+public:
+    ReadyImageProvider();
+    ~ReadyImageProvider() override;
+    QImage requestImage(const QString& id, QSize* size, const QSize& requestedSize) override;
 };
 
 }

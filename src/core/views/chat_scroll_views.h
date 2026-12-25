@@ -18,6 +18,7 @@ class ChatScrollPolicy : public QObject {
     Q_PROPERTY(bool atYBeginning READ atYBeginning WRITE setAtYBeginning FINAL)
     Q_PROPERTY(bool loadingHistory READ loadingHistory WRITE setLoadingHistory FINAL)
     Q_PROPERTY(bool historyExhausted READ historyExhausted WRITE setHistoryExhausted FINAL)
+    Q_PROPERTY(bool settling READ settling WRITE setSettling FINAL)
     Q_PROPERTY(bool stickToBottom READ stickToBottom NOTIFY stickToBottomChanged FINAL)
     Q_PROPERTY(int newBelow READ newBelow NOTIFY newBelowChanged FINAL)
 
@@ -48,6 +49,8 @@ public:
     void setLoadingHistory(bool value) { m_loadingHistory = value; }
     bool historyExhausted() const { return m_historyExhausted; }
     void setHistoryExhausted(bool value) { m_historyExhausted = value; }
+    bool settling() const { return m_settling; }
+    void setSettling(bool value) { m_settling = value; }
 
     bool stickToBottom() const { return m_stickToBottom; }
     int newBelow() const { return m_newBelow; }
@@ -100,6 +103,7 @@ private:
     bool m_atYBeginning{false};
     bool m_loadingHistory{false};
     bool m_historyExhausted{false};
+    bool m_settling{false};
     bool m_stickToBottom{true};
     bool m_endReached{false};
     bool m_autoScrolling{false};

@@ -1,4 +1,5 @@
 #include "test_system_chat_support.h"
+#include "core/views/chat_controller_views.h"
 
 namespace {
 
@@ -507,6 +508,58 @@ private slots:
         QCOMPARE(exactMsgs.size(), 1);
         QCOMPARE(exactMsgs.first().id, QStringLiteral("9803"));
         QCOMPARE(store->nextExpiry(QDateTime::currentMSecsSinceEpoch()), qint64(0));
+    }
+
+    void testSwitchingChatsShowsTheSavedMessagesInOneStep() {
+        {
+            ZaloOfflineStore owner;
+            owner.clearCache();
+            owner.bindOwner("u-step-owner");
+        }
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        {
+            ZaloClient earlier;
+            earlier.openOfflineCacheForTesting("u-step-owner");
+            earlier.setMyUidForTesting("u-step-owner");
+            QJsonArray saved;
+            for (int i = 0; i < 20; ++i) {
+                const QString id = QString::number(7100 + i);
+                saved.append(QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", i % 2 ? "u-step-a" : "u-step-b"},
+                                         {"idTo", "u-step-owner"}, {"msgType", "webchat"}, {"content", "fixture line " + id},
+                                         {"ts", QString::number(now - (20 - i) * 1000)}});
+            }
+            emit earlier.apiClient()->session()->messagesReceived(saved, false, false);
+        }
+        ZaloClient client;
+        client.openOfflineCacheForTesting("u-step-owner");
+        client.setMyUidForTesting("u-step-owner");
+        client.setLoggedInForTesting(true);
+        client.selectConversation("u-step-a", "Fixture Step A", "");
+        QTRY_COMPARE(client.messageModel()->currentConversationId(), QStringLiteral("u-step-a"));
+        QTRY_COMPARE(client.messageModel()->rowCount(), 10);
+
+        QSignalSpy selected(&client, &ZaloClient::selectedConversationChanged);
+        int rowsWhenShown = -1;
+        QString shownWhenNamed;
+        const auto reset = connect(client.messageModel(), &QAbstractItemModel::modelReset, this, [&]() {
+            if (rowsWhenShown < 0) rowsWhenShown = client.messageModel()->rowCount();
+        });
+        const auto named = connect(&client, &ZaloClient::currentConversationChanged, this, [&]() {
+            if (shownWhenNamed.isEmpty()) shownWhenNamed = client.messageModel()->currentConversationId();
+        });
+        client.selectConversation("u-step-b", "Fixture Step B", "");
+        QCOMPARE(selected.count(), 1);
+        QCOMPARE(client.currentConversationId(), QStringLiteral("u-step-b"));
+        QCOMPARE(client.messageModel()->currentConversationId(), QStringLiteral("u-step-a"));
+        QVERIFY(!client.isLoadingHistory());
+        QVERIFY(!client.chatController()->submitComposer(QStringLiteral("fixture draft"), {}, {}));
+        QTRY_COMPARE(shownWhenNamed, QStringLiteral("u-step-b"));
+        QCOMPARE(rowsWhenShown, 10);
+        disconnect(reset);
+        disconnect(named);
+        ZaloOfflineStore owner;
+        owner.bindOwner("u-step-owner");
+        owner.clearCache();
     }
 };
 

@@ -888,7 +888,7 @@ private slots:
             }}
         };
         emit client.apiClient()->session()->messagesReceived(QJsonArray{bankRaw}, false, false);
-        QCOMPARE(client.messageModel()->rowCount(), 1);
+        QTRY_COMPARE(client.messageModel()->rowCount(), 1);
         const auto idx = client.messageModel()->index(0, 0);
         QCOMPARE(client.messageModel()->data(idx, MessageModel::MessageTypeRole).toString(), QStringLiteral("bankcard"));
         const QVariantMap extra = client.messageModel()->data(idx, MessageModel::ExtraRole).toMap();
