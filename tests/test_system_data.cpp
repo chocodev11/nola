@@ -1,6 +1,7 @@
 #include "test_system_support.h"
 #include <tuple>
 #include <vector>
+#include "core/db/sqlite_db.h"
 #include "core/network/file_name_policy.h"
 #include "core/network/media_caption.h"
 #include "core/views/chat_controller_views.h"
@@ -1831,7 +1832,7 @@ private slots:
         QVERIFY(ZaloSession::sendsSessionCookies(QUrl("https://chat.zalo.me/x")));
         QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("https://f21-zpc.zdn.vn/x")));
         QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("https://s1.dlmd.me/x")));
-        for (const char* url : {"http://f1.dlfl.vn/fixture.bin", "http://f1.dlfl.me/fixture.bin"}) {
+        for (const char* url : {"http://f1.dlfl.vn/fixture.bin", "http://f1.dlfl.me/fixture.bin", "http://hot-f1.mdchat.me/fixture.mp4"}) {
             QVERIFY(!ZaloSession::sendsSessionCookies(QUrl(QString::fromLatin1(url))));
             QNetworkReply* replyFile = session->getWithCookies(QUrl(QString::fromLatin1(url)));
             QVERIFY(replyFile != nullptr);
@@ -4160,7 +4161,7 @@ private slots:
         QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://notzdn.vn/a.pdf"))));
         QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://zdn.vn.example.invalid/a.pdf"))));
         QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("file:///fixture/a.pdf"))));
-        for (const QString& domain : {QStringLiteral("dlfl.vn"), QStringLiteral("dlfl.me")}) {
+        for (const QString& domain : {QStringLiteral("dlfl.vn"), QStringLiteral("dlfl.me"), QStringLiteral("mdchat.me")}) {
             const auto allowed = [](const QString& url) { return MediaArchive::isAllowedCdnUrl(QUrl(url)); };
             QVERIFY(allowed(QStringLiteral("https://%1/fixture/a.pdf").arg(domain)));
             QVERIFY(allowed(QStringLiteral("https://f1.file.%1/fixture/a.pdf").arg(domain)));
@@ -4169,6 +4170,16 @@ private slots:
             QVERIFY(!allowed(QStringLiteral("https://%1.example.invalid/fixture/a.pdf").arg(domain)));
             QVERIFY(Zalos::Core::Network::isBareMediaUrl(QStringLiteral("f1.file.") + domain));
         }
+
+        const auto follows = [](const char* from, const char* to) {
+            return MediaArchive::isAllowedRedirect(QUrl(QString::fromLatin1(from)), QUrl(QString::fromLatin1(to)));
+        };
+        QVERIFY(follows("https://f1-zvc.dlmd.me/k/gr/v.mp4", "https://hot-f1-zvc.mdchat.me/k/gr/v.mp4"));
+        QVERIFY(follows("https://f1-zvc.dlmd.me/k/gr/v.mp4", "https://hot.example.invalid/k/gr/v.mp4"));
+        QVERIFY(!follows("https://f1-zvc.dlmd.me/k/gr/v.mp4", "http://hot.example.invalid/k/gr/v.mp4"));
+        QVERIFY(!follows("https://f1-zvc.dlmd.me/k/gr/v.mp4", "https://hot.example.invalid/other.mp4"));
+        QVERIFY(!follows("https://f1-zvc.dlmd.me/k/gr/v.mp4", "https://user@hot.example.invalid/k/gr/v.mp4"));
+        QVERIFY(!follows("https://fixture.example.invalid/k/gr/v.mp4", "https://hot.example.invalid/k/gr/v.mp4"));
 
         QTemporaryDir root;
         QVERIFY(root.isValid());
@@ -4669,6 +4680,67 @@ private slots:
         client.forgetPasscodeAndLogout();
         QVERIFY(!QFile::exists(keptFile));
         archive->setMaxAutoSaveMb(25);
+    }
+
+    void testRefusedVideoRedirectIsTriedAgainAfterAnUpdate() {
+        using Zalos::Core::Models::MessageItem;
+
+        QTemporaryDir baseDir;
+        QTemporaryDir cacheDir;
+        int requests = 0;
+        QByteArray location = "https://fixture.example.invalid/other.mp4";
+        QTcpServer cdnServer;
+        QVERIFY(cdnServer.listen(QHostAddress::LocalHost, 0));
+        QObject::connect(&cdnServer, &QTcpServer::newConnection, &cdnServer, [&]() {
+            while (QTcpSocket* sock = cdnServer.nextPendingConnection()) {
+                QObject::connect(sock, &QTcpSocket::readyRead, sock, [sock, &requests, &location]() {
+                    const QByteArray request = sock->readAll();
+                    if (request.startsWith("GET /moved.mp4")) {
+                        sock->write("HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: 5\r\nConnection: close\r\n\r\nvideo");
+                    } else {
+                        ++requests;
+                        sock->write("HTTP/1.1 301 Moved Permanently\r\nLocation: " + location
+                                    + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    }
+                    sock->disconnectFromHost();
+                });
+                QObject::connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
+            }
+        });
+        const QString base = QStringLiteral("http://127.0.0.1:%1").arg(cdnServer.serverPort());
+
+        ZaloClient client;
+        auto* archive = client.mediaArchive();
+        archive->setBaseDirectoryForTesting(baseDir.path());
+        archive->setCacheDirectoryForTesting(cacheDir.path());
+        archive->setAllowLoopbackForTesting(true);
+        archive->setAutoSaveVideos(true);
+        QVERIFY(archive->bindAccount(QStringLiteral("u-arch-redirect")));
+        const QString indexPath = archive->indexDatabasePath();
+        const auto queueState = [&indexPath]() {
+            const auto db = Zalos::Core::Db::Database::open(indexPath, Zalos::Core::Db::OpenMode::ReadOnly);
+            Zalos::Core::Db::Query q(db);
+            return q.exec(QStringLiteral("SELECT state FROM media_queue;")) && q.next() ? q.textAt(0) : QString();
+        };
+
+        MessageItem video;
+        video.id = QStringLiteral("m-video-1");
+        video.messageType = QStringLiteral("video");
+        video.href = base + QStringLiteral("/clip.mp4");
+        video.ts = 1000;
+        archive->enqueueMessage(QStringLiteral("conv-video"), video);
+        QTRY_COMPARE_WITH_TIMEOUT(queueState(), QStringLiteral("blocked"), 5000);
+        QCOMPARE(requests, 1);
+
+        archive->unbindAccount();
+        {
+            auto db = Zalos::Core::Db::Database::open(indexPath, Zalos::Core::Db::OpenMode::ReadWrite);
+            QVERIFY(db.exec(u"PRAGMA user_version = 1"));
+        }
+        location = base.toLatin1() + "/moved.mp4";
+        QVERIFY(archive->bindAccount(QStringLiteral("u-arch-redirect")));
+        QTRY_VERIFY_WITH_TIMEOUT(!archive->localPathForUrl(video.href).isEmpty(), 5000);
+        QCOMPARE(requests, 2);
     }
 
     void testFailedImageDownloadAsksTheBackup() {

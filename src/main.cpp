@@ -791,6 +791,9 @@ int main(int argc, char* argv[]) {
         QFile::setPermissions(logFile, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     }
 
+#ifdef Q_OS_WIN
+    qputenv("QT_FORCE_STDERR_LOGGING", "1");
+#endif
     if (qEnvironmentVariableIsEmpty("QT_MESSAGE_PATTERN")) {
         qputenv("QT_MESSAGE_PATTERN", "[%{time hh:mm:ss.zzz}] %{if-category}%{category}: %{endif}%{message}");
     }

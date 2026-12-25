@@ -10,6 +10,7 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QDebug>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -36,7 +37,7 @@ namespace {
 
 constexpr qint64 kMb = 1024LL * 1024LL;
 constexpr int kMaxRedirects = 3;
-constexpr int kQueueVersionCurlRetry = 1;
+constexpr int kQueueVersionRetry = 2;
 
 bool hostMatchesDomain(const QString& host, const QString& domain) {
     return host == domain || host.endsWith(QLatin1Char('.') + domain);
@@ -169,10 +170,19 @@ bool MediaArchive::isAllowedCdnUrl(const QUrl& url, bool allowLoopback) {
     return hostMatchesDomain(host, QStringLiteral("zdn.vn"))
         || hostMatchesDomain(host, QStringLiteral("zadn.vn"))
         || hostMatchesDomain(host, QStringLiteral("dlmd.me"))
+        || hostMatchesDomain(host, QStringLiteral("mdchat.me"))
         || hostMatchesDomain(host, QStringLiteral("dlfl.vn"))
         || hostMatchesDomain(host, QStringLiteral("dlfl.me"))
         || hostMatchesDomain(host, QStringLiteral("zaloapp.com"))
         || hostMatchesDomain(host, QStringLiteral("zalo.me"));
+}
+
+bool MediaArchive::isAllowedRedirect(const QUrl& from, const QUrl& to, bool allowLoopback) {
+    if (isAllowedCdnUrl(to, allowLoopback)) return true;
+    const bool allowed = isAllowedCdnUrl(from, allowLoopback) && to.scheme() == QLatin1String("https")
+        && to.userInfo().isEmpty() && to.path() == from.path();
+    if (!allowed) qWarning().noquote() << "media download refused: redirect from" << from.host() << "to" << to.host();
+    return allowed;
 }
 
 QString MediaArchive::baseDirectory() const {
@@ -298,9 +308,9 @@ bool MediaArchive::openIndexDatabase() {
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_queue_conv ON media_queue(conv_id);"));
     if (Zalos::Core::Network::Curl::available()) {
         const int version = q.exec(QStringLiteral("PRAGMA user_version;")) && q.next() ? static_cast<int>(q.int64At(0)) : 0;
-        if (version < kQueueVersionCurlRetry
-            && q.exec(QStringLiteral("UPDATE media_queue SET state = 'pending', attempts = 0, next_retry_ms = 0 WHERE state = 'failed';"))) {
-            q.exec(QStringLiteral("PRAGMA user_version = %1;").arg(kQueueVersionCurlRetry));
+        if (version < kQueueVersionRetry
+            && q.exec(QStringLiteral("UPDATE media_queue SET state = 'pending', attempts = 0, next_retry_ms = 0 WHERE state IN ('failed', 'blocked');"))) {
+            q.exec(QStringLiteral("PRAGMA user_version = %1;").arg(kQueueVersionRetry));
         }
     }
     return true;
@@ -744,7 +754,7 @@ void MediaArchive::pumpQueue() {
 }
 
 void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, int redirectsLeft) {
-    if (!m_nam || !isAllowedCdnUrl(requestUrl, m_allowLoopbackForTesting)) {
+    if (!m_nam) {
         m_inFlight.remove(task.urlHash);
         markQueueState(task.urlHash, QStringLiteral("blocked"), task.attempts, 0);
         schedulePump();
@@ -842,7 +852,7 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
         if (hasRedirect) {
             QFile::remove(partPath);
             const QUrl nextUrl = reply->url().resolved(redir.toUrl());
-            if (redirectsLeft > 0 && MediaArchive::isAllowedCdnUrl(nextUrl, self->m_allowLoopbackForTesting)) {
+            if (redirectsLeft > 0 && MediaArchive::isAllowedRedirect(reply->url(), nextUrl, self->m_allowLoopbackForTesting)) {
                 self->m_inFlight.insert(task.urlHash);
                 self->startTask(task, nextUrl, redirectsLeft - 1);
                 return;
@@ -863,6 +873,7 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (!fileComplete || reply->error() != QNetworkReply::NoError || (status >= 400)) {
             QFile::remove(partPath);
+            qWarning().noquote() << "media download failed:" << reply->url().host() << "HTTP" << status << "error" << int(reply->error());
             if (status == 403 || status == 404 || status == 410) {
                 self->markQueueState(task.urlHash, QStringLiteral("gone"), task.attempts, 0);
                 self->fetchFromBackup(task.url, {});

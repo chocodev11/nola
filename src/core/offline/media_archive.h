@@ -82,6 +82,7 @@ public:
     static QString accountHashOf(const QString& uid);
     static QString urlHashOf(const QString& url);
     static bool isAllowedCdnUrl(const QUrl& url, bool allowLoopback = false);
+    static bool isAllowedRedirect(const QUrl& from, const QUrl& to, bool allowLoopback = false);
     static bool closePartFile(QFile& out, bool writesOk);
 
     QString accountHash() const { return m_accountHash; }

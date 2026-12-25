@@ -29,6 +29,7 @@
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDebug>
 #include <QFile>
 #include <QPointer>
 #include <QImage>
@@ -544,6 +545,7 @@ void ZaloClient::prepareVideoPlayback(const QString& url) {
     downloadToFile(url, cachePath, DownloadOrigin::Message, [this, url, cachePath, key](const QString& error) {
         m_downloadsInFlight.remove(key);
         if (!error.isEmpty()) {
+            qWarning().noquote() << "video download failed:" << QUrl(url).host() << error;
             emit videoPlaybackReady(url, QString(), error);
             return;
         }
@@ -815,10 +817,12 @@ ZaloClient::DownloadCanceller ZaloClient::downloadToFile(const QString& url, con
     auto cancelled = std::make_shared<bool>(false);
     auto replyRef = std::make_shared<QPointer<QNetworkReply>>();
     QPointer<ZaloClient> guard(this);
+    auto previous = std::make_shared<QUrl>(u);
     startGuardedGet(
-        [guard, origin](const QUrl& target) -> QNetworkReply* {
+        [guard, origin, previous](const QUrl& target) -> QNetworkReply* {
             if (!guard || !guard->m_apiClient || !guard->m_apiClient->session()) return nullptr;
-            if (origin == DownloadOrigin::Message && !Offline::MediaArchive::isAllowedCdnUrl(target)) return nullptr;
+            if (origin == DownloadOrigin::Message && !Offline::MediaArchive::isAllowedRedirect(*previous, target)) return nullptr;
+            *previous = target;
             return guard->m_apiClient->session()->getWithCookies(target, true);
         },
         u, 0,
