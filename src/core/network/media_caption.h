@@ -26,6 +26,7 @@ inline bool isBareMediaUrl(const QString& raw) {
              QLatin1String("mdchat.me"),
              QLatin1String("dlfl.vn"),
              QLatin1String("dlfl.me"),
+             QLatin1String("flchat.vn"),
          }) {
         if (s.contains(host, Qt::CaseInsensitive)) return true;
     }

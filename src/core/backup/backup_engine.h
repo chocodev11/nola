@@ -91,6 +91,7 @@ public:
     void hiddenChanged();
     void refresh();
     void mediaArchived();
+    bool mediaStored(const QString& urlHash) const;
     void fetchMedia(const QString& url, std::function<void(const QString& localPath)> done);
 
     State state() const;

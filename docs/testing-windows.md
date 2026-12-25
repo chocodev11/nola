@@ -31,6 +31,8 @@ testing without showing anything on the desktop. Run these by hand before a Wind
 - [ ] A video in a chat plays with picture and sound, both an H.264 and an H.265 one.
 - [ ] A video sent in a group downloads and plays, and a file sent in a chat downloads and opens. If one fails,
       `nola.log` names the host it was sent to.
+- [ ] With "Shrink saved videos" on and the charger plugged in, the amount shown under Settings, Data goes down after a
+      while, and shrunk videos still play, seek and keep their orientation.
 - [ ] A voice message plays, and recording one works.
 
 ## Start with the system

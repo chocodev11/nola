@@ -11,17 +11,16 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QUrl>
-#ifdef Q_OS_UNIX
-#include <unistd.h>
-#endif
+
+#include <filesystem>
+#include <system_error>
 
 namespace Zalos::Core::Fs {
 
 bool FileUtils::linkOrCopy(const QString& source, const QString& target) {
-#ifdef Q_OS_UNIX
-    if (::link(QFile::encodeName(source).constData(), QFile::encodeName(target).constData()) == 0) return true;
-#endif
-    return QFile::copy(source, target);
+    std::error_code error;
+    std::filesystem::create_hard_link(QFileInfo(source).filesystemFilePath(), QFileInfo(target).filesystemFilePath(), error);
+    return !error || QFile::copy(source, target);
 }
 
 bool FileUtils::sandboxed() {

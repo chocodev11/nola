@@ -826,7 +826,8 @@ static bool isZaloHost(const QString& rawHost) {
         || hostWithin(host, QLatin1String("zdn.vn")) || hostWithin(host, QLatin1String("zadn.vn"))
         || hostWithin(host, QLatin1String("zalo.vn")) || hostWithin(host, QLatin1String("dlmd.me"))
         || hostWithin(host, QLatin1String("mdchat.me"))
-        || hostWithin(host, QLatin1String("dlfl.vn")) || hostWithin(host, QLatin1String("dlfl.me"));
+        || hostWithin(host, QLatin1String("dlfl.vn")) || hostWithin(host, QLatin1String("dlfl.me"))
+        || hostWithin(host, QLatin1String("flchat.vn"));
 }
 
 static bool isSessionCookieHost(const QString& rawHost) {

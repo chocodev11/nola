@@ -622,7 +622,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
         });
         if (canceller && m_downloadsInFlight.contains(key)) m_downloadCancels.insert(url, canceller);
     };
-    if (!hasArchived) {
+    if (!hasArchived || m_mediaArchive->isReencoded(url)) {
         startDownload();
         return;
     }
@@ -778,7 +778,7 @@ ZaloClient::DownloadCanceller ZaloClient::downloadToFile(const QString& url, con
                                                          std::function<void(qint64, qint64)> progress) {
     if (m_mediaArchive) {
         const QString archived = m_mediaArchive->localPathForUrl(url);
-        if (!archived.isEmpty() && QFile::exists(archived)) {
+        if (!archived.isEmpty() && QFile::exists(archived) && !m_mediaArchive->isReencoded(url)) {
             copyLocalFileTo(archived, path, done);
             return {};
         }
@@ -817,12 +817,10 @@ ZaloClient::DownloadCanceller ZaloClient::downloadToFile(const QString& url, con
     auto cancelled = std::make_shared<bool>(false);
     auto replyRef = std::make_shared<QPointer<QNetworkReply>>();
     QPointer<ZaloClient> guard(this);
-    auto previous = std::make_shared<QUrl>(u);
     startGuardedGet(
-        [guard, origin, previous](const QUrl& target) -> QNetworkReply* {
+        [guard, origin, u](const QUrl& target) -> QNetworkReply* {
             if (!guard || !guard->m_apiClient || !guard->m_apiClient->session()) return nullptr;
-            if (origin == DownloadOrigin::Message && !Offline::MediaArchive::isAllowedRedirect(*previous, target)) return nullptr;
-            *previous = target;
+            if (origin == DownloadOrigin::Message && !Offline::MediaArchive::isAllowedRedirect(u, target)) return nullptr;
             return guard->m_apiClient->session()->getWithCookies(target, true);
         },
         u, 0,

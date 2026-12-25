@@ -59,7 +59,7 @@ Everything in this section is a separate file next to `nola.exe`, taken unchange
 | HarfBuzz, Graphite2 | MIT; LGPL-2.1-or-later | `libharfbuzz-0.dll`, `libgraphite2.dll` |
 | PCRE2 | BSD-3-Clause with PCRE2 exception | `libpcre2-*.dll` |
 | double-conversion, md4c, libb2 | BSD-3-Clause, MIT, CC0-1.0 | `libdouble-conversion.dll`, `libmd4c.dll`, `libb2-1.dll` |
-| libpng, libjpeg-turbo, libwebp | libpng, IJG and BSD-3-Clause, BSD-3-Clause | `libpng16-16.dll`, `libjpeg-8.dll`, `libwebp*.dll`, `libsharpyuv-0.dll` |
+| libpng, libjpeg-turbo, libwebp | libpng, IJG and BSD-3-Clause, BSD-3-Clause | `libpng16-16.dll`, `libjpeg-8.dll`, `libturbojpeg.dll`, `libwebp*.dll`, `libsharpyuv-0.dll` |
 
 The components compiled into the program (SQLite, yyjson, unordered_dense) and the bundled fonts are the ones listed above. The call engine, mimalloc, FFmpeg and OpenH264 are not shipped on Windows.
 

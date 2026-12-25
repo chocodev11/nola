@@ -54,7 +54,7 @@ LICENSE_OF = {
     r"libmd4c": "md4c",
     r"libb2": "libb2",
     r"libicu": "icu",
-    r"libjpeg": "libjpeg-turbo",
+    r"libjpeg|libturbojpeg": "libjpeg-turbo",
     r"libwebp|libsharpyuv": "libwebp",
     r"libdeflate": "libdeflate",
     # The MSYS2 package ships no licence file; its LGPL text is in licenses/.

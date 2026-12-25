@@ -1348,7 +1348,9 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                 cliId);
         } else if (!archivedPath.isEmpty()
                    && !(msgType == QLatin1String("image") && UrlPolicy::isWebUrl(sourceUrl)
-                        && Media::MediaUtils::imageFormatOf(archivedPath) == "jxl")) {
+                        && Media::MediaUtils::imageFormatOf(archivedPath) == "jxl")
+                   && !(msgType == QLatin1String("video") && UrlPolicy::isWebUrl(sourceUrl)
+                        && m_mediaArchive->isReencoded(sourceUrl))) {
             m_apiClient->session()->sendAttachment(targetThreadId, isGroup, archivedPath, cleanCaption,
                 [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
                 cliId);

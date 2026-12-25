@@ -37,7 +37,9 @@ namespace {
 
 constexpr qint64 kMb = 1024LL * 1024LL;
 constexpr int kMaxRedirects = 3;
-constexpr int kQueueVersionRetry = 2;
+constexpr int kQueueVersionRetry = 3;
+constexpr int kSlimStartMs = 60 * 1000;
+constexpr int kSlimAfterSaveMs = 20 * 1000;
 
 bool hostMatchesDomain(const QString& host, const QString& domain) {
     return host == domain || host.endsWith(QLatin1Char('.') + domain);
@@ -70,6 +72,7 @@ MediaArchive::MediaArchive(QObject* parent) : QObject(parent) {
     m_autoSaveVideos = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveVideos"), true);
     m_autoSaveFiles = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveFiles"), true);
     m_maxAutoSaveMb = qBound(0, Zalos::Core::Platform::AppSettings::readInt(QStringLiteral("mediaArchive/maxAutoSaveMb"), 25), 500);
+    m_slimVideos = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/slimVideos"), false);
 
     m_nam = new Zalos::Core::Network::SafeNetworkAccessManager(this);
     m_nam->setTransferTimeout(Zalos::Core::Network::Timeouts::kMediaTransferMs);
@@ -81,6 +84,11 @@ MediaArchive::MediaArchive(QObject* parent) : QObject(parent) {
     m_statsTimer->setSingleShot(true);
     m_statsTimer->setInterval(3000);
     connect(m_statsTimer, &QTimer::timeout, this, &MediaArchive::refreshStatsAsync);
+    m_slimTimer = new QTimer(this);
+    m_slimTimer->setSingleShot(true);
+    connect(m_slimTimer, &QTimer::timeout, this, &MediaArchive::slimNext);
+    m_slimPool.setMaxThreadCount(1);
+    m_slimPool.setThreadPriority(QThread::LowestPriority);
 }
 
 MediaArchive::~MediaArchive() {
@@ -173,6 +181,7 @@ bool MediaArchive::isAllowedCdnUrl(const QUrl& url, bool allowLoopback) {
         || hostMatchesDomain(host, QStringLiteral("mdchat.me"))
         || hostMatchesDomain(host, QStringLiteral("dlfl.vn"))
         || hostMatchesDomain(host, QStringLiteral("dlfl.me"))
+        || hostMatchesDomain(host, QStringLiteral("flchat.vn"))
         || hostMatchesDomain(host, QStringLiteral("zaloapp.com"))
         || hostMatchesDomain(host, QStringLiteral("zalo.me"));
 }
@@ -226,11 +235,17 @@ bool MediaArchive::bindAccount(const QString& uid) {
     resetLookupCache();
     refreshStatsNow();
     schedulePump(100);
+    QDir(slimDirectory()).removeRecursively();
+    QDir().mkpath(slimDirectory());
+    scheduleSlim(kSlimStartMs);
     return true;
 }
 
 void MediaArchive::unbindAccount() {
     if (m_pumpTimer) m_pumpTimer->stop();
+    m_slimTimer->stop();
+    m_slimPostponed.clear();
+    m_slimCancelled->store(true);
     const QList<QNetworkReply*> replies = m_activeReplies.values();
     m_activeReplies.clear();
     m_inFlight.clear();
@@ -254,6 +269,7 @@ void MediaArchive::unbindAccount() {
     m_accountDir.clear();
     ++m_statsSeq;
     m_totalBytes = 0;
+    m_savedBytes = 0;
     m_totalFiles = 0;
     m_pendingCount = 0;
     m_kindStats.clear();
@@ -283,7 +299,24 @@ bool MediaArchive::openIndexDatabase() {
                           "file_name TEXT NOT NULL DEFAULT '', "
                           "size_bytes INTEGER NOT NULL DEFAULT 0, "
                           "msg_ts INTEGER NOT NULL DEFAULT 0, "
-                          "created_at INTEGER NOT NULL DEFAULT 0);"));
+                          "created_at INTEGER NOT NULL DEFAULT 0, "
+                          "content_hash TEXT NOT NULL DEFAULT '', "
+                          "original_bytes INTEGER NOT NULL DEFAULT 0, "
+                          "linked INTEGER NOT NULL DEFAULT 0, "
+                          "slim INTEGER NOT NULL DEFAULT 0);"));
+    if (q.exec(QStringLiteral("SELECT COUNT(*) FROM pragma_table_info('media_items') WHERE name = 'slim';")) && q.next()
+        && q.int64At(0) == 0) {
+        q.finish();
+        m_db.execScript(QStringLiteral("BEGIN;"
+                                       "ALTER TABLE media_items ADD COLUMN content_hash TEXT NOT NULL DEFAULT '';"
+                                       "ALTER TABLE media_items ADD COLUMN original_bytes INTEGER NOT NULL DEFAULT 0;"
+                                       "ALTER TABLE media_items ADD COLUMN linked INTEGER NOT NULL DEFAULT 0;"
+                                       "ALTER TABLE media_items ADD COLUMN slim INTEGER NOT NULL DEFAULT 0;"
+                                       "COMMIT;"));
+    }
+    q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_items_slim ON media_items(slim, kind);"));
+    q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_items_content ON media_items(content_hash) WHERE content_hash <> '';"));
+    q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_items_linked ON media_items(content_hash, kind, size_bytes) WHERE linked = 1;"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_items_msg ON media_items(msg_id);"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_items_cli ON media_items(cli_msg_id) WHERE cli_msg_id <> '';"));
     q.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_media_items_conv ON media_items(conv_id);"));
@@ -437,7 +470,8 @@ QString MediaArchive::restoreFile(const QString& url, const QString& sourcePath,
     Db::Query known(m_db);
     known.prepare(QStringLiteral("SELECT size_bytes FROM media_items WHERE url_hash = :h;"));
     known.bindValue(QStringLiteral(":h"), uHash);
-    if (size <= 0 || !known.exec() || (known.next() && known.int64At(0) > 0 && known.int64At(0) != size)) return {};
+    const bool canShrink = kind == QLatin1String("photos") || kind == QLatin1String("videos");
+    if (size <= 0 || !known.exec() || (known.next() && !canShrink && known.int64At(0) > 0 && known.int64At(0) != size)) return {};
     known.finish();
     const QString rel = targetPathFor(kind, uHash, url, fileName);
     const QString target = containedPath(rel);
@@ -531,7 +565,7 @@ void MediaArchive::startRescue(const QString& urlHash, const QString& src, const
     QThreadPool::globalInstance()->start([=]() {
         QDir().mkpath(QFileInfo(dst).absolutePath());
         QFile::remove(dst);
-        const bool copied = QFile::copy(src, dst);
+        const bool copied = Fs::FileUtils::linkOrCopy(src, dst);
         if (copied) QFile::setPermissions(dst, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
         const qint64 sz = copied ? QFileInfo(dst).size() : 0;
         QCoreApplication* app = QCoreApplication::instance();
@@ -671,6 +705,7 @@ bool MediaArchive::insertMediaItem(const QString& urlHash, const QString& url, c
     const QString full = QFileInfo(localPath).isAbsolute() ? localPath : QDir(m_accountDir).filePath(localPath);
     rememberLookup(url, localPath);
     emit mediaArchived(url, full);
+    scheduleSlim(kSlimAfterSaveMs);
     return true;
 }
 
@@ -852,7 +887,7 @@ void MediaArchive::startTask(const PendingTask& task, const QUrl& requestUrl, in
         if (hasRedirect) {
             QFile::remove(partPath);
             const QUrl nextUrl = reply->url().resolved(redir.toUrl());
-            if (redirectsLeft > 0 && MediaArchive::isAllowedRedirect(reply->url(), nextUrl, self->m_allowLoopbackForTesting)) {
+            if (redirectsLeft > 0 && MediaArchive::isAllowedRedirect(QUrl(task.url), nextUrl, self->m_allowLoopbackForTesting)) {
                 self->m_inFlight.insert(task.urlHash);
                 self->startTask(task, nextUrl, redirectsLeft - 1);
                 return;
@@ -1051,6 +1086,19 @@ void MediaArchive::removeForConversations(const QStringList& convIds) {
     endBatch();
 }
 
+namespace {
+QHash<QString, qint64> sharedBytes(const Db::Database& db, const QString& column) {
+    QHash<QString, qint64> out;
+    Db::Query q(db);
+    if (!q.exec(QStringLiteral("SELECT %1, SUM(spare) FROM (SELECT %1, (COUNT(*) - 1) * MAX(size_bytes) AS spare FROM media_items "
+                               "WHERE linked = 1 GROUP BY content_hash, %1) GROUP BY %1;").arg(column))) {
+        return out;
+    }
+    while (q.next()) out.insert(q.textAt(0), q.int64At(1));
+    return out;
+}
+}
+
 QVector<MediaArchive::ConversationUsage> MediaArchive::conversationUsage() const {
     QVector<ConversationUsage> out;
     if (!m_db.isOpen()) return out;
@@ -1062,6 +1110,10 @@ QVector<MediaArchive::ConversationUsage> MediaArchive::conversationUsage() const
     while (q.next()) {
         out.append(ConversationUsage{q.textAt(0), q.int64At(2), static_cast<int>(q.int64At(1))});
     }
+    const QHash<QString, qint64> shared = sharedBytes(m_db, QStringLiteral("conv_id"));
+    if (shared.isEmpty()) return out;
+    for (ConversationUsage& usage : out) usage.bytes -= shared.value(usage.convId);
+    std::stable_sort(out.begin(), out.end(), [](const ConversationUsage& a, const ConversationUsage& b) { return a.bytes > b.bytes; });
     return out;
 }
 
@@ -1073,6 +1125,7 @@ void MediaArchive::clearArchive() {
     }
     m_activeReplies.clear();
     m_inFlight.clear();
+    m_slimCancelled->store(true);
 
     Db::Query q(m_db);
     q.exec(QStringLiteral("DELETE FROM media_items;"));
@@ -1093,10 +1146,15 @@ MediaArchive::Stats readStats(const Db::Database& db) {
     }
     if (!db.isOpen()) return out;
     Db::Query q(db);
-    if (q.exec(QStringLiteral("SELECT kind, COUNT(*), COALESCE(SUM(size_bytes), 0) FROM media_items GROUP BY kind;"))) {
+    const QHash<QString, qint64> shared = sharedBytes(db, QStringLiteral("kind"));
+    if (q.exec(QStringLiteral("SELECT kind, COUNT(*), COALESCE(SUM(size_bytes), 0), "
+                              "COALESCE(SUM(CASE WHEN original_bytes > 0 THEN original_bytes - size_bytes END), 0) "
+                              "FROM media_items GROUP BY kind;"))) {
         while (q.next()) {
             const int count = static_cast<int>(q.int64At(1));
-            const qint64 bytes = q.int64At(2);
+            const qint64 spare = shared.value(q.textAt(0));
+            const qint64 bytes = q.int64At(2) - spare;
+            out.saved += q.int64At(3) + spare;
             out.files += count;
             out.bytes += bytes;
             out.kinds.insert(q.textAt(0), QVariantMap{{QStringLiteral("bytes"), bytes}, {QStringLiteral("count"), count}});
@@ -1117,9 +1175,10 @@ MediaArchive::Stats MediaArchive::statsAt(const QString& indexPath) {
 
 void MediaArchive::applyStatsRead(quint64 seq, const Stats& stats) {
     if (seq != m_statsSeq) return;
-    const bool changed = m_totalBytes != stats.bytes || m_totalFiles != stats.files || m_pendingCount != stats.pending
+    const bool changed = m_totalBytes != stats.bytes || m_savedBytes != stats.saved || m_totalFiles != stats.files || m_pendingCount != stats.pending
                          || m_kindStats != stats.kinds;
     m_totalBytes = stats.bytes;
+    m_savedBytes = stats.saved;
     m_totalFiles = stats.files;
     m_pendingCount = stats.pending;
     m_kindStats = stats.kinds;

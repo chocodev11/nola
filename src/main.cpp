@@ -582,6 +582,9 @@ void wireBackup(Zalos::Core::Backup::BackupEngine* backup, Zalos::Core::Network:
         else if (done) done({});
     };
     zaloClient->mediaArchive()->setBackupFetcher(fetch);
+    zaloClient->mediaArchive()->setStoredCheck([engine = QPointer<Zalos::Core::Backup::BackupEngine>(backup)](const QString& hash) {
+        return engine && engine->mediaStored(hash);
+    });
     Zalos::Core::Platform::AvatarImageProvider::setRemoteMediaResolver(
         [archive = QPointer<Zalos::Core::Offline::MediaArchive>(zaloClient->mediaArchive())](
             const QString& url, std::function<void(const QString&)> done) {

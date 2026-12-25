@@ -819,6 +819,16 @@ void BackupEngine::mediaArchived() {
     if (m_account && m_info.configured && !m_mediaSince) m_mediaSince = currentTime();
 }
 
+bool BackupEngine::mediaStored(const QString& urlHash) const {
+    if (!m_account || busy()) return false;
+    if (!m_info.configured) return true;
+    const Db::Database index = Db::Database::open(indexPath(m_account->directory), Db::OpenMode::ReadOnly, 1000);
+    Db::Query q(index);
+    q.prepare(QStringLiteral("SELECT 1 FROM media_present WHERE hash = ?1;"));
+    q.bindText(1, urlHash);
+    return q.exec() && q.next();
+}
+
 QString BackupEngine::localized(const char* vi, const char* en) const {
     return QString::fromUtf8(m_host.language && m_host.language() == QLatin1String("en") ? en : vi);
 }

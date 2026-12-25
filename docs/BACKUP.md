@@ -50,6 +50,13 @@ explain the difference.
 
 Media is deleted only after the lists of all other computers were read. If one cannot be read, nothing is deleted.
 
+## Saved media that gets smaller
+
+Saved photos are rewritten without losing a pixel, equal files share their space on disk, and saved videos can be
+re-encoded to H.265 (off by default). None of this changes what is already in the storage: a file is known by the hash
+of its link, so it is not uploaded again. While backup is on, a video is re-encoded only after its original was
+uploaded, so the storage keeps the better copy. Photos and videos of any size can be restored over a smaller one.
+
 ## Known limits
 
 - With bucket versioning on, the provider keeps old copies, including recalled messages. The app warns about it.

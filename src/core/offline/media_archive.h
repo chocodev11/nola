@@ -10,17 +10,20 @@
 #include <QSet>
 #include <QString>
 #include <QStringList>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <QVariantMap>
 #include <QVector>
 
 #include "db/sqlite_db.h"
+#include "media_slim.h"
 #include "models/message_model.h"
 
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <optional>
 
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -37,6 +40,10 @@ class MediaArchive : public QObject {
     Q_PROPERTY(bool autoSaveVideos READ autoSaveVideos WRITE setAutoSaveVideos NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool autoSaveFiles READ autoSaveFiles WRITE setAutoSaveFiles NOTIFY settingsChanged FINAL)
     Q_PROPERTY(int maxAutoSaveMb READ maxAutoSaveMb WRITE setMaxAutoSaveMb NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool slimVideos READ slimVideos WRITE setSlimVideos NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool videoEncoderFound READ videoEncoderFound NOTIFY videoToolsChanged FINAL)
+    Q_PROPERTY(bool slimVideoPlays READ slimVideoPlays NOTIFY videoToolsChanged FINAL)
+    Q_PROPERTY(qint64 savedBytes READ savedBytes NOTIFY statsChanged FINAL)
     Q_PROPERTY(qint64 totalBytes READ totalBytes NOTIFY statsChanged FINAL)
     Q_PROPERTY(int totalFiles READ totalFiles NOTIFY statsChanged FINAL)
     Q_PROPERTY(int pendingCount READ pendingCount NOTIFY statsChanged FINAL)
@@ -73,8 +80,14 @@ public:
     void setAutoSaveFiles(bool enabled);
     int maxAutoSaveMb() const { return m_maxAutoSaveMb; }
     void setMaxAutoSaveMb(int mb);
+    bool slimVideos() const { return m_slimVideos; }
+    void setSlimVideos(bool enabled);
+    bool videoEncoderFound() const { return !m_videoTools || !m_videoTools->encoder.isEmpty(); }
+    bool slimVideoPlays() const { return !m_videoTools || m_videoTools->plays; }
+    Q_INVOKABLE void findVideoTools();
 
     qint64 totalBytes() const { return m_totalBytes; }
+    qint64 savedBytes() const { return m_savedBytes; }
     int totalFiles() const { return m_totalFiles; }
     int pendingCount() const { return m_pendingCount; }
     QVariantMap kindStats() const { return m_kindStats; }
@@ -115,6 +128,7 @@ public:
     void scheduleStatsRefresh();
     struct Stats {
         qint64 bytes{0};
+        qint64 saved{0};
         int files{0};
         int pending{0};
         QVariantMap kinds;
@@ -124,6 +138,10 @@ public:
     void applyStatsRead(quint64 seq, const Stats& stats);
 
     QString localPathForUrl(const QString& url) const;
+    bool isReencoded(const QString& url) const;
+
+    using StoredCheck = std::function<bool(const QString& urlHash)>;
+    void setStoredCheck(StoredCheck check) { m_storedElsewhere = std::move(check); }
 
     using BackupFetcher = std::function<void(const QString& url, std::function<void(const QString& localPath)> done)>;
     void setBackupFetcher(BackupFetcher fetcher) { m_backupFetcher = std::move(fetcher); }
@@ -142,6 +160,8 @@ public:
     void setBaseDirectoryForTesting(const QString& dir) { m_baseDirOverride = dir; }
     void setAllowLoopbackForTesting(bool allow) { m_allowLoopbackForTesting = allow; }
     void setCacheDirectoryForTesting(const QString& dir) { m_cacheDirOverride = dir; }
+    void setVideoToolsForTesting(const Slim::VideoTools& tools) { m_videoTools = tools; }
+    void slimNowForTesting() { slimNext(); }
     int lookupCacheCountForTesting() const {
         QMutexLocker locker(&m_lookupMutex);
         return int(m_lookupCache.count());
@@ -152,6 +172,7 @@ public:
 signals:
     void settingsChanged();
     void statsChanged();
+    void videoToolsChanged();
     void mediaArchived(const QString& url, const QString& localPath);
 
 private:
@@ -199,7 +220,18 @@ private:
     bool claimQueueOwner(PendingTask* task) const;
     void removeFilesForWhere(const QString& whereClause, const QVariantList& binds);
 
+    QString slimDirectory() const;
+    void scheduleSlim(int delayMs);
+    void slimNext();
+    bool pickSlimJob(const QString& where, Slim::Job* job);
+    void startSlim(const Slim::Job& job);
+    void finishSlim(const Slim::Job& job, const Slim::Result& result);
+    bool shareWithTwin(const Slim::Job& job, const Slim::Result& result);
+    void passToTwins(const Slim::Job& job, const QString& contentHash, qint64 slimSize);
+    void updateSlim(const QString& urlHash, const QString& assignments, const QVariantList& binds);
+
     BackupFetcher m_backupFetcher;
+    StoredCheck m_storedElsewhere;
     QString m_uid;
     QString m_accountHash;
     QString m_accountDir;
@@ -212,8 +244,10 @@ private:
     bool m_autoSaveVideos{true};
     bool m_autoSaveFiles{true};
     int m_maxAutoSaveMb{25};
+    bool m_slimVideos{false};
 
     qint64 m_totalBytes{0};
+    qint64 m_savedBytes{0};
     int m_totalFiles{0};
     int m_pendingCount{0};
     QVariantMap m_kindStats;
@@ -248,6 +282,13 @@ private:
     QNetworkAccessManager* m_nam{nullptr};
     QTimer* m_pumpTimer{nullptr};
     QTimer* m_statsTimer{nullptr};
+    QTimer* m_slimTimer{nullptr};
+    std::optional<Slim::VideoTools> m_videoTools;
+    bool m_findingVideoTools{false};
+    bool m_slimming{false};
+    QSet<QString> m_slimPostponed;
+    Slim::Cancelled m_slimCancelled{std::make_shared<std::atomic_bool>(false)};
+    QThreadPool m_slimPool;
     QSet<QString> m_inFlight;
     QSet<QString> m_sslFailedHosts;
     QSet<QNetworkReply*> m_activeReplies;

@@ -16,8 +16,13 @@ ColumnLayout {
             : I18n.t("Mọi dung lượng", "Any size");
     }
 
-    onVisibleChanged: if (visible) ZaloClient.mediaArchive.refreshStatsAsync()
-    Component.onCompleted: if (visible) ZaloClient.mediaArchive.refreshStatsAsync()
+    function refresh(): void {
+        ZaloClient.mediaArchive.refreshStatsAsync();
+        ZaloClient.mediaArchive.findVideoTools();
+    }
+
+    onVisibleChanged: if (visible) dataTab.refresh()
+    Component.onCompleted: if (visible) dataTab.refresh()
 
     SettingsPhoneSyncCard { objectName: "phoneSyncCard" }
 
@@ -91,10 +96,33 @@ ColumnLayout {
     }
 
     SettingsRow {
+        id: slimVideosRow
+        objectName: "slimVideosRow"
+        readonly property bool possible: ZaloClient.mediaArchive.videoEncoderFound && ZaloClient.mediaArchive.slimVideoPlays
+        iconName: "video"
+        title: I18n.t("Nén video đã lưu", "Shrink saved videos")
+        subtitle: !ZaloClient.mediaArchive.videoEncoderFound
+            ? I18n.t("Cần cài ffmpeg bản đầy đủ trên máy này", "Needs the full ffmpeg build on this computer")
+            : !ZaloClient.mediaArchive.slimVideoPlays
+            ? I18n.t("Máy này chưa phát được H.265 nên không nén", "This computer cannot play H.265, so videos stay as they are")
+            : I18n.t("Chạy ngầm khi cắm sạc. Video nào nén xong bị kém nét thì giữ bản gốc",
+                     "Runs in the background while plugged in. A video that would lose detail keeps its original")
+        ZSwitch {
+            objectName: "slimVideosSwitch"
+            enabled: slimVideosRow.possible
+            checked: ZaloClient.mediaArchive.slimVideos
+            onToggled: function(v: bool): void { ZaloClient.mediaArchive.slimVideos = v; }
+        }
+    }
+
+    SettingsRow {
         objectName: "mediaArchiveSummaryCard"
         iconName: "archive"
         title: I18n.t("Đã tự lưu", "Auto-saved so far")
         subtitle: ZaloClient.storage.formatBytes(ZaloClient.mediaArchive.totalBytes) + " · " + ZaloClient.mediaArchive.totalFiles + I18n.t(" tệp", " files")
+                  + (ZaloClient.mediaArchive.savedBytes > 1048576
+                     ? " · " + I18n.t("đã tiết kiệm %1", "%1 saved").arg(ZaloClient.storage.formatBytes(ZaloClient.mediaArchive.savedBytes))
+                     : "")
                   + (ZaloClient.mediaArchive.pendingCount > 0
                      ? " · " + ZaloClient.mediaArchive.pendingCount + I18n.t(" đang chờ tải", " queued")
                      : "")

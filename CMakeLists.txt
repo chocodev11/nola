@@ -104,6 +104,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(LZMA REQUIRED liblzma)
 pkg_check_modules(ZSTD REQUIRED IMPORTED_TARGET libzstd)
 pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
+pkg_check_modules(TURBOJPEG IMPORTED_TARGET libturbojpeg>=3.0)
 
 include(CheckIncludeFileCXX)
 check_include_file_cxx(wels/codec_api.h ZALOS_HAVE_OPENH264)
@@ -444,10 +445,14 @@ target_link_libraries(zalos_core_common PUBLIC
     ${ZALOS_YYJSON_TARGET}
     ${CMAKE_DL_LIBS}
 )
+if(TURBOJPEG_FOUND)
+    target_link_libraries(zalos_core_common PUBLIC PkgConfig::TURBOJPEG)
+    set_source_files_properties(src/core/offline/media_slim.cpp PROPERTIES COMPILE_DEFINITIONS ZALOS_HAS_TURBOJPEG)
+endif()
 if(ZALOS_LINUX)
     target_link_libraries(zalos_core_common PUBLIC Qt6::DBus)
 elseif(WIN32)
-    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32 shell32 ole32 uuid dwmapi gdi32 comdlg32 winspool)
+    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32 shell32 ole32 uuid dwmapi gdi32 comdlg32 winspool mfuuid)
     target_include_directories(zalos_core_common BEFORE PRIVATE src/core/platform/win/include)
     get_filename_component(ZALOS_TOOLCHAIN_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
     add_custom_command(OUTPUT libcurl-4.dll
@@ -497,6 +502,9 @@ set(ZALOS_APP_SOURCES
     src/core/offline/offline_backfill.cpp
     src/core/offline/media_archive.h
     src/core/offline/media_archive.cpp
+    src/core/offline/media_archive_slim.cpp
+    src/core/offline/media_slim.h
+    src/core/offline/media_slim.cpp
     src/core/offline/data_transfer.h
     src/core/offline/data_transfer.cpp
     src/core/offline/pc_backup_store.cpp
@@ -1025,6 +1033,7 @@ if(BUILD_TESTING)
 
     zalos_add_unit_test(test_protocol APP_DEFINES LIBS OpenSSL::Crypto ZLIB::ZLIB)
     zalos_add_unit_test(test_errors APP_DEFINES)
+    zalos_add_unit_test(test_media_slim APP_DEFINES LIBS zalos_app)
     if(NOT APPLE)
         zalos_add_unit_test(test_update APP_DEFINES INCLUDE_DIRS tests LIBS zalos_app)
     endif()

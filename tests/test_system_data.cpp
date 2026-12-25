@@ -1832,7 +1832,7 @@ private slots:
         QVERIFY(ZaloSession::sendsSessionCookies(QUrl("https://chat.zalo.me/x")));
         QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("https://f21-zpc.zdn.vn/x")));
         QVERIFY(!ZaloSession::sendsSessionCookies(QUrl("https://s1.dlmd.me/x")));
-        for (const char* url : {"http://f1.dlfl.vn/fixture.bin", "http://f1.dlfl.me/fixture.bin", "http://hot-f1.mdchat.me/fixture.mp4"}) {
+        for (const char* url : {"http://f1.dlfl.vn/fixture.bin", "http://f1.dlfl.me/fixture.bin", "http://hot-f1.mdchat.me/fixture.mp4", "http://f1.flchat.vn/fixture.bin"}) {
             QVERIFY(!ZaloSession::sendsSessionCookies(QUrl(QString::fromLatin1(url))));
             QNetworkReply* replyFile = session->getWithCookies(QUrl(QString::fromLatin1(url)));
             QVERIFY(replyFile != nullptr);
@@ -2141,6 +2141,7 @@ private slots:
         emit client.apiClient()->session()->messagesReceived(QJsonArray{msg("u-tr-b", 7500, 500)}, false, false);
         emit client.apiClient()->session()->messagesReceived(QJsonArray{msg("u-tr-c", 7600, 600)}, false, false);
         client.selectConversation("u-tr-a", "A", "");
+        QTRY_COMPARE(client.messageModel()->currentConversationId(), QStringLiteral("u-tr-a"));
         for (int i = 0; i < 5; ++i) {
             client.loadOlderMessages();
             QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 3000);
@@ -2149,6 +2150,7 @@ private slots:
         client.selectConversation("u-tr-b", "B", "");
         client.selectConversation("u-tr-c", "C", "");
         client.selectConversation("u-tr-a", "A", "");
+        QTRY_COMPARE(client.messageModel()->currentConversationId(), QStringLiteral("u-tr-a"));
         for (int i = 0; i < 5; ++i) {
             client.loadOlderMessages();
             QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 3000);
@@ -4174,7 +4176,7 @@ private slots:
         QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://notzdn.vn/a.pdf"))));
         QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("https://zdn.vn.example.invalid/a.pdf"))));
         QVERIFY(!MediaArchive::isAllowedCdnUrl(QUrl(QStringLiteral("file:///fixture/a.pdf"))));
-        for (const QString& domain : {QStringLiteral("dlfl.vn"), QStringLiteral("dlfl.me"), QStringLiteral("mdchat.me")}) {
+        for (const QString& domain : {QStringLiteral("dlfl.vn"), QStringLiteral("dlfl.me"), QStringLiteral("mdchat.me"), QStringLiteral("flchat.vn")}) {
             const auto allowed = [](const QString& url) { return MediaArchive::isAllowedCdnUrl(QUrl(url)); };
             QVERIFY(allowed(QStringLiteral("https://%1/fixture/a.pdf").arg(domain)));
             QVERIFY(allowed(QStringLiteral("https://f1.file.%1/fixture/a.pdf").arg(domain)));
