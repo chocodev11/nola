@@ -80,7 +80,7 @@ Rectangle {
     Connections {
         target: ZaloClient
         function onConversationFlagsChanged(): void { root.refreshTtl(); root.refreshHide(); }
-        function onCurrentConversationChanged(): void { root.refreshTtl(); root.refreshHide(); root.refreshGroupDesc(); }
+        function onCurrentConversationDetailsChanged(): void { root.refreshTtl(); root.refreshHide(); root.refreshGroupDesc(); }
         function onGroupDescriptionChanged(groupId: string): void {
             if (groupId === ZaloClient.currentConversationId) root.refreshGroupDesc();
         }
@@ -204,7 +204,7 @@ Rectangle {
     }
     Connections {
         target: ZaloClient
-        function onCurrentConversationChanged(): void {
+        function onCurrentConversationDetailsChanged(): void {
             const cid = ZaloClient.currentConversationId;
             const switched = cid !== root.trackedConvId;
             root.trackedConvId = cid;

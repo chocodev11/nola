@@ -2001,6 +2001,19 @@ private slots:
         }
         QVERIFY(notice);
 
+        QSignalSpy switched(&client, &ZaloClient::currentConversationChanged);
+        QSignalSpy details(&client, &ZaloClient::currentConversationDetailsChanged);
+        QSignalSpy flags(&client, &ZaloClient::currentConversationFlagsChanged);
+        emit session->controlReceived("mute", "set", QJsonObject{{"toId", "g-sync"}, {"duration", -1}, {"muteType", 1}}, false);
+        QVERIFY(client.currentConversationMuted());
+        QCOMPARE(flags.count(), 1);
+        emit session->controlReceived("group", "update", QJsonObject{{"groupId", "g-sync"}, {"groupName", "Fixture Renamed"},
+                                                                     {"sourceId", "u-sync"}}, false);
+        QCOMPARE(client.currentConversationName(), QString("Fixture Renamed"));
+        QVERIFY(details.count() >= 1);
+        QCOMPARE(flags.count(), 1);
+        QCOMPARE(switched.count(), 0);
+
         emit session->controlReceived("mute", "set", QJsonObject{{"toId", "u-sync"}, {"duration", -1}, {"muteType", 1}}, false);
         QVERIFY(convs->conversation("u-sync").isMuted);
         emit session->controlReceived("mute", "unset", QJsonObject{{"toId", "u-sync"}}, false);

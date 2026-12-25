@@ -364,7 +364,7 @@ void ZaloClient::pinConversation(const QString& id) {
             }
             m_conversationModel->setPinned(id, pinned);
             if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
-            emit currentConversationChanged();
+            emit currentConversationFlagsChanged();
         });
 }
 
@@ -404,7 +404,7 @@ void ZaloClient::setMuteWithResult(const QString& id, int seconds, BulkStepDone 
                 }
                 m_conversationModel->setMuted(id, mute);
                 if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
-                emit currentConversationChanged();
+                emit currentConversationFlagsChanged();
             }
             done(ok, error, code);
         });
@@ -674,7 +674,7 @@ void ZaloClient::pinConversations(const QStringList& ids, bool pin) {
             }
             if (m_offlineStore) m_offlineStore->endBatch();
             m_conversationModel->endBatch();
-            if (targets.contains(m_currentConvId)) emit currentConversationChanged();
+            if (targets.contains(m_currentConvId)) emit currentConversationFlagsChanged();
             const QString n = QString::number(targets.size());
             emit notice(pin ? L("Đã ghim %1 hội thoại", "Pinned %1 conversations").arg(n)
                             : L("Đã bỏ ghim %1 hội thoại", "Unpinned %1 conversations").arg(n));

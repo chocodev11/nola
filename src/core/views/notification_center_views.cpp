@@ -45,7 +45,8 @@ NotificationCenterModel::NotificationCenterModel(Network::ZaloClient* client, QO
     connect(m_dueTimer, &QTimer::timeout, this, &NotificationCenterModel::refresh);
     if (m_client) {
         connect(m_client, &Network::ZaloClient::remindersChanged, this, &NotificationCenterModel::scheduleRefresh);
-        connect(m_client, &Network::ZaloClient::currentConversationChanged, this, &NotificationCenterModel::scheduleRefresh);
+        connect(m_client, &Network::ZaloClient::currentConversationDetailsChanged, this, &NotificationCenterModel::scheduleRefresh);
+        connect(m_client, &Network::ZaloClient::currentConversationFlagsChanged, this, &NotificationCenterModel::scheduleRefresh);
         connect(m_client, &Network::ZaloClient::unreadFriendRequestCountChanged, this, &NotificationCenterModel::scheduleRefresh);
         connect(m_client, &Network::ZaloClient::notificationSourcesChanged, this, &NotificationCenterModel::scheduleRefresh);
         connect(m_client, &Network::ZaloClient::loginStateChanged, this, &NotificationCenterModel::scheduleRefresh);

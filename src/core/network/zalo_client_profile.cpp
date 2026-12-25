@@ -859,7 +859,7 @@ void ZaloClient::changeGroupName(const QString& groupId, const QString& newName)
         if (failNoticeIf(ok, "Không đổi được tên nhóm: ", "Failed to rename group: ", err, code)) return;
         if (m_currentConvId == groupId) {
             m_currentConvName = cleanName;
-            emit currentConversationChanged();
+            emit currentConversationDetailsChanged();
         }
         m_conversationModel->updateProfile(groupId, cleanName, QString());
         if (m_groups.contains(groupId)) {

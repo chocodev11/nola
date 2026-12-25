@@ -417,7 +417,7 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
         }
         m_conversationModel->setMuted(id, !clears);
         if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
-        if (id == m_currentConvId) emit currentConversationChanged();
+        if (id == m_currentConvId) emit currentConversationFlagsChanged();
     } else if (actType == "pinned_convers") {
         const bool pin = obj.value("action").toInt() == 1;
         for (const QJsonValue& v : obj.value("pinIds").toArray()) {
@@ -429,7 +429,7 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
             m_conversationModel->setPinned(raw, pin);
             if (m_offlineStore && m_conversationModel->contains(raw)) m_offlineStore->saveConversation(m_conversationModel->conversation(raw));
         }
-        emit currentConversationChanged();
+        emit currentConversationFlagsChanged();
     } else if (actType == "label_convers") {
         m_labelDebounce->start();
     } else if (actType == "mark_unread") {

@@ -278,6 +278,8 @@ void ZaloClient::wireSession(ZaloSession* session) {
     watchConnectivity();
     connect(session, &ZaloSession::messagesReceived, this, &ZaloClient::handleIncomingMessages);
     connect(session, &ZaloSession::reactionsReceived, this, &ZaloClient::handleReactions);
+    connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::currentConversationDetailsChanged);
+    connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::currentConversationFlagsChanged);
     connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::refreshUnreadReactions);
     connect(session, &ZaloSession::typingReceived, this, &ZaloClient::handleTyping);
     connect(session, &ZaloSession::seenReceived, this, &ZaloClient::handleSeen);
@@ -702,10 +704,10 @@ void ZaloClient::wireSocialServices() {
             closeReminderDetail();
             loadReminders();
         });
-        connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::composerStateChanged);
-        connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::conversationStatusChanged);
-        connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::currentConversationBackgroundChanged);
-        connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
+        connect(this, &ZaloClient::currentConversationDetailsChanged, this, &ZaloClient::composerStateChanged);
+        connect(this, &ZaloClient::currentConversationDetailsChanged, this, &ZaloClient::conversationStatusChanged);
+        connect(this, &ZaloClient::currentConversationDetailsChanged, this, &ZaloClient::currentConversationBackgroundChanged);
+        connect(this, &ZaloClient::currentConversationDetailsChanged, this, [this]() {
             if (m_chatBackgroundMode == QLatin1String("avatar") && !currentConversationIsGroup()) requestFullAvatar(m_currentConvId);
         });
         connect(this, &ZaloClient::loginStateChanged, this, [this, wasLoggedIn = false]() mutable {
@@ -1958,7 +1960,7 @@ void ZaloClient::requestMuteSnapshot(int attempt) {
         m_conversationModel->endBatch();
         m_mutedIds = snap.muted;
         m_muteUntil = snap.until;
-        emit currentConversationChanged();
+        emit currentConversationFlagsChanged();
     });
 }
 
@@ -3335,7 +3337,7 @@ void ZaloClient::applyProfileToConversation(const QString& id) {
     if (id == m_currentConvId) {
         if (!p.name.isEmpty()) m_currentConvName = p.name;
         if (!p.avatar.isEmpty()) m_currentConvAvatar = p.avatar;
-        emit currentConversationChanged();
+        emit currentConversationDetailsChanged();
     }
 }
 
