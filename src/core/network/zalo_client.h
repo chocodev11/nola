@@ -1248,6 +1248,7 @@ signals:
 
 private Q_SLOTS:
     void onPrepareForSleep(bool sleeping);
+    void onNetworkManagerChanged(const QString& interface, const QVariantMap& changed, const QStringList& invalidated);
 
 private:
     friend class Views::NotificationCenterModel;

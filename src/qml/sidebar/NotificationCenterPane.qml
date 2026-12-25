@@ -32,6 +32,7 @@ Rectangle {
         root.closeRequested();
     }
 
+    Component.onCompleted: ZaloClient.notificationCenter.refresh()
     onVisibleChanged: {
         if (root.visible) ZaloClient.notificationCenter.refresh();
     }

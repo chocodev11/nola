@@ -1213,11 +1213,13 @@ Rectangle {
         onAccepted: ZaloClient.markAllConversationsRead()
     }
 
-    NotificationCenterPane {
-        id: notificationCenterPane
+    Loader {
         anchors.fill: root
         z: 4
-        visible: root.notificationCenterOpen
-        onCloseRequested: root.notificationCenterOpen = false
+        active: root.notificationCenterOpen
+        visible: active
+        sourceComponent: NotificationCenterPane {
+            onCloseRequested: root.notificationCenterOpen = false
+        }
     }
 }

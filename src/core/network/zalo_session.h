@@ -21,6 +21,7 @@
 #include <functional>
 #include "core/offline/pc_backup.h"
 #include "endpoint_switch.h"
+#include "timeouts.h"
 
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -322,7 +323,7 @@ public:
     void fetchMediaStorePreview(const QString& threadId, bool isSendToMe, int limit, Callback cb);
 
     void connectRealtime();
-    void probeRealtime();
+    void probeRealtime(int pongTimeoutMs = Timeouts::kPongWatchdogMs);
     void disconnectRealtime();
     bool isRealtimeConnected() const { return m_realtimeReady; }
     void requestOldMessages(bool isGroup, const QString& lastMsgId = QString());

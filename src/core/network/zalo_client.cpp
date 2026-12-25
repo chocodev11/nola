@@ -1388,9 +1388,7 @@ void ZaloClient::watchConnectivity() {
     });
     if (QNetworkInformation::loadBackendByFeatures(QNetworkInformation::Feature::Reachability)) {
         if (QNetworkInformation* info = QNetworkInformation::instance()) {
-            connect(info, &QNetworkInformation::reachabilityChanged, this, [this](QNetworkInformation::Reachability r) {
-                if (r == QNetworkInformation::Reachability::Online) scheduleReconnectProbe();
-            });
+            connect(info, &QNetworkInformation::reachabilityChanged, this, &ZaloClient::scheduleReconnectProbe);
         }
     }
     if (qGuiApp) {
@@ -1406,7 +1404,20 @@ void ZaloClient::watchConnectivity() {
     QDBusConnection::systemBus().connect(QStringLiteral("org.freedesktop.login1"), QStringLiteral("/org/freedesktop/login1"),
                                          QStringLiteral("org.freedesktop.login1.Manager"), QStringLiteral("PrepareForSleep"),
                                          this, SLOT(onPrepareForSleep(bool)));
+    QDBusConnection::systemBus().connect(QStringLiteral("org.freedesktop.NetworkManager"), QStringLiteral("/org/freedesktop/NetworkManager"),
+                                         QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("PropertiesChanged"),
+                                         this, SLOT(onNetworkManagerChanged(QString,QVariantMap,QStringList)));
 #endif
+}
+
+void ZaloClient::onNetworkManagerChanged(const QString& interface, const QVariantMap& changed, const QStringList&) {
+    if (interface != QLatin1String("org.freedesktop.NetworkManager")) return;
+    for (const char* key : {"ActiveConnections", "ActivatingConnection", "PrimaryConnection", "Connectivity", "State"}) {
+        if (changed.contains(QLatin1String(key))) {
+            scheduleReconnectProbe();
+            return;
+        }
+    }
 }
 
 void ZaloClient::onPrepareForSleep(bool sleeping) {
