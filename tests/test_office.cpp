@@ -65,7 +65,7 @@ private slots:
         QTemporaryDir dir;
         qputenv("NOLA_TEST_DIR", "C:/data");
         Policy::load({writeFile(dir, "policy.json", R"({"AppLockRequired":true,"AppLockMinutes":5,"CopyTextAllowed":false,
-            "BackupStoreKinds":" s3 , folder ","DownloadFolder":"%NOLA_TEST_DIR%/in","Proxy":"socks5://10.0.0.1:1080","Other":1})")});
+            "BackupStoreKinds":" s3 , folder ","DownloadFolder":"%NOLA_TEST_DIR%/in","Proxy":"socks5:\/\/10.0.0.1:1080","Other":1})")});
 
         QVERIFY(Policy::managed());
         QVERIFY(Policy::locked(PolicyKey::kAppLockRequired));
@@ -89,7 +89,7 @@ private slots:
 
     void policyFirstRootWins() {
         QTemporaryDir dir;
-        Policy::load({writeFile(dir, "machine.json", R"({"AppLockMinutes":1,"Proxy":"ftp://nope"})"),
+        Policy::load({writeFile(dir, "machine.json", R"({"AppLockMinutes":1,"Proxy":"ftp:\/\/nope"})"),
                       writeFile(dir, "user.json", R"({"AppLockMinutes":9,"Autostart":true,"Proxy":"direct"})")});
         QCOMPARE(Policy::value(PolicyKey::kAppLockMinutes).toInt(), 1);
         QCOMPARE(Policy::value(PolicyKey::kAutostart).toBool(), true);
@@ -199,7 +199,7 @@ private slots:
 
     void diagnosticsReportHidesPolicyValues() {
         QTemporaryDir dir;
-        Policy::load({writeFile(dir, "policy.json", R"({"AppLockRequired":true,"Proxy":"http://10.0.0.1:3128"})")});
+        Policy::load({writeFile(dir, "policy.json", R"({"AppLockRequired":true,"Proxy":"http:\/\/10.0.0.1:3128"})")});
         const QString report = Diagnostics::policyReport();
         QVERIFY(report.contains(QStringLiteral("Managed: yes")));
         QVERIFY(report.contains(QStringLiteral("AppLockRequired: true")));

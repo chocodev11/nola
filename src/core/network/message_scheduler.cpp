@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QPointer>
 #include "../platform/app_settings.h"
+#include <QTimeZone>
 #include <QTimer>
 #include <QVariantMap>
 
