@@ -21,7 +21,7 @@ You need:
 - Docker or Podman, with the Compose plugin (`docker compose` or `podman compose`)
 
 ```bash
-git clone <URL of this repository> nola
+git clone https://github.com/chocodev11/nola.git
 cd nola
 ```
 

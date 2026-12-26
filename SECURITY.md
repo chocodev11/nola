@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the newest code on `main` is supported. There are no releases yet.
+Only the newest release and the newest code on `main` are supported.
 
 ## Reporting a vulnerability
 

@@ -83,7 +83,7 @@ Qt 6.12.1, FFmpeg 9.1 and GLib are used under the GNU Lesser General Public Lice
 - Source code of FFmpeg 9.1: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
 - Source code of Nola: the repository this package was built from. It is a fork of Zalos (https://github.com/cpfriend1721994/zalos).
 
-Full texts: `licenses/LGPL-3.0-only.txt` and `licenses/LGPL-2.1-or-later.txt`. How to replace a library is described in `README.md` (section "Qt and FFmpeg: replace the libraries").
+Full texts: `licenses/LGPL-3.0-only.txt` and `licenses/LGPL-2.1-or-later.txt`. How to replace a library is described in `docs/REPLACING_LIBRARIES.md` in the source repository.
 
 ## License texts
 
