@@ -241,6 +241,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/backup/blob_store.h
     src/core/backup/s3_store.h
     src/core/backup/s3_store.cpp
+    src/core/backup/store_http.h
+    src/core/backup/store_http.cpp
     src/core/models/list_diff.h
     src/core/models/conversation_model.h
     src/core/models/conversation_model.cpp
