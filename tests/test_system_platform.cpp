@@ -355,6 +355,16 @@ private slots:
         QCOMPARE(client.qrLoginStep(), 0);
     }
 
+    void testSignOutWhileSigningInLetsTheCodeRenew() {
+        TestSupport::LoopbackApi loop([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        ZaloClient client;
+        client.apiClient()->setQrHostForTesting(loop.baseUrl());
+        emit client.apiClient()->qrConfirmed();
+        QVERIFY(client.isLoggingIn());
+        client.logout();
+        QVERIFY(!client.isLoggingIn());
+    }
+
     void testCryptoEngineSafety() {
         std::string privKey = "A1B2C3D4E5F60718293A4B5C6D7E8F90";
         auto derivedKey = DbCross::deriveAes256Key(privKey);

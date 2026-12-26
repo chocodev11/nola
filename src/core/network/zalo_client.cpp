@@ -1582,6 +1582,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_calls->shutdown();
     if (m_apiClient) m_apiClient->forgetSession();
     m_isLoggedIn = false;
+    m_isLoggingIn = false;
     m_restoringSession = false;
     emit restoringSessionChanged();
     m_isOfflineMode = false;
