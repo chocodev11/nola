@@ -1,7 +1,6 @@
 #include "message_scheduler.h"
 
 #include <QDateTime>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointer>
@@ -57,6 +56,7 @@ void MessageScheduler::setAccount(const QString& uid) {
             e.convId = o.value("convId").toString();
             e.isGroup = o.value("isGroup").toBool();
             e.text = o.value("text").toString();
+            e.mentions = o.value("mentions").toArray();
             e.sendAt = o.value("sendAt").toVariant().toLongLong();
             e.state = o.value("state").toString("pending");
             if (e.state == QLatin1String("sending")) {
@@ -80,7 +80,7 @@ void MessageScheduler::clear() {
 }
 
 bool MessageScheduler::schedule(const QString& convId, bool isGroup, const QString& text, qint64 sendAtMs,
-                                QString* error) {
+                                QString* error, const QJsonArray& mentions) {
     const QString clean = text.trimmed();
     if (clean.isEmpty() || convId.isEmpty()) {
         if (error) error->clear();
@@ -95,6 +95,7 @@ bool MessageScheduler::schedule(const QString& convId, bool isGroup, const QStri
     e.convId = convId;
     e.isGroup = isGroup;
     e.text = clean;
+    e.mentions = mentions;
     e.sendAt = sendAtMs;
     e.state = QStringLiteral("pending");
     m_entries.append(e);
@@ -133,12 +134,13 @@ void MessageScheduler::runDue(qint64 nowMs) {
         QString convId;
         bool isGroup{false};
         QString text;
+        QJsonArray mentions;
     };
     QVector<DueItem> due;
     for (auto& e : m_entries) {
         if (e.state != "pending" || e.sendAt > nowMs) continue;
         e.state = QStringLiteral("sending");
-        due.append({e.id, e.convId, e.isGroup, e.text});
+        due.append({e.id, e.convId, e.isGroup, e.text, e.mentions});
     }
     if (due.isEmpty()) {
         updateTimer();
@@ -151,7 +153,7 @@ void MessageScheduler::runDue(qint64 nowMs) {
     for (const auto& item : due) {
         if (!self) return;
         const QString id = item.id;
-        m_sender(item.convId, item.isGroup, item.text, [self, id, gen, remaining](bool ok, const QString& error) {
+        m_sender(item.convId, item.isGroup, item.text, item.mentions, [self, id, gen, remaining](bool ok, const QString& error) {
             if (!self || self->m_gen != gen) return;
             for (qsizetype i = 0; i < self->m_entries.size(); ++i) {
                 if (self->m_entries.at(i).id != id) continue;
@@ -180,7 +182,7 @@ void MessageScheduler::save() const {
     for (const auto& e : m_entries) {
         if (e.state == "sent" || e.state == "cancelled") continue;
         arr.append(QJsonObject{{"id", e.id}, {"convId", e.convId}, {"isGroup", e.isGroup}, {"text", e.text},
-                               {"sendAt", e.sendAt}, {"state", e.state}});
+                               {"mentions", e.mentions}, {"sendAt", e.sendAt}, {"state", e.state}});
     }
     Zalos::Core::Platform::AppSettings::writeString(settingsKey(m_uid), QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));
 }

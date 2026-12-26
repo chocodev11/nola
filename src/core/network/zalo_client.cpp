@@ -402,11 +402,10 @@ void ZaloClient::wireServices() {
 
     m_scheduler = new MessageScheduler(this);
     m_scheduler->setReadyCheck([this]() { return m_isLoggedIn; });
-    m_scheduler->setSender([this](const QString& convId, bool isGroup, const QString& text,
+    m_scheduler->setSender([this](const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                                   std::function<void(bool, const QString&)> done) {
-        QStringList parts;
-        for (const Models::MessagePiece& piece : Models::MessageSplitter::split(text.trimmed(), {}, {})) parts << piece.text;
-        sendPlainChain(convId, isGroup, parts, std::move(done));
+        sendPlainChain(convId, isGroup, Models::MessageSplitter::split(text, isGroup ? mentions : QJsonArray(), {}),
+                       std::move(done));
     });
     connect(m_scheduler, &MessageScheduler::changed, this, &ZaloClient::scheduledMessagesChanged);
     connect(m_scheduler, &MessageScheduler::sendFailed, this, [this](const QString& error) {

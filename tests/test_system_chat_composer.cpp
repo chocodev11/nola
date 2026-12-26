@@ -1,6 +1,7 @@
 #include "test_system_chat_support.h"
 #include "core/network/message_translator.h"
 #include "core/views/chat_controller_views.h"
+#include "core/network/message_scheduler.h"
 #include <QRandomGenerator>
 #include <QTextCursor>
 #include <QTextDocument>
@@ -858,6 +859,41 @@ private slots:
         QCOMPARE(wire.first().toObject().value("uid").toString(), QStringLiteral("u-tag-a"));
         QCOMPARE(wire.first().toObject().value("pos").toInt(), 3);
         QCOMPARE(wire.first().toObject().value("len").toInt(), 8);
+    }
+
+    void testScheduledMessageKeepsItsTags() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QJsonObject sent;
+        client.apiClient()->session()->setApiPostObserverForTesting([&sent](const QString& path, const QJsonObject& params) {
+            if (path.contains(QStringLiteral("/api/group/mention"))) sent = params;
+        });
+        client.setGroupForTesting(QStringLiteral("g-later"), QStringLiteral("Fixture Later Group"), QString());
+        client.selectConversation(QStringLiteral("g-later"), QStringLiteral("Fixture Later Group"), QString());
+        QTextDocument doc;
+        doc.documentLayout();
+        client.composer()->attachDocument(&doc);
+        doc.setPlainText(QStringLiteral("@a"));
+        client.composer()->insertMention(QStringLiteral("u-an"), QStringLiteral("An"), 0, 2);
+
+        client.composer()->beginMentionCopy(doc.toPlainText());
+        client.composer()->followMentionCopy(QStringLiteral("  ok @An "), 5);
+        const qint64 at = QDateTime::currentMSecsSinceEpoch() + 3600000;
+        QVERIFY(client.scheduleMessage(QStringLiteral("  ok @An "), at));
+        auto* scheduler = client.findChild<Zalos::Core::Network::MessageScheduler*>();
+        QVERIFY(scheduler != nullptr);
+        scheduler->runDue(at + 1);
+
+        QTRY_VERIFY_WITH_TIMEOUT(!sent.isEmpty(), 5000);
+        QCOMPARE(sent.value("message").toString(), QStringLiteral("ok @An"));
+        const QJsonArray wire = QJsonDocument::fromJson(sent.value("mentionInfo").toString().toUtf8()).array();
+        QCOMPARE(wire.size(), 1);
+        QCOMPARE(wire.first().toObject().value("uid").toString(), QStringLiteral("u-an"));
+        QCOMPARE(wire.first().toObject().value("pos").toInt(), 3);
+        client.composer()->attachDocument(nullptr);
     }
 
     void testDraftKeepsTagsAcrossChats() {

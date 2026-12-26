@@ -62,6 +62,25 @@ inline QJsonObject unwrapCloudHistoryPayload(const QJsonValue& raw, QJsonArray* 
     return obj;
 }
 
+inline int leadingSpaces(const QString& text) {
+    int lead = 0;
+    while (lead < text.size() && text.at(lead).isSpace()) ++lead;
+    return lead;
+}
+
+inline QJsonArray composerMentions(const QVariantList& mentionList, int lead, qsizetype length) {
+    QJsonArray mentions;
+    for (const QVariant& v : mentionList) {
+        const QVariantMap m = v.toMap();
+        const QString uid = m.value("uid").toString();
+        const int pos = m.value("pos").toInt() - lead;
+        const int len = m.value("len").toInt();
+        if (uid.isEmpty() || pos < 0 || len <= 0 || pos + len > length) continue;
+        mentions.append(QJsonObject{{"uid", uid}, {"pos", pos}, {"len", len}});
+    }
+    return mentions;
+}
+
 inline QString pickName(const QJsonObject& obj) {
     for (const char* key : {"displayName", "display_name", "zaloName", "zalo_name", "name", "username"}) {
         const QString v = obj.value(key).toString().trimmed();

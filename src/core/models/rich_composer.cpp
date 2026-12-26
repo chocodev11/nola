@@ -208,6 +208,19 @@ QVariantList RichComposer::mentionsFor(const QString& text) const {
     return m_mentions.mentionsFor(text);
 }
 
+void RichComposer::beginMentionCopy(const QString& text) {
+    m_mentionCopy = m_mentions;
+    m_mentionCopy.follow(text, int(text.size()));
+}
+
+void RichComposer::followMentionCopy(const QString& text, int cursor) {
+    m_mentionCopy.follow(text, cursor);
+}
+
+QVariantList RichComposer::mentionCopyFor(const QString& text) const {
+    return m_mentionCopy.mentionsFor(text);
+}
+
 void RichComposer::noteMentionState(const QString& text) {
     if (m_mentions.isEmpty() && m_mentionHistory.isEmpty()) return;
     const int steps = m_document->availableUndoSteps();

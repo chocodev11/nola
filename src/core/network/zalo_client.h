@@ -70,7 +70,7 @@ Q_MOC_INCLUDE("views/social_views.h")
 
 namespace Zalos::Core::Call { class CallBridge; }
 namespace Zalos::Core::Media { class VoiceRecorder; class VoicePlayback; }
-namespace Zalos::Core::Models { class PollView; class PollVoteDraft; class RichComposer; class MessageSearchModel; class CloudItemsModel; class EmojiCatalog; }
+namespace Zalos::Core::Models { class PollView; class PollVoteDraft; class RichComposer; class MessageSearchModel; class CloudItemsModel; class EmojiCatalog; struct MessagePiece; }
 namespace Zalos::Core::Offline { class MediaArchive; class DataTransfer; }
 namespace Zalos::Core::Platform {
 class DesktopNotifications; class SystemTrayController; class BackgroundPortal; class PrintPortal; class SoundEngine;
@@ -1450,7 +1450,7 @@ private:
                     const QJsonObject& quoted, const QJsonArray& styles = QJsonArray(),
                     const QVariantMap& quoteView = QVariantMap(), int urgency = -1, SendResult done = {});
     void sendTextChain(const QString& convId, bool isGroup, QVector<PendingText> queue, SendResult done = {});
-    void sendPlainChain(const QString& convId, bool isGroup, QStringList parts,
+    void sendPlainChain(const QString& convId, bool isGroup, QVector<Models::MessagePiece> parts,
                         std::function<void(bool, const QString&)> done);
     void sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                      const QJsonObject& quoted,

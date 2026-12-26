@@ -47,6 +47,9 @@ public:
     Q_INVOKABLE void insertMention(const QString& uid, const QString& name, int start, int end);
     Q_INVOKABLE QVariantList mentionsFor(const QString& text) const;
     void setMentions(const QVariantList& mentions);
+    Q_INVOKABLE void beginMentionCopy(const QString& text);
+    Q_INVOKABLE void followMentionCopy(const QString& text, int cursor);
+    QVariantList mentionCopyFor(const QString& text) const;
 
     static QVariantList exportStyles(const QTextDocument* document);
     static void applyStyles(QTextDocument* document, const QVariantList& styles);
@@ -73,6 +76,7 @@ private:
     QPointer<QTextDocument> m_document;
     QPointer<QObject> m_item;
     MentionTracker m_mentions;
+    MentionTracker m_mentionCopy;
     QList<MentionState> m_mentionHistory;
     QVariantList m_pendingMentions;
     int m_undoSteps{0};

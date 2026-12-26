@@ -554,8 +554,11 @@ bool ZaloClient::scheduleMessage(const QString& text, qint64 sendAtMs) {
         noticeTextTooLong();
         return false;
     }
+    const bool isGroup = currentConversationIsGroup();
+    const QJsonArray mentions = isGroup ? composerMentions(m_composer->mentionCopyFor(text), leadingSpaces(text), text.trimmed().size())
+                                        : QJsonArray();
     QString error;
-    if (!m_scheduler->schedule(m_currentConvId, currentConversationIsGroup(), text, sendAtMs, &error)) {
+    if (!m_scheduler->schedule(m_currentConvId, isGroup, text, sendAtMs, &error, mentions)) {
         if (error == QLatin1String("past")) emit notice(L("Hãy chọn thời điểm ở tương lai.", "Pick a time in the future."));
         return false;
     }
