@@ -170,7 +170,7 @@ QString ZaloClient::fullAvatarOf(const QString& userId) const {
 
 void ZaloClient::requestFullAvatar(const QString& userId) {
     if (userId.isEmpty() || userId == myCloudId() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    if (m_fullAvatars.contains(userId) || m_fullAvatarPending.contains(userId)) return;
+    if (isGroupThread(userId) || m_fullAvatars.contains(userId) || m_fullAvatarPending.contains(userId)) return;
     m_fullAvatarPending.insert(userId);
     const quint64 gen = m_logoutGen;
     m_apiClient->session()->fetchFullAvatar(userId, [this, userId, gen](bool ok, const QJsonValue& data, const QString&, int) {
@@ -186,6 +186,12 @@ void ZaloClient::requestFullAvatar(const QString& userId) {
         emit currentConversationBackgroundChanged();
         emit callBackgroundAvatarChanged();
     });
+}
+
+void ZaloClient::rememberFullGroupAvatar(const QString& groupId, const QString& url) {
+    const QString full = UrlPolicy::sanitizeRemoteReference(url);
+    if (full.isEmpty()) m_fullAvatars.remove(groupId);
+    else m_fullAvatars.insert(groupId, full);
 }
 
 void ZaloClient::requestUserCover(const QString& userId) {

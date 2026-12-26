@@ -2215,6 +2215,19 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(visibleItem(QStringLiteral("infoCreateGroupAction")) == nullptr, 2000);
     }
 
+    void testGroupKeepsItsOriginalPicture() {
+        ZaloClient client;
+        const auto apply = [&client](const QString& full) {
+            client.applyGroupInfoForTesting(QJsonObject{{"g-full", QJsonObject{
+                {"name", "Fixture Full Group"}, {"avt", "https://example.invalid/small.jpg"}, {"fullAvt", full}}}});
+        };
+        apply(QStringLiteral("https://example.invalid/original.jpg"));
+        QCOMPARE(client.fullAvatarOf(QStringLiteral("g-full")), QStringLiteral("https://example.invalid/original.jpg"));
+        client.handleGroupControlForTesting(QStringLiteral("update_avatar"),
+                                            QJsonObject{{"groupId", "g-full"}, {"avt", "https://example.invalid/new.jpg"}});
+        QVERIFY(client.fullAvatarOf(QStringLiteral("g-full")).isEmpty());
+    }
+
     void testOwnProfileDropsThePictureOfTheLastPerson() {
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
             if (r.target.contains(QStringLiteral("/api/social/profile/avatar")))

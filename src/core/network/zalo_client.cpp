@@ -1989,6 +1989,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
         QString avatar = g.value("avt").toString();
         if (avatar.isEmpty()) avatar = g.value("fullAvt").toString();
         m_groups[it.key()] = {g.value("name").toString(), avatar, g.value("totalMember").toInt()};
+        rememberFullGroupAvatar(it.key(), g.value("fullAvt").toString());
         QString desc = g.value("desc").toString();
         if (desc.isEmpty()) desc = g.value("gdesc").toString();
         const QString pendingActor = m_pendingDescActors.take(it.key());
@@ -2070,6 +2071,7 @@ QSet<QString> ZaloClient::ingestProfiles(const QJsonObject& profiles, const Prof
         const QString avatar = p.value("avatar").toString();
         const auto previous = m_users.constFind(uid);
         const bool sameProfile = previous != m_users.cend() && previous->name == name && previous->avatar == avatar;
+        if (previous != m_users.cend() && previous->avatar != avatar) m_fullAvatars.remove(uid);
         const bool wasOfficial = m_officialIds.contains(uid);
         ingested.insert(uid);
         m_users[uid] = {name, avatar, 0};

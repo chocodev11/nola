@@ -375,8 +375,8 @@ public:
     QString currentConversationAvatar() const { return m_currentConvAvatar; }
     QString currentConversationBackground() const;
     QString callBackgroundAvatar() const;
-    QString fullAvatarOf(const QString& userId) const;
-    void requestFullAvatar(const QString& userId);
+    Q_INVOKABLE QString fullAvatarOf(const QString& userId) const;
+    Q_INVOKABLE void requestFullAvatar(const QString& userId);
     bool currentConversationIsGroup() const;
     bool currentConversationIsCloud() const;
     bool currentConversationIsOfficial() const;
@@ -1474,6 +1474,7 @@ private:
     static bool isQuietMessageType(const QString& msgType);
     void ensureConversation(const QString& threadId, bool isGroup);
     void applyProfileToConversation(const QString& id);
+    void rememberFullGroupAvatar(const QString& groupId, const QString& url);
     QString resolvedSenderName(const Models::MessageItem& item) const;
     QString previewPrefixFor(const Models::MessageItem& item, bool isGroup) const;
     void refreshGroupSenderPrefixes(const QSet<QString>& uids);
