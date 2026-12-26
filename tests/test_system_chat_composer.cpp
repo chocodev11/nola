@@ -861,6 +861,30 @@ private slots:
         QCOMPARE(wire.first().toObject().value("len").toInt(), 8);
     }
 
+    void testQuotedReplySendsTheTagType() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QJsonObject sent;
+        client.apiClient()->session()->setApiPostObserverForTesting([&sent](const QString& path, const QJsonObject& params) {
+            if (path.contains(QStringLiteral("/api/group/quote"))) sent = params;
+        });
+        const QJsonObject quoted{{"msgId", "7001"}, {"cliMsgId", "7000"}, {"uidFrom", "u-an"}, {"msgType", "webchat"},
+                                 {"content", "xin chào"}, {"ts", "1"}};
+        client.apiClient()->session()->sendQuote(
+            QStringLiteral("g-quote"), true, QStringLiteral("@All @An"), quoted,
+            [](bool, const QJsonValue&, const QString&, int) {}, QStringLiteral("1"), {},
+            QJsonArray{QJsonObject{{"uid", "-1"}, {"pos", 0}, {"len", 4}}, QJsonObject{{"uid", "u-an"}, {"pos", 5}, {"len", 3}}}, 0);
+
+        QTRY_VERIFY_WITH_TIMEOUT(!sent.isEmpty(), 5000);
+        const QJsonArray wire = QJsonDocument::fromJson(sent.value("mentionInfo").toString().toUtf8()).array();
+        QCOMPARE(wire.size(), 2);
+        QCOMPARE(wire.at(0).toObject().value("type").toInt(-1), 1);
+        QCOMPARE(wire.at(1).toObject().value("type").toInt(-1), 0);
+    }
+
     void testScheduledMessageKeepsItsTags() {
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
         ZaloClient client;
