@@ -30,12 +30,27 @@ Nola is released under the MIT License (see `LICENSE`). The packages (`.deb`, `.
 | mimalloc | 3.7.2 | MIT | `usr/bin/nola` (static, bundled in `third_party/mimalloc/`) | Copyright (c) 2018-2026 Microsoft Corporation, Daan Leijen (`third_party/mimalloc/LICENSE`) |
 | yyjson | 0.13.0 | MIT | `usr/bin/nola` (static, bundled in `third_party/yyjson/`) | Copyright (c) 2020 YaoYuan `<ibireme@gmail.com>` (`third_party/yyjson/LICENSE`) |
 | ankerl::unordered_dense | 5.4.0 | MIT | `usr/bin/nola` (header-only, bundled in `third_party/unordered_dense/`) | Copyright (c) 2022 Martin Leitner-Ankerl (`third_party/unordered_dense/LICENSE`) |
+| PP-OCRv5 mobile models: text detection and Vietnamese recognition, with the character list (read text from pictures) | revision `6bf8e49a` | Apache-2.0 | `usr/share/nola/ocr/` (`assets/ocr/`) | PP-OCRv5 by the PaddleOCR authors, ONNX files published by `dekthedev`. Source: https://huggingface.co/dekthedev/PP-OCRv5-mobile-rec-vi-synth-RK3588 (see "Text recognition models") |
+| ONNX Runtime C API headers | 1.32.0 | MIT | build only (`third_party/onnxruntime/`) | Copyright (c) Microsoft Corporation (`third_party/onnxruntime/LICENSE`) |
 
 Qt also bundles further third-party code inside its own libraries. Their licenses are listed in Qt's `qt_attribution.json` files, in `src/3rdparty/` of the Qt 6.12.1 source (https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz).
 
+## Text recognition models
+
+Taken from https://huggingface.co/dekthedev/PP-OCRv5-mobile-rec-vi-synth-RK3588 at revision
+`6bf8e49a3e20eefc3b1f719b49038d22cba57706`. The detector and the character list are unchanged. The recognition model is
+changed: its weights are stored as 16-bit floats; inputs and outputs stay 32-bit.
+
+| File in `assets/ocr/` | SHA-256 |
+| :--- | :--- |
+| `ppocrv5_det.onnx` | `a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d` |
+| `vi_dict.txt` | `0081e7f08724242c40ca7be750260c158c2431a120db5f7e1bdff8a5afaba76d` |
+| `ppocrv5_vi_rec.onnx` | `54e02ffa1e73925e55e1f205dee6085f3284d0496c66ec0fb2ddd9a133bd502c` |
+| `ppocrv5_vi_rec.onnx` before the change | `7b024adc9b764447ed81704bf845c84ceb493bdf69b2f0053af2d29c184b84a3` |
+
 ## Windows installer and zip
 
-Everything in this section is a separate file next to `nola.exe`, taken unchanged from MSYS2 (UCRT64), and can be replaced with a compatible build. License texts are in `licenses/` in the install folder, one folder per component. Package sources: https://repo.msys2.org/mingw/sources/.
+Everything in this section is a separate file next to `nola.exe` and can be replaced with a compatible build. License texts are in `licenses/` in the install folder, one folder per component. The first table is taken unchanged from MSYS2 (UCRT64); package sources: https://repo.msys2.org/mingw/sources/.
 
 | Component | License | Files |
 | :--- | :--- | :--- |
@@ -61,7 +76,15 @@ Everything in this section is a separate file next to `nola.exe`, taken unchange
 | double-conversion, md4c, libb2 | BSD-3-Clause, MIT, CC0-1.0 | `libdouble-conversion.dll`, `libmd4c.dll`, `libb2-1.dll` |
 | libpng, libjpeg-turbo, libwebp | libpng, IJG and BSD-3-Clause, BSD-3-Clause | `libpng16-16.dll`, `libjpeg-8.dll`, `libturbojpeg.dll`, `libwebp*.dll`, `libsharpyuv-0.dll` |
 
-The components compiled into the program (SQLite, yyjson, unordered_dense) and the bundled fonts are the ones listed above. The call engine, mimalloc, FFmpeg and OpenH264 are not shipped on Windows.
+These come from their own publishers, unchanged. `scripts/fetch_windows_libs.py` downloads the first two and checks their SHA-256.
+
+| Component | License | Files |
+| :--- | :--- | :--- |
+| ONNX Runtime 1.32.0 (https://github.com/microsoft/onnxruntime/releases/tag/v1.32.0) | MIT; its `ThirdPartyNotices.txt` is shipped with it | `onnxruntime.dll` |
+| PDFium chromium/8230, built by https://github.com/bblanchon/pdfium-binaries | BSD-3-Clause and Apache-2.0, with the libraries built into it | `pdfium.dll` |
+| Microsoft Visual C++ runtime, from the Visual Studio redistributable folder | Microsoft Software License Terms for Visual Studio (redistributable code) | `msvcp140*.dll`, `vcruntime140*.dll` |
+
+The components compiled into the program (SQLite, yyjson, unordered_dense), the bundled fonts and the text recognition models are the ones listed above. The call engine, mimalloc, FFmpeg and OpenH264 are not shipped on Windows.
 
 ## Libraries required from the system (not shipped)
 
@@ -74,6 +97,7 @@ These libraries are loaded from the host at run time. They are not in the packag
 - libcurl (`libcurl.so.4`; curl license, MIT-style), loaded at run time to download pictures, files and link previews; the Snap ships Ubuntu's `libcurl4t64`
 - GLib (`libglib-2.0.so.0`; LGPL-2.1-or-later; aarch64 packages only, x86_64 packages ship GLib 2.90.3), Mesa / libGL / libEGL, libxkbcommon, PulseAudio, fontconfig, D-Bus, Wayland client libraries
 - OpenH264 (`libopenh264`; Cisco BSD-2-Clause binary, loaded only when the user installs it)
+- ONNX Runtime (`libonnxruntime.so.1`; MIT), loaded to read text from pictures; without it that feature is hidden
 
 ## LGPL components: source and replacement
 

@@ -29,7 +29,8 @@ public:
 
     void send(const QCborMap& message);
     void stop();
-    void kill() { m_process.kill(); }
+    void kill();
+    void retire();
 
     static void setProgramForTesting(const QString& program);
 

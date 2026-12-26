@@ -56,7 +56,7 @@ Giá trị bật/tắt là DWORD `1`/`0`, số là DWORD, còn lại là chuỗi
 | `AppLockMinutes` | số | Tự khóa sau số phút không dùng máy, `0` là không |
 | `Autostart` | bật/tắt | Khởi động cùng máy |
 | `ScreenRecordingAllowed` | bật/tắt | Quay màn hình |
-| `CopyTextAllowed` | bật/tắt | Chọn và sao chép chữ trong tin nhắn |
+| `CopyTextAllowed` | bật/tắt | Chọn và sao chép chữ trong tin nhắn, ảnh và PDF |
 | `MassSendAllowed` | bật/tắt | Gửi hàng loạt |
 | `MultipleAccountsAllowed` | bật/tắt | Nhiều tài khoản |
 | `DownloadFolder` | chuỗi | Thư mục tải về, dùng được `%BIEN%` |

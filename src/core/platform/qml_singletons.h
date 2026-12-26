@@ -52,6 +52,7 @@
 #include "platform/popup_placement.h"
 #include "platform/variant_roles.h"
 #include "platform/theme_manager.h"
+#include "ocr/picture_text.h"
 #include "pdf/pdf_document.h"
 #include "pdf/pdf_opener.h"
 #include "pdf/pdf_view.h"
@@ -873,6 +874,30 @@ struct MediaRunLayoutForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::MediaRunLayout)
     QML_VALUE_TYPE(mediaRunLayout)
+};
+
+struct PictureTextForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Ocr::PictureText)
+    QML_NAMED_ELEMENT(PictureText)
+};
+
+struct PictureBoxForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Ocr::PictureBox)
+    QML_VALUE_TYPE(pictureBox)
+};
+
+struct PictureCellForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Ocr::PictureCell)
+    QML_VALUE_TYPE(pictureCell)
+};
+
+struct PictureTableForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Ocr::PictureTable)
+    QML_VALUE_TYPE(pictureTable)
 };
 
 struct SelectionSetForeign {

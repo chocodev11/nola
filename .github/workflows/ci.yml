@@ -136,6 +136,9 @@ jobs:
             echo "::error::MSYS2 now ships Qt $installed, but this workflow expects $QT_VERSION"
             exit 1
           fi
+      - name: Fetch ONNX Runtime and PDFium
+        shell: msys2 {0}
+        run: python scripts/fetch_windows_libs.py "$MINGW_PREFIX"
       - name: Restore ccache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

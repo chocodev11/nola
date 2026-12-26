@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # Loaded by name at run time, so no import table mentions them.
-RUNTIME_LOADED = ["libcurl-4.dll"]
+RUNTIME_LOADED = ["libcurl-4.dll", "onnxruntime.dll", "pdfium.dll"]
 
 UNUSED = [
     "D3Dcompiler_47.dll", "opengl32sw.dll", "generic", "styles", "Qt6Widgets.dll", "Qt6PrintSupport.dll",
@@ -26,6 +26,8 @@ UNUSED = [
     "Qt6QuickControls2*.dll", "Qt6QuickDialogs2*.dll", "Qt6QuickTest.dll", "qml/QtQuick/Controls",
     "qml/QtQuick/Dialogs", "qml/QtQuick/NativeStyle", "qml/QtTest",
 ]
+
+MSVC_RUNTIME = re.compile(r"(msvcp|vcruntime|concrt)140\w*\.dll$", re.IGNORECASE)
 
 LICENSE_OF = {
     r"Qt6(Core|Gui|Network|OpenGL)$|q(windows|modernwindows)|qschannel|qcertonly|qopenssl|qnetworklist": "qt6-base",
@@ -67,6 +69,9 @@ LICENSE_OF = {
     r"libnghttp3": "nghttp3",
     r"libngtcp2": "ngtcp2",
     r"libssh2": "libssh2",
+    r"onnxruntime": "onnxruntime",
+    r"pdfium": "pdfium",
+    r"(?i)(msvcp|vcruntime|concrt)140": "",
 }
 
 
@@ -110,6 +115,16 @@ def imports(objdump, binary):
     return re.findall(r"DLL Name: (\S+)", output)
 
 
+def msvc_runtime(name):
+    found = []
+    for variable in ("ProgramFiles", "ProgramFiles(x86)"):
+        studio = Path(os.environ.get(variable, "C:/Program Files")) / "Microsoft Visual Studio"
+        found += studio.glob(f"*/*/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT/{name}")
+    if not found:
+        sys.exit(f"{name} was not found. Install the Visual Studio Build Tools, which carry the Visual C++ runtime.")
+    return max(found, key=lambda p: [int(n) for n in p.parts[-4].split(".")])
+
+
 def add_dependencies(stage, toolchain_bin):
     objdump = str(toolchain_bin / "objdump.exe")
     for name in RUNTIME_LOADED:
@@ -118,11 +133,13 @@ def add_dependencies(stage, toolchain_bin):
     present = {p.name.lower() for p in pending}
     while pending:
         for name in imports(objdump, pending.pop()):
-            source = toolchain_bin / name
-            if name.lower() not in present and source.is_file():
-                shutil.copy2(source, stage / name)
+            if name.lower() in present:
+                continue
+            source = msvc_runtime(name) if MSVC_RUNTIME.match(name) else toolchain_bin / name
+            if source.is_file():
+                shutil.copy2(source, stage / source.name)
                 present.add(name.lower())
-                pending.append(stage / name)
+                pending.append(stage / source.name)
 
 
 def licenses_for(stage, toolchain):
@@ -175,6 +192,7 @@ def stage_files(build, stage, toolchain):
     shutil.copy2(ROOT / "LICENSE", stage / "LICENSE.txt")
     shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", stage / "THIRD_PARTY_NOTICES.md")
     shutil.copytree(ROOT / "assets/fonts", stage / "assets/fonts")
+    shutil.copytree(ROOT / "assets/ocr", stage / "assets/ocr")
     sign([program])
 
 

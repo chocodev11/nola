@@ -9,8 +9,11 @@ toolchain the app was built with and NSIS (`mingw-w64-ucrt-x86_64-nsis`).
 
 ## What goes in
 
-The program, Qt and its plugins and QML modules (collected by `windeployqt`), every DLL those import, libcurl, the
-bundled fonts and the licence texts. The script fails if a DLL has no licence entry. OpenH264 is not shipped.
+The program, Qt and its plugins and QML modules (collected by `windeployqt`), every DLL those import, libcurl, ONNX
+Runtime, PDFium, the text recognition models, the bundled fonts and the licence texts. Run
+`scripts/fetch_windows_libs.py` once on the toolchain first. ONNX Runtime needs the Visual C++ runtime, which the script
+takes from an installed Visual Studio or Build Tools. The script fails if a DLL has no licence entry. OpenH264 is not
+shipped.
 
 ## Installer
 

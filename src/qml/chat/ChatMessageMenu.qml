@@ -22,6 +22,7 @@ ZPopupMenu {
     property string messageBankAccount: ""
     property string messageBankHolder: ""
     signal viewerRequested(string msgId)
+    signal readTextRequested(string msgId)
     signal selectionRequested(string msgId)
     signal quickMessageRequested(string text)
     signal translateRequested(string msgId, string text)
@@ -150,6 +151,13 @@ ZPopupMenu {
             icon: "copy"
             label: I18n.t("Sao chép ảnh", "Copy picture")
             onTriggered: { ZaloClient.copyImage(messageMenu.messageUrl); messageMenu.close(); }
+        }
+        ZMenuRow {
+            objectName: "readPictureTextRow"
+            visible: messageMenu.messageType === "image" && messageMenu.messageUrl !== "" && ImageViewerState.pictureText.supported
+            icon: "format_text"
+            label: I18n.t("Chép chữ trong ảnh", "Copy text from picture")
+            onTriggered: { messageMenu.readTextRequested(messageMenu.msgId); messageMenu.close(); }
         }
         ZMenuRow {
             visible: messageMenu.messageType === "image" && messageMenu.messageUrl !== ""

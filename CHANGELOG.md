@@ -12,8 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Copy text and tables from pictures:** open a photo or screenshot and choose "Chép chữ" (Ctrl+Shift+T), then drag over the words or copy everything. A table opens as an editable grid with doubtful cells in yellow, and pastes into Excel or Google Sheets. Pictures are read on your computer and are not sent anywhere. On Linux this needs ONNX Runtime installed.
 - **Several accounts, like browser profiles:** each account opens in its own window with its own name, colour, taskbar button and tray icon. Nola can ask which account to open when it starts. "Manage accounts" renames and recolours them, makes a desktop shortcut (Windows) or removes an account from this computer. Quitting one account leaves the others open.
-- **Quick PDF view:** click a PDF in a chat to read it inside Nola, with zoom, search, text selection and copy, and support for password-protected files. "Open with another app" is still in the message menu.
+- **Quick PDF view:** click a PDF in a chat to read it inside Nola, with zoom, search, text selection and copy, and support for password-protected files. Scanned pages can be read too. "Open with another app" is still in the message menu.
 - **More places for the encrypted backup:** a backup can now go to a folder that OneDrive or Google Drive synchronises, or to any other folder, USB drive or network drive. Signing in to Google Drive or OneDrive directly works in builds that have app ids. See [docs/BACKUP.md](docs/BACKUP.md).
 - **Move a backup to another place:** everything is copied over, then Nola switches. The old copy is left untouched.
 - **Quiet hours:** pick the hours and days when Nola stays silent. Mentions, chosen chats and calls can still get through. Groups can notify only on mentions, and notifications can hide names and text.

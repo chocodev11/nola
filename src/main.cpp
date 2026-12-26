@@ -58,6 +58,8 @@
 #include "core/platform/wheel_zoom.h"
 #include "core/platform/middle_autoscroll.h"
 #include "core/platform/input_activity.h"
+#include "core/ocr/ocr_reader.h"
+#include "core/pdf/pdf_document.h"
 #include "core/platform/account_desktop.h"
 #include "core/platform/account_profiles.h"
 #include "core/platform/app_lock.h"
@@ -730,6 +732,22 @@ void installGracefulQuitOnTerm(QCoreApplication& app, const std::function<void()
 #endif
 }
 
+void wirePdfReader() {
+    using namespace Zalos::Core;
+    if (!Ocr::Reader::isSupported()) return;
+    Pdf::PdfDocument::setPageReader([](const QImage& picture, const std::function<void(const Pdf::RecognizedLines&)>& done) {
+        Ocr::Reader::shared()->read(picture, [done](const Ocr::Page& page, const QString&) {
+            Pdf::RecognizedLines lines;
+            for (const Ocr::Line& line : page.lines) {
+                QList<Pdf::RecognizedWord> words;
+                for (const Ocr::Word& word : line.words) words.append({word.text, word.box.bounds()});
+                lines.append(words);
+            }
+            done(lines);
+        });
+    });
+}
+
 void wireBackup(Zalos::Core::Backup::BackupEngine* backup, Zalos::Core::Network::ZaloClient* zaloClient) {
     using Zalos::Core::Platform::Policy;
     namespace PolicyKey = Zalos::Core::Platform::PolicyKey;
@@ -1092,6 +1110,7 @@ int main(int argc, char* argv[]) {
     }
     const auto backupEngine = std::make_unique<Zalos::Core::Backup::BackupEngine>();
     wireBackup(backupEngine.get(), zaloClient);
+    wirePdfReader();
     QObject::connect(&inputActivity, &Zalos::Core::Platform::InputActivity::activity, zaloClient,
                      &Zalos::Core::Network::ZaloClient::userInputReceived);
     themeManager->setInterfaceScalePercent(zaloClient->interfaceScale());

@@ -16,7 +16,7 @@ namespace {
 
 const QStringList kOrder = {
     "chat.next", "chat.previous", "chat.nextPane", "chat.previousPane", "chat.pinned1", "chat.pinned2", "chat.pinned3", "chat.pinned4", "chat.pinned5",
-    "chat.search", "chat.find", "composer.replyPrevious", "composer.replyNext", "composer.voice", "call.answer", "call.decline", "call.toggleMic", "call.toggleCamera", "call.hangup", "privacy.antiPeeking", "app.zoomIn", "app.zoomOut", "app.zoomReset", "app.lock", "app.screenshot", "app.screenshotWindow", "app.hide", "app.quit", "app.shortcuts",
+    "chat.search", "chat.find", "composer.replyPrevious", "composer.replyNext", "composer.voice", "call.answer", "call.decline", "call.toggleMic", "call.toggleCamera", "call.hangup", "privacy.antiPeeking", "app.zoomIn", "app.zoomOut", "app.zoomReset", "app.lock", "app.screenshot", "app.screenshotWindow", "app.hide", "app.quit", "app.shortcuts", "image.readText",
     "edit.undo", "edit.redo", "edit.cut", "edit.copy", "edit.paste", "edit.selectAll",
 };
 
@@ -50,6 +50,7 @@ QHash<QString, QStringList> ShortcutMap::defaults() {
         {"app.lock", {"Ctrl+L"}},
         {"app.screenshot", {"Ctrl+Alt+S"}},
         {"app.screenshotWindow", {"Ctrl+Shift+S"}},
+        {"image.readText", {"Ctrl+Shift+T"}},
         {"app.hide", {"Ctrl+W"}},
         {"app.quit", {"Ctrl+Q"}},
         {"app.shortcuts", {"Ctrl+/"}},

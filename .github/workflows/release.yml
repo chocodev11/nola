@@ -110,6 +110,9 @@ jobs:
             echo "::error::MSYS2 now ships Qt $installed, but this workflow expects $QT_VERSION"
             exit 1
           fi
+      - name: Fetch ONNX Runtime and PDFium
+        shell: msys2 {0}
+        run: python scripts/fetch_windows_libs.py "$MINGW_PREFIX"
       - name: Build
         shell: msys2 {0}
         env:

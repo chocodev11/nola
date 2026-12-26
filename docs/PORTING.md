@@ -23,6 +23,11 @@ The build copies `libcurl-4.dll` and its dependencies next to the program, which
 need the toolchain's `bin` directory on `PATH` for the Qt libraries. Each test process gets its own user profile
 (`tests/test_isolation_win.cpp`).
 
+ONNX Runtime (text from pictures) and PDFium (PDF viewer) come from their publishers, not from MSYS2.
+`python scripts/fetch_windows_libs.py <ucrt64 folder>` downloads the pinned releases, checks their hashes and puts the
+DLLs and their licences into the toolchain. CMake copies the DLLs it finds there next to the program, so configure
+again after fetching. Without `onnxruntime.dll` the program still runs and "Chép chữ" is hidden.
+
 `scripts/package_windows.py` builds the installer and the portable zip; see `packaging/windows/README.md`.
 
 The secret store uses DPAPI for the current user, so a saved backup unlocks without a passphrase after a restart.

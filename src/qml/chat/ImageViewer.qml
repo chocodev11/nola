@@ -32,10 +32,28 @@ Rectangle {
     property string pendingNote: ""
     readonly property AnnotationStrokes strokes: AnnotationStrokes {}
     readonly property int strokeCount: root.strokes.count
+    readonly property PictureText pictureText: ImageViewerState.pictureText
+    readonly property bool readingText: ImageViewerState.readingText && !root.isVideo
+    property bool tableOpen: false
     property AnnotationStroke currentStroke: null
 
     readonly property string copyShortcut: ZaloClient.shortcuts.primaryText("edit.copy")
     readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
+    readonly property string readTextShortcut: ZaloClient.shortcuts.primaryText("image.readText")
+    function toggleReadingText(): void {
+        ImageViewerState.readingText = !ImageViewerState.readingText;
+    }
+    onReadingTextChanged: {
+        if (root.readingText) {
+            root.annotating = false;
+            return;
+        }
+        root.tableOpen = false;
+        root.pictureText.clear();
+    }
+    onAnnotatingChanged: {
+        if (root.annotating) ImageViewerState.readingText = false;
+    }
     function openSaveDialog(): void {
         saveDialog.currentFile = root.strokeCount > 0 && !root.isVideo
             ? ZaloClient.editedMediaSaveUrl(root.currentUrl)
@@ -256,7 +274,14 @@ Rectangle {
         if (root.isVideo && root.currentUrl) loadVideo(root.currentUrl);
     }
     Component.onDestruction: releaseVideo()
-    Keys.onEscapePressed: { root.stopVideo(); ImageViewerState.close(); }
+    Keys.onEscapePressed: {
+        if (root.readingText) {
+            ImageViewerState.readingText = false;
+            return;
+        }
+        root.stopVideo();
+        ImageViewerState.close();
+    }
     Keys.onLeftPressed: go(-1)
     Keys.onRightPressed: go(1)
     Keys.onPressed: function(event: KeyEvent): void {
@@ -268,7 +293,17 @@ Rectangle {
         else if (event.key === Qt.Key_Minus) { zoomBy(0.8); event.accepted = true; }
         else if (event.key === Qt.Key_0) { fitView(); event.accepted = true; }
         else if (event.key === Qt.Key_R && !root.isVideo) { angle += (event.modifiers & Qt.ShiftModifier) ? -90 : 90; event.accepted = true; }
-        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && !root.isVideo) { root.copyCurrentImage(); event.accepted = true; }
+        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_A && root.readingText) {
+            const layer = textLoader.item as ImageTextLayer;
+            if (layer) layer.selectAll();
+            event.accepted = true;
+        }
+        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && !root.isVideo) {
+            const layer = textLoader.item as ImageTextLayer;
+            if (layer && root.pictureText.selectedText !== "") layer.copy(false);
+            else root.copyCurrentImage();
+            event.accepted = true;
+        }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P && !root.isVideo) { root.printCurrentImage(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { root.openSaveDialog(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z && root.annotating) {
@@ -277,6 +312,12 @@ Rectangle {
             }
             event.accepted = true;
         }
+    }
+
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("image.readText")
+        enabled: !root.isVideo && root.pictureText.supported
+        onActivated: root.toggleReadingText()
     }
 
     Component {
@@ -356,6 +397,7 @@ Rectangle {
                 asynchronous: true
                 cache: false
                 fillMode: Image.PreserveAspectFit
+                autoTransform: true
                 smooth: true
                 mipmap: true
                 sourceSize.width: root.fullResDecode ? 0 : root.decodeSide
@@ -467,6 +509,23 @@ Rectangle {
             cache: false
             fillMode: Image.PreserveAspectFit
             smooth: true
+        }
+
+        Loader {
+            id: textLoader
+            anchors.fill: parent
+            z: 3
+            active: root.readingText && photo.status !== Image.Error
+            sourceComponent: ImageTextLayer {
+                reader: root.pictureText
+                picture: photo
+                paintedWidth: photo.paintedWidth
+                paintedHeight: photo.paintedHeight
+                ready: photo.status === Image.Ready
+                zoomed: root.zoom > 1.0
+                url: root.currentUrl
+                onTableRequested: root.tableOpen = true
+            }
         }
 
         Loader {
@@ -867,6 +926,14 @@ Rectangle {
                         onClicked: root.annotating = !root.annotating
                     }
                     ToolButtonIcon {
+                        objectName: "imageViewerReadTextButton"
+                        visible: !root.isVideo && root.pictureText.supported
+                        active: root.readingText
+                        label: I18n.t("Chép chữ", "Copy text")
+                        tip: I18n.t("Chọn và chép chữ, bảng trong ảnh (" + root.readTextShortcut + ")", "Select and copy text and tables in the picture (" + root.readTextShortcut + ")")
+                        onClicked: root.toggleReadingText()
+                    }
+                    ToolButtonIcon {
                         visible: !root.isVideo
                         icon: "copy"
                         tip: root.strokeCount > 0 ? I18n.t("Sao chép ảnh kèm ghi chú (" + root.copyShortcut + ")", "Copy picture with notes (" + root.copyShortcut + ")") : I18n.t("Sao chép ảnh (" + root.copyShortcut + ")", "Copy picture (" + root.copyShortcut + ")")
@@ -1230,5 +1297,14 @@ Rectangle {
             annotationField.text = "";
         }
         onRejected: annotationField.text = ""
+    }
+
+    Loader {
+        active: root.tableOpen
+        sourceComponent: ImageTableSheet {
+            reader: root.pictureText
+            onClosed: root.tableOpen = false
+        }
+        onLoaded: (item as ImageTableSheet).open()
     }
 }
