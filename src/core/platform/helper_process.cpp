@@ -84,6 +84,10 @@ void HelperProcess::send(const QCborMap& message) {
     m_process.write(frame(message));
 }
 
+void HelperProcess::closeInput() {
+    m_process.closeWriteChannel();
+}
+
 void HelperProcess::stop() {
     if (m_process.state() == QProcess::NotRunning) return;
     m_process.closeWriteChannel();

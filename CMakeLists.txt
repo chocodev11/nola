@@ -382,12 +382,25 @@ elseif(WIN32)
         src/core/platform/win/vulkan_probe.cpp
         src/core/network/secret_store.h
         src/core/platform/win/secret_store.cpp
+        src/core/platform/win/record_media.h
+        src/core/platform/win/record_media.cpp
+        src/core/platform/win/record_scaler.h
+        src/core/platform/win/record_scaler.cpp
+        src/core/platform/win/record_trim.cpp
+        src/core/platform/win/record_sound.h
+        src/core/platform/win/record_sound.cpp
+        src/core/platform/win/record_capture.h
+        src/core/platform/win/record_capture.cpp
+        src/core/platform/win/record_helper.h
+        src/core/platform/win/record_helper.cpp
     )
     set(ZALOS_PLATFORM_APP_SOURCES
         src/core/platform/win/theme_system.cpp
         src/core/platform/win/file_picker.cpp
         src/core/platform/win/region_selector.h
         src/core/platform/win/region_selector.cpp
+        src/core/platform/win/record_desktop.h
+        src/core/platform/win/record_desktop.cpp
     )
 elseif(APPLE)
     set(ZALOS_PLATFORM_APP_SOURCES)
@@ -504,7 +517,7 @@ endif()
 if(ZALOS_LINUX)
     target_link_libraries(zalos_core_common PUBLIC Qt6::DBus)
 elseif(WIN32)
-    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32 shell32 ole32 uuid dwmapi gdi32 comdlg32 winspool mfuuid)
+    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32 shell32 ole32 uuid dwmapi gdi32 comdlg32 winspool mfuuid d3d11 dxgi runtimeobject strmiids)
     target_include_directories(zalos_core_common BEFORE PRIVATE src/core/platform/win/include)
     get_filename_component(ZALOS_TOOLCHAIN_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
     add_custom_command(OUTPUT libcurl-4.dll
@@ -546,6 +559,8 @@ set(ZALOS_APP_SOURCES
     src/core/platform/ui_state.cpp
     src/core/platform/screenshot_service.h
     src/core/platform/screenshot_service.cpp
+    src/core/platform/screen_recorder.h
+    src/core/platform/screen_recorder.cpp
     src/core/platform/screenshot_annotations.h
     src/core/platform/screenshot_annotations.cpp
     src/core/network/sticker_store.h
@@ -810,6 +825,9 @@ qt_add_qml_module(zalos_app
         src/qml/modals/CreateGroupModal.qml
         src/qml/modals/GroupCallPickerModal.qml
         src/qml/modals/ScreenshotPreviewModal.qml
+        src/qml/modals/ScreenRecordChooser.qml
+        src/qml/modals/ScreenRecordBar.qml
+        src/qml/modals/ScreenRecordReview.qml
         src/qml/chat/ConversationInfoPanel.qml
         src/qml/chat/ConversationInfoDetailView.qml
         src/qml/chat/EmojiPickerPopup.qml
@@ -1133,6 +1151,9 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_office APP_DEFINES LIBS zalos_app)
     zalos_add_unit_test(test_account_profiles)
     zalos_add_unit_test(test_ocr APP_DEFINES LIBS zalos_app)
+    if(WIN32)
+        zalos_add_unit_test(test_screen_recorder LIBS zalos_app mfplat mfreadwrite)
+    endif()
     if(NOT APPLE)
         zalos_add_unit_test(test_update APP_DEFINES INCLUDE_DIRS tests LIBS zalos_app)
     endif()

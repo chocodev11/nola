@@ -30,11 +30,12 @@ public:
     QList<QRasterWindow*> windows() const { return m_windows; }
 
 signals:
+    void areaSelected(QScreen* screen, const QRect& pixels);
     void selected(const QImage& image);
     void cancelled();
 
 private:
-    void done(const QImage& image);
+    void done(const QImage& image, QScreen* screen, const QRect& area);
 
     QList<QRasterWindow*> m_windows;
     bool m_done{false};

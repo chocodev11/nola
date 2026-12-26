@@ -40,6 +40,7 @@
 #include "network/proxy_resolver.h"
 #include "network/safe_network_access_manager.h"
 #include "network/url_policy.h"
+#include "platform/screen_recorder.h"
 
 #include <QHash>
 
@@ -2557,6 +2558,149 @@ private slots:
         QCOMPARE(posts.size(), 0);
         QCOMPARE(notices.count(), 1);
         QCOMPARE(notices.at(0).value(0).toString(), QStringLiteral("Không thể xóa. Vui lòng giữ lại ít nhất 1 danh mục."));
+    }
+
+    void testScreenRecordingFlow() {
+        ScreenRecorder recorder;
+        QList<QCborMap> sent;
+        recorder.setBackendForTesting(
+            [&sent](const QCborMap& message) { sent.append(message); },
+            {QVariantMap{{QStringLiteral("handle"), 7.0},
+                         {QStringLiteral("title"), QStringLiteral("Fixture Screen")},
+                         {QStringLiteral("detail"), QStringLiteral("1920 x 1080")}}},
+            {QVariantMap{{QStringLiteral("handle"), 9.0}, {QStringLiteral("title"), QStringLiteral("Fixture Window")}}});
+        recorder.setSupportedForTesting(false);
+        QSignalSpy notices(&recorder, &ScreenRecorder::noticeRequested);
+
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-record"), QStringLiteral("Fixture Record"), QString());
+        client.selectConversation(QStringLiteral("u-record"), QStringLiteral("Fixture Record"), QString());
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QQuickItem* chatArea = nullptr;
+        QTRY_VERIFY((chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"))) != nullptr);
+
+        QVERIFY(QMetaObject::invokeMethod(chatArea, "openComposerMore", Q_ARG(QQuickItem*, chatArea)));
+        QObject* menu = window->findChild<QObject*>(QStringLiteral("composerMoreMenu"));
+        QObject* entry = window->findChild<QObject*>(QStringLiteral("composerMoreScreenRecordRow"));
+        QVERIFY(menu != nullptr && entry != nullptr);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(!entry->property("visible").toBool());
+        recorder.open();
+        QVERIFY(!recorder.chooserOpen());
+
+        recorder.setSupportedForTesting(true);
+        QTRY_VERIFY(entry->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(entry, "triggered"));
+        QVERIFY(recorder.chooserOpen());
+
+        const auto item = [window](const QString& name) { return findVisible(window->contentItem(), name); };
+        QTRY_VERIFY(item(QStringLiteral("screenRecordWindowRow")) != nullptr);
+        QVERIFY(item(QStringLiteral("screenRecordMonitorRow")) != nullptr);
+        QVERIFY(item(QStringLiteral("screenRecordRegionRow")) != nullptr);
+        QVERIFY(recorder.systemSound());
+        QVERIFY(!recorder.microphone());
+        QVERIFY(QMetaObject::invokeMethod(item(QStringLiteral("screenRecordSystemSwitch")), "toggled", Q_ARG(bool, false)));
+        QVERIFY(!recorder.systemSound());
+        QVERIFY(QMetaObject::invokeMethod(item(QStringLiteral("screenRecordSystemSwitch")), "toggled", Q_ARG(bool, true)));
+        QVERIFY(recorder.systemSound());
+        QVERIFY(QMetaObject::invokeMethod(item(QStringLiteral("screenRecordMicSwitch")), "toggled", Q_ARG(bool, true)));
+        QVERIFY(recorder.microphone());
+        QVERIFY(QMetaObject::invokeMethod(item(QStringLiteral("screenRecordWindowRow")), "triggered"));
+        QCOMPARE(recorder.countdown(), 3);
+        QVERIFY(sent.isEmpty());
+
+        const auto barItem = [](const QString& name) -> QQuickItem* {
+            for (QWindow* top : QGuiApplication::topLevelWindows()) {
+                auto* bar = qobject_cast<QQuickWindow*>(top);
+                if (bar && bar->isVisible() && bar->objectName() == QLatin1String("screenRecordBar")) {
+                    return findVisible(bar->contentItem(), name);
+                }
+            }
+            return nullptr;
+        };
+        QTRY_VERIFY(barItem(QStringLiteral("screenRecordCancelButton")) != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(!sent.isEmpty(), 10000);
+        QCOMPARE(sent.last().value(QStringLiteral("cmd")).toString(), QStringLiteral("start"));
+        QCOMPARE(sent.last().value(QStringLiteral("window")).toInteger(), 9);
+        QVERIFY(sent.last().value(QStringLiteral("system")).toBool());
+        QVERIFY(sent.last().value(QStringLiteral("mic")).toBool());
+        QVERIFY(recorder.recording());
+
+        recorder.handleEvent({{QStringLiteral("event"), QStringLiteral("started")},
+                              {QStringLiteral("system"), true},
+                              {QStringLiteral("mic"), false}});
+        QCOMPARE(notices.size(), 1);
+        recorder.handleEvent({{QStringLiteral("event"), QStringLiteral("progress")}, {QStringLiteral("ms"), 4200}});
+        QTRY_VERIFY(barItem(QStringLiteral("screenRecordBarText")) != nullptr);
+        QTRY_COMPARE(barItem(QStringLiteral("screenRecordBarText"))->property("text").toString(), QStringLiteral("00:04"));
+
+        QTRY_VERIFY(barItem(QStringLiteral("screenRecordPauseButton")) != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(barItem(QStringLiteral("screenRecordPauseButton")), "clicked"));
+        QVERIFY(recorder.paused());
+        QCOMPARE(sent.last().value(QStringLiteral("cmd")).toString(), QStringLiteral("pause"));
+        QVERIFY(QMetaObject::invokeMethod(barItem(QStringLiteral("screenRecordPauseButton")), "clicked"));
+        QCOMPARE(sent.last().value(QStringLiteral("cmd")).toString(), QStringLiteral("resume"));
+        QVERIFY(QMetaObject::invokeMethod(barItem(QStringLiteral("screenRecordStopButton")), "clicked"));
+        QCOMPARE(sent.last().value(QStringLiteral("cmd")).toString(), QStringLiteral("stop"));
+
+        recorder.handleEvent({{QStringLiteral("event"), QStringLiteral("stopped")},
+                              {QStringLiteral("cancelled"), false},
+                              {QStringLiteral("durationMs"), 5000},
+                              {QStringLiteral("bytes"), 1234567}});
+        QVERIFY(recorder.reviewOpen());
+        QTRY_VERIFY(barItem(QStringLiteral("screenRecordBarText")) == nullptr);
+        QTRY_VERIFY(item(QStringLiteral("screenRecordSendButton")) != nullptr);
+        QVERIFY(item(QStringLiteral("screenRecordSendButton"))->property("enabled").toBool());
+        QVERIFY(item(QStringLiteral("screenRecordSaveButton")) != nullptr);
+        QVERIFY(item(QStringLiteral("screenRecordInfo"))->property("text").toString().contains(QStringLiteral("00:05")));
+        QVERIFY(!item(QStringLiteral("screenRecordTrimButton"))->property("enabled").toBool());
+
+        QObject* end = item(QStringLiteral("screenRecordTrimRange"))->property("second").value<QObject*>();
+        QVERIFY(end != nullptr);
+        end->setProperty("value", 3000.0);
+        QTRY_VERIFY(item(QStringLiteral("screenRecordTrimButton"))->property("enabled").toBool());
+        QVERIFY(QMetaObject::invokeMethod(item(QStringLiteral("screenRecordTrimButton")), "clicked"));
+        QVERIFY(recorder.trimming());
+        QCOMPARE(sent.last().value(QStringLiteral("cmd")).toString(), QStringLiteral("trim"));
+        QCOMPARE(sent.last().value(QStringLiteral("startMs")).toInteger(), 0);
+        QCOMPARE(sent.last().value(QStringLiteral("endMs")).toInteger(), 3000);
+        recorder.handleEvent({{QStringLiteral("event"), QStringLiteral("trimmed")},
+                              {QStringLiteral("path"), sent.last().value(QStringLiteral("output"))},
+                              {QStringLiteral("durationMs"), 3000},
+                              {QStringLiteral("bytes"), 700000}});
+        QVERIFY(recorder.trimmed());
+        QCOMPARE(recorder.durationMs(), 3000);
+        QTRY_VERIFY(item(QStringLiteral("screenRecordUndoTrimButton")) != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(item(QStringLiteral("screenRecordUndoTrimButton")), "clicked"));
+        QCOMPARE(recorder.durationMs(), 5000);
+        QVERIFY(QMetaObject::invokeMethod(item(QStringLiteral("screenRecordDiscardButton")), "clicked"));
+        QVERIFY(!recorder.reviewOpen());
+        QTRY_VERIFY(item(QStringLiteral("screenRecordReview")) == nullptr);
+
+        const qsizetype before = sent.size();
+        recorder.open();
+        recorder.recordMonitor(7);
+        QVERIFY(recorder.barOpen());
+        recorder.setLocked(true);
+        QVERIFY(!recorder.barOpen());
+        recorder.open();
+        QVERIFY(!recorder.chooserOpen());
+        QCOMPARE(sent.size(), before);
     }
 
     void testScreenshotServiceModes() {

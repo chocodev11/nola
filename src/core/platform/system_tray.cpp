@@ -440,6 +440,10 @@ void SystemTrayController::setupMenu() {
         a->setVisible(false);
     }
 
+    m_stopRecordingAction = addAct();
+    m_stopRecordingAction->setVisible(false);
+    connect(m_stopRecordingAction, &QAction::triggered, this, &SystemTrayController::stopRecordingRequested);
+
     m_openAction = addAct();
     connect(m_openAction, &QAction::triggered, this, &SystemTrayController::toggleWindowRequested);
 
@@ -715,6 +719,10 @@ void SystemTrayController::retranslate() {
     }
     if (m_callSeparator) m_callSeparator->setVisible(active);
 
+    if (m_stopRecordingAction) {
+        m_stopRecordingAction->setVisible(m_recording);
+        m_stopRecordingAction->setText(L(QStringLiteral("Dừng quay màn hình"), QStringLiteral("Stop screen recording")));
+    }
     if (m_openAction) {
         m_openAction->setText(m_windowVisible ? L(QStringLiteral("Ẩn Nola"), QStringLiteral("Hide Nola"))
                                               : L(QStringLiteral("Mở Nola"), QStringLiteral("Open Nola")));
@@ -899,6 +907,12 @@ void SystemTrayController::setLocked(bool locked) {
     if (m_locked == locked) return;
     m_locked = locked;
     if (syncMarkAllReadAction()) notifyMenuChanged();
+}
+
+void SystemTrayController::setRecording(bool recording) {
+    if (m_recording == recording) return;
+    m_recording = recording;
+    retranslate();
 }
 
 void SystemTrayController::refreshIconAndTooltip() {

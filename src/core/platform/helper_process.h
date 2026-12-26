@@ -28,6 +28,7 @@ public:
     ~HelperProcess() override;
 
     void send(const QCborMap& message);
+    void closeInput();
     void stop();
     void kill();
     void retire();

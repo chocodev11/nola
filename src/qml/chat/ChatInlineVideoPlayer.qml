@@ -17,6 +17,7 @@ Rectangle {
     property string thumbUrl: ""
     property bool inViewport: true
     property bool bubbleless: true
+    property bool expandable: true
 
     signal expandRequested()
     signal menuRequested(Item item, real mx, real my)
@@ -111,6 +112,7 @@ Rectangle {
     }
 
     function expandToViewer(): void {
+        if (!root.expandable) return;
         ImageViewerState.setPendingVideoResume(root.videoUrl, root.videoPosition);
         root.expandRequested();
     }
@@ -268,6 +270,7 @@ Rectangle {
                 onClicked: root.retryVideo()
             }
             ZButton {
+                visible: root.expandable
                 variant: "secondary"
                 text: I18n.t("Mở lớn", "Expand")
                 onClicked: root.expandToViewer()
@@ -278,7 +281,7 @@ Rectangle {
     Rectangle {
         id: expandBtn
         objectName: "inlineVideoExpandBtn"
-        visible: root.controlsVisible
+        visible: root.controlsVisible && root.expandable
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: Theme.dp(8)

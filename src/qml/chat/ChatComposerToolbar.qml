@@ -138,6 +138,14 @@ Rectangle {
         }
 
         ComposerButton {
+            objectName: "composerScreenRecordButton"
+            visible: ScreenRecorder.supported && !bar.overflow
+            iconName: "record"
+            tooltip: I18n.t("Quay màn hình", "Record the screen")
+            onClicked: ScreenRecorder.open()
+        }
+
+        ComposerButton {
             visible: !bar.overflow
             active: bar.formattingActive
             iconName: "format_text"

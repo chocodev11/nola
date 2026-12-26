@@ -44,6 +44,7 @@
 #include "core/fs/file_utils.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/system_tray.h"
+#include "core/platform/screen_recorder.h"
 #include "core/crypto/db_cross.h"
 #include "core/platform/avatar_image_provider.h"
 #include "core/network/guarded_network_access_manager.h"
@@ -748,6 +749,24 @@ void wirePdfReader() {
     });
 }
 
+void wireScreenRecorder(Zalos::Core::Platform::ScreenRecorder* recorder, Zalos::Core::Network::ZaloClient* zaloClient,
+                        Zalos::Core::Platform::SystemTrayController* trayController) {
+    QObject::connect(recorder, &Zalos::Core::Platform::ScreenRecorder::stateChanged, trayController,
+                     [recorder, trayController]() { trayController->setRecording(recorder->recording()); });
+    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::stopRecordingRequested, recorder,
+                     &Zalos::Core::Platform::ScreenRecorder::stop);
+    QObject::connect(recorder, &Zalos::Core::Platform::ScreenRecorder::noticeRequested, zaloClient,
+                     &Zalos::Core::Network::ZaloClient::notice);
+    QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::appLanguageChanged, recorder,
+                     [recorder, zaloClient]() { recorder->setLanguage(zaloClient->appLanguage()); });
+    recorder->setLanguage(zaloClient->appLanguage());
+    if (auto* lock = zaloClient->appLock()) {
+        QObject::connect(lock, &Zalos::Core::Platform::AppLock::lockedChanged, recorder,
+                         [recorder, lock]() { recorder->setLocked(lock->locked()); });
+        recorder->setLocked(lock->locked());
+    }
+}
+
 void wireBackup(Zalos::Core::Backup::BackupEngine* backup, Zalos::Core::Network::ZaloClient* zaloClient) {
     using Zalos::Core::Platform::Policy;
     namespace PolicyKey = Zalos::Core::Platform::PolicyKey;
@@ -1138,6 +1157,8 @@ int main(int argc, char* argv[]) {
     zaloClient->storage()->setAvatarMemoryCleaner([]() { Zalos::Core::Platform::AvatarImageProvider::clearMemCache(); });
 
     wireTrayController(trayController, zaloClient, themeManager);
+    const auto screenRecorder = std::make_unique<Zalos::Core::Platform::ScreenRecorder>();
+    wireScreenRecorder(screenRecorder.get(), zaloClient, trayController);
 
     if (parser.isSet(tabOption)) {
         const QString tab = parser.value(tabOption);

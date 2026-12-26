@@ -170,6 +170,16 @@ ZPopupMenu {
             }
         }
         ZMenuRow {
+            objectName: "composerMoreScreenRecordRow"
+            visible: ScreenRecorder.supported
+            icon: "record"
+            label: I18n.t("Quay màn hình", "Record the screen")
+            onTriggered: {
+                composerMoreMenu.close();
+                ScreenRecorder.open();
+            }
+        }
+        ZMenuRow {
             icon: "format_text"
             label: composerMoreMenu.isFormattingActive ? I18n.t("Tắt định dạng tin nhắn", "Hide message formatting")
                                            : I18n.t("Định dạng tin nhắn", "Format message")

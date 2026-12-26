@@ -4,6 +4,10 @@
 #include "pdf/pdf_helper.h"
 #include "platform/helper_process.h"
 
+#ifdef Q_OS_WIN
+#include "platform/win/record_helper.h"
+#endif
+
 #include <cstdlib>
 #include <string_view>
 
@@ -27,6 +31,9 @@ constexpr Helper kHelpers[] = {
     {"echo", echo},
     {"pdf", Pdf::runHelper},
     {"ocr", Ocr::runHelper},
+#ifdef Q_OS_WIN
+    {"record", Platform::Record::recordHelper},
+#endif
 };
 
 }
