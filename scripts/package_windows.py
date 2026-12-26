@@ -21,6 +21,8 @@ UNUSED = [
     "dxcompiler.dll", "dxil.dll", "networkinformation/qglib.dll",
     # TIFF would bring in jbigkit, which is GPL.
     "imageformats/qtiff.dll", "qmltooling", "sqldrivers", "translations",
+    # MSYS2's FFmpeg brings in x264 and x265, which are GPL. Windows' own codecs are used instead.
+    "multimedia/ffmpegmediaplugin.dll", "av*-*.dll", "sw*-*.dll", "xvidcore.dll",
     "Qt6QuickControls2*.dll", "Qt6QuickDialogs2*.dll", "Qt6QuickTest.dll", "qml/QtQuick/Controls",
     "qml/QtQuick/Dialogs", "qml/QtQuick/NativeStyle", "qml/QtTest",
 ]
