@@ -6,8 +6,9 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
-#include <chrono>
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <string_view>
@@ -16,6 +17,8 @@
 #include "platform/helper_process.h"
 #include "platform/win/record_helper.h"
 #include "platform/win/record_media.h"
+#include "platform/win/record_scaler.h"
+#include "platform/win/record_sound.h"
 
 #include <windows.h>
 #include <mfapi.h>
@@ -41,13 +44,24 @@ QImage picture(QSize size, int step) {
     return image;
 }
 
-QByteArray tone(qint64 first, qint64 count) {
-    QByteArray pcm(count * 2, '\0');
+QByteArray tone(qint64 first, qint64 count, double hertz = 440) {
+    QByteArray pcm(count * Record::kFrameBytes, '\0');
     for (qint64 i = 0; i < count; ++i) {
-        const auto sample = static_cast<qint16>(8000 * std::sin(kTwoPi * 440 * static_cast<double>(first + i) / Record::kSampleRate));
-        std::memcpy(pcm.data() + i * 2, &sample, 2);
+        const auto sample = static_cast<qint16>(8000 * std::sin(kTwoPi * hertz * static_cast<double>(first + i) / Record::kSampleRate));
+        std::memcpy(pcm.data() + i * Record::kFrameBytes, &sample, 2);
+        std::memcpy(pcm.data() + i * Record::kFrameBytes + 2, &sample, 2);
     }
     return pcm;
+}
+
+QByteArray level(qint64 frames, qint16 value) {
+    QByteArray pcm(frames * Record::kFrameBytes, '\0');
+    std::fill_n(reinterpret_cast<qint16*>(pcm.data()), frames * Record::kChannels, value);
+    return pcm;
+}
+
+qint16 leftAt(const QByteArray& pcm, qint64 frame) {
+    return reinterpret_cast<const qint16*>(pcm.constData())[frame * Record::kChannels];
 }
 
 class SyntheticScreen : public Record::Screen {
@@ -56,9 +70,9 @@ public:
 
     QSize size() const override { return m_size; }
 
-    Grab grab(QImage& into) override {
+    Grab grab(Record::Frame& into) override {
         if (m_still && m_step > 0) return Grab::Same;
-        into = picture(m_size, m_step++);
+        into.image = picture(m_size, m_step++);
         return Grab::Fresh;
     }
 
@@ -68,40 +82,113 @@ private:
     int m_step{0};
 };
 
-class SyntheticMicrophone : public Record::Microphone {
+class SurfaceScreen : public Record::Screen {
 public:
-    QByteArray read() override {
-        const std::chrono::duration<double> since = std::chrono::steady_clock::now() - m_started;
-        const auto wanted = static_cast<qint64>(since.count() * Record::kSampleRate);
-        const QByteArray pcm = tone(m_given, wanted - m_given);
-        m_given = wanted;
-        return pcm;
+    explicit SurfaceScreen(QSize size) : m_size(size), m_device(Record::createDevice(nullptr)) {
+        const QImage pixels = picture(size, 0);
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = static_cast<UINT>(size.width());
+        desc.Height = static_cast<UINT>(size.height());
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        const D3D11_SUBRESOURCE_DATA data{pixels.constBits(), static_cast<UINT>(pixels.bytesPerLine()), 0};
+        if (m_device) m_device->CreateTexture2D(&desc, &data, &m_texture);
+    }
+
+    QSize size() const override { return m_size; }
+    ID3D11Device* device() const override { return m_device.Get(); }
+
+    Grab grab(Record::Frame& into) override {
+        if (!m_texture) return Grab::Gone;
+        into.texture = m_texture.Get();
+        into.area = QRect(QPoint(0, 0), m_size);
+        return Grab::Fresh;
     }
 
 private:
-    std::chrono::steady_clock::time_point m_started{std::chrono::steady_clock::now()};
-    qint64 m_given{0};
+    QSize m_size;
+    Microsoft::WRL::ComPtr<ID3D11Device> m_device;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_texture;
 };
 
-Record::Devices syntheticDevices() {
-    return {[](const QCborMap& request) -> std::unique_ptr<Record::Screen> {
-                return std::make_unique<SyntheticScreen>(
-                    QSize(static_cast<int>(request[QStringLiteral("w")].toInteger()),
-                          static_cast<int>(request[QStringLiteral("h")].toInteger())),
-                    request[QStringLiteral("still")].toBool());
-            },
-            []() -> std::unique_ptr<Record::Microphone> { return std::make_unique<SyntheticMicrophone>(); }};
+class SyntheticSound : public Record::Sound {
+public:
+    explicit SyntheticSound(double hertz) : m_hertz(hertz) {}
+
+    void read(std::vector<Record::Packet>& into) override {
+        const qint64 wanted = (Record::clockTime() - m_started) * Record::kSampleRate / Record::kSecond;
+        while (wanted - m_given >= 480) {
+            into.push_back({m_started + m_given * Record::kSecond / Record::kSampleRate, tone(m_given, 480, m_hertz)});
+            m_given += 480;
+        }
+    }
+
+private:
+    qint64 m_started{Record::clockTime()};
+    qint64 m_given{0};
+    double m_hertz;
+};
+
+Record::Devices syntheticDevices(bool playback) {
+    const auto screen = [](const QCborMap& request) -> std::unique_ptr<Record::Screen> {
+        const QSize size(static_cast<int>(request[QStringLiteral("w")].toInteger()),
+                         static_cast<int>(request[QStringLiteral("h")].toInteger()));
+        if (request[QStringLiteral("surface")].toBool()) return std::make_unique<SurfaceScreen>(size);
+        return std::make_unique<SyntheticScreen>(size, request[QStringLiteral("still")].toBool());
+    };
+    const auto system = [playback]() -> std::unique_ptr<Record::Sound> {
+        return playback ? std::make_unique<SyntheticSound>(440) : nullptr;
+    };
+    const auto microphone = []() -> std::unique_ptr<Record::Sound> { return std::make_unique<SyntheticSound>(660); };
+    return {screen, system, microphone};
 }
 
 bool writeClip(const QString& path, int seconds, bool sound) {
     Record::Mp4Writer writer;
-    if (!writer.open(path, QSize(640, 360), 15, Record::kDefaultBitrate, sound)) return false;
+    if (!writer.open(path, {.size = QSize(640, 360), .fps = 15, .audio = sound})) return false;
     for (int i = 0; i < seconds * 15; ++i) {
         const qint64 at = i * Record::kSecond / 15;
-        if (!writer.video(at, picture(QSize(640, 360), i))) return false;
+        if (!writer.video(at, Record::imageSample(picture(QSize(640, 360), i)))) return false;
         if (sound && !writer.audio(at, tone(i * Record::kSampleRate / 15, Record::kSampleRate / 15))) return false;
     }
     return writer.finish(seconds * Record::kSecond);
+}
+
+struct Heard {
+    qint64 ms{0};
+    int peak{0};
+};
+
+Heard hear(const QString& path) {
+    using Microsoft::WRL::ComPtr;
+    const ComPtr<IMFSourceReader> reader = Record::openReader(path, nullptr);
+    const auto audio = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
+    Heard heard;
+    if (!reader
+        || FAILED(reader->SetCurrentMediaType(
+            audio, nullptr, Record::soundType(MFAudioFormat_PCM, Record::kSampleRate * Record::kFrameBytes).Get()))) {
+        return heard;
+    }
+    qint64 bytes = 0;
+    for (;;) {
+        DWORD flags = 0;
+        LONGLONG at = 0;
+        ComPtr<IMFSample> sample;
+        ComPtr<IMFMediaBuffer> buffer;
+        BYTE* data = nullptr;
+        DWORD length = 0;
+        if (FAILED(reader->ReadSample(audio, 0, nullptr, &flags, &at, &sample)) || (flags & MF_SOURCE_READERF_ENDOFSTREAM)) break;
+        if (!sample || FAILED(sample->ConvertToContiguousBuffer(&buffer)) || FAILED(buffer->Lock(&data, nullptr, &length))) continue;
+        const auto* samples = reinterpret_cast<const qint16*>(data);
+        for (DWORD i = 0; i < length / 2; ++i) heard.peak = std::max(heard.peak, std::abs(samples[i]));
+        bytes += length;
+        buffer->Unlock();
+    }
+    heard.ms = bytes / Record::kFrameBytes * 1000 / Record::kSampleRate;
+    return heard;
 }
 
 QImage firstFrame(const QString& path) {
@@ -204,6 +291,8 @@ private slots:
         QVERIFY(movie->h264);
         QVERIFY(movie->audio);
         QVERIFY(movie->aac);
+        QCOMPARE(movie->channels, 2);
+        QCOMPARE(movie->fps, 15);
         QVERIFY2(qAbs(movie->duration - 3 * Record::kSecond) < 300 * kMs, qPrintable(QString::number(movie->duration)));
 
         const QImage frame = firstFrame(path);
@@ -235,11 +324,79 @@ private slots:
         QCOMPARE(movie->size, QSize(640, 360));
         QVERIFY(movie->h264);
         QVERIFY(movie->aac);
+        QCOMPARE(movie->channels, 2);
         QVERIFY2(qAbs(movie->duration - 2 * Record::kSecond) < 300 * kMs, qPrintable(QString::number(movie->duration)));
+        const Heard heard = hear(output);
+        QVERIFY2(qAbs(heard.ms - 2000) < 200, qPrintable(QString::number(heard.ms)));
+        QVERIFY2(heard.peak > 4000, qPrintable(QString::number(heard.peak)));
         const QImage frame = firstFrame(output);
         QVERIFY(!frame.isNull());
         QVERIFY(qRed(frame.pixel(20, 20)) > 150 && qBlue(frame.pixel(20, 20)) < 100);
         QVERIFY(!Record::trim(source, output, 3 * Record::kSecond, Record::kSecond));
+    }
+
+    void mixerAddsBothAndFillsSilence() {
+        Record::Mixer mixer(2);
+        mixer.add(0, 0, level(480, 30000));
+        mixer.add(1, 0, level(480, 30000));
+        mixer.add(0, 4800, level(480, 100));
+        const QByteArray pcm = mixer.take(5280);
+        QCOMPARE(pcm.size(), 5280 * Record::kFrameBytes);
+        QCOMPARE(leftAt(pcm, 0), 32767);
+        QCOMPARE(leftAt(pcm, 1000), 0);
+        QCOMPARE(leftAt(pcm, 4800), 100);
+        QCOMPARE(mixer.taken(), 5280);
+        QVERIFY(mixer.take(5000).isEmpty());
+    }
+
+    void mixerFollowsADriftingClock_data() {
+        QTest::addColumn<int>("step");
+        QTest::newRow("fast device") << 475;
+        QTest::newRow("slow device") << 485;
+    }
+
+    void mixerFollowsADriftingClock() {
+        QFETCH(int, step);
+        Record::Mixer mixer(1);
+        for (int i = 0; i < 1000; ++i) mixer.add(0, i * step, level(480, 1000));
+        mixer.add(0, 1000 * step, level(4800, 5000));
+        const QByteArray pcm = mixer.take(1000 * step + 4800);
+        QCOMPARE(leftAt(pcm, 1000 * step - 1500), 1000);
+        QCOMPARE(leftAt(pcm, 1000 * step + 1500), 5000);
+    }
+
+    void recordsTheGraphicsSurface_data() {
+        QTest::addColumn<bool>("processor");
+        QTest::addColumn<bool>("hardware");
+        QTest::newRow("hardware encoder") << true << true;
+        QTest::newRow("software encoder") << true << false;
+        QTest::newRow("no video processor") << false << false;
+    }
+
+    void recordsTheGraphicsSurface() {
+        QFETCH(bool, processor);
+        QFETCH(bool, hardware);
+        if (!Record::createDevice(nullptr)) QSKIP("no Direct3D device");
+        const QString path = m_folder.filePath(QStringLiteral("surface.mp4"));
+        HelperProcess helper(QStringLiteral("record-synthetic"));
+        QSignalSpy events(&helper, &HelperProcess::received);
+        QCborMap request = start(path, false, false, 1);
+        request.insert(QStringLiteral("w"), 1920);
+        request.insert(QStringLiteral("h"), 1200);
+        request.insert(QStringLiteral("surface"), true);
+        request.insert(QStringLiteral("processor"), processor);
+        request.insert(QStringLiteral("hardware"), hardware);
+        helper.send(request);
+        QTRY_VERIFY_WITH_TIMEOUT(!eventNamed(events, QStringLiteral("stopped")).isEmpty(), 20000);
+        const std::optional<Record::Movie> movie = Record::probe(path);
+        QVERIFY(movie);
+        QCOMPARE(movie->size, QSize(1728, 1080));
+        const QImage frame = firstFrame(path);
+        QVERIFY(!frame.isNull());
+        const QColor top = frame.pixelColor(100, 100);
+        const QColor bottom = frame.pixelColor(100, 1000);
+        QVERIFY2(top.red() > 200 && top.green() < 60 && top.blue() < 60, qPrintable(top.name()));
+        QVERIFY2(bottom.blue() > 200 && bottom.red() < 60 && bottom.green() < 60, qPrintable(bottom.name()));
     }
 
     void helperRecordsStopsAndTrims() {
@@ -251,6 +408,7 @@ private slots:
         const QCborMap started = eventNamed(events, QStringLiteral("started"));
         QCOMPARE(started[QStringLiteral("width")].toInteger(), 640);
         QCOMPARE(started[QStringLiteral("height")].toInteger(), 360);
+        QVERIFY(started[QStringLiteral("system")].toBool());
         QVERIFY(started[QStringLiteral("mic")].toBool());
         QTRY_VERIFY_WITH_TIMEOUT(recordedMs(events) >= 2000, 15000);
 
@@ -264,7 +422,11 @@ private slots:
         const std::optional<Record::Movie> movie = Record::probe(path);
         QVERIFY(movie);
         QVERIFY(movie->aac);
+        QCOMPARE(movie->channels, 2);
         QVERIFY(movie->duration >= 1800 * kMs);
+        const Heard heard = hear(path);
+        QVERIFY2(qAbs(heard.ms - movie->duration / kMs) < 200, qPrintable(QString::number(heard.ms)));
+        QVERIFY2(heard.peak > 8000, qPrintable(QString::number(heard.peak)));
 
         const QString output = m_folder.filePath(QStringLiteral("helper-cut.mp4"));
         QCborMap request = command(QStringLiteral("trim"));
@@ -315,6 +477,22 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!eventNamed(events, QStringLiteral("stopped")).isEmpty(), 15000);
         const qint64 kept = eventNamed(events, QStringLiteral("stopped"))[QStringLiteral("durationMs")].toInteger();
         QVERIFY2(kept < before + 1000, qPrintable(QString::number(kept)));
+        const Heard heard = hear(path);
+        QVERIFY2(qAbs(heard.ms - kept) < 200, qPrintable(QString::number(heard.ms)));
+    }
+
+    void withoutAPlaybackDeviceThereIsNoSound() {
+        const QString path = m_folder.filePath(QStringLiteral("deaf.mp4"));
+        HelperProcess helper(QStringLiteral("record-synthetic-deaf"));
+        QSignalSpy events(&helper, &HelperProcess::received);
+        QCborMap request = start(path, false, false, 1);
+        request.insert(QStringLiteral("system"), true);
+        helper.send(request);
+        QTRY_VERIFY_WITH_TIMEOUT(!eventNamed(events, QStringLiteral("stopped")).isEmpty(), 15000);
+        QVERIFY(!eventNamed(events, QStringLiteral("started"))[QStringLiteral("system")].toBool());
+        const std::optional<Record::Movie> movie = Record::probe(path);
+        QVERIFY(movie);
+        QVERIFY(!movie->audio);
     }
 
     void cancelRemovesTheFile() {
@@ -383,6 +561,7 @@ private:
         QCborMap request = command(QStringLiteral("start"));
         request.insert(QStringLiteral("w"), 641);
         request.insert(QStringLiteral("h"), 361);
+        request.insert(QStringLiteral("system"), sound);
         request.insert(QStringLiteral("mic"), sound);
         request.insert(QStringLiteral("still"), still);
         request.insert(QStringLiteral("output"), path);
@@ -395,9 +574,10 @@ private:
 
 int main(int argc, char* argv[]) {
     if (Zalos::Core::isHelperRun(argc, argv)) {
-        if (std::string_view(argv[2]) != "record-synthetic") return Zalos::Core::helperMain(argc, argv);
+        const std::string_view kind = argv[2];
+        if (!kind.starts_with("record-synthetic")) return Zalos::Core::helperMain(argc, argv);
         HelperChannel channel;
-        return Record::serve(channel, syntheticDevices());
+        return Record::serve(channel, syntheticDevices(kind == "record-synthetic"));
     }
     qputenv("QT_QPA_PLATFORM", "windows");
     QGuiApplication app(argc, argv);

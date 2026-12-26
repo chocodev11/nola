@@ -339,6 +339,11 @@ elseif(WIN32)
         src/core/platform/win/secret_store.cpp
         src/core/platform/win/record_media.h
         src/core/platform/win/record_media.cpp
+        src/core/platform/win/record_scaler.h
+        src/core/platform/win/record_scaler.cpp
+        src/core/platform/win/record_trim.cpp
+        src/core/platform/win/record_sound.h
+        src/core/platform/win/record_sound.cpp
         src/core/platform/win/record_capture.h
         src/core/platform/win/record_capture.cpp
         src/core/platform/win/record_helper.h
@@ -464,7 +469,7 @@ endif()
 if(ZALOS_LINUX)
     target_link_libraries(zalos_core_common PUBLIC Qt6::DBus)
 elseif(WIN32)
-    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32 shell32 ole32 uuid dwmapi gdi32 comdlg32 winspool mfuuid d3d11 runtimeobject strmiids)
+    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32 shell32 ole32 uuid dwmapi gdi32 comdlg32 winspool mfuuid d3d11 dxgi runtimeobject strmiids)
     target_include_directories(zalos_core_common BEFORE PRIVATE src/core/platform/win/include)
     get_filename_component(ZALOS_TOOLCHAIN_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
     add_custom_command(OUTPUT libcurl-4.dll
