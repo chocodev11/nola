@@ -2413,7 +2413,7 @@ void ZaloClient::resolveQrProfileLink(const QString& url) {
             }
             self->runDeepLink(next);
         },
-        [fail](const QString&) { fail(); });
+        [fail](const QString&, QNetworkReply::NetworkError) { fail(); });
 }
 
 void ZaloClient::openUserFromLookup(bool ok, const QJsonValue& data, int code, bool openChat, bool byPhone) {

@@ -3,6 +3,15 @@ import QtQuick
 import Zalos
 
 QtObject {
+    id: root
+    property int retryRevision: 0
+    readonly property Connections connectionWatcher: Connections {
+        target: ZaloClient
+        function onConnectionStateChanged(connected: bool): void {
+            if (connected) root.retryRevision = root.retryRevision + 1;
+        }
+    }
+
     function toSource(url: var): string {
         return TextUtils.mediaSourceUrl(url);
     }

@@ -166,7 +166,7 @@ void ZaloClient::fetchRemoteBytes(const QString& url, std::function<void(const Q
                 done(reply->readAll(), QString());
             });
         },
-        [guard, done](const QString& error) {
+        [guard, done](const QString& error, QNetworkReply::NetworkError) {
             if (guard) done({}, error);
         });
 }
@@ -875,7 +875,7 @@ ZaloClient::DownloadCanceller ZaloClient::downloadToFile(const QString& url, con
                 done(out->commit() ? QString() : QStringLiteral("local_file_error"));
             });
         },
-        [guard, out, cancelled, done](const QString& error) {
+        [guard, out, cancelled, done](const QString& error, QNetworkReply::NetworkError) {
             out->cancelWriting();
             if (guard) done(*cancelled ? kDownloadCancelled : error);
         });

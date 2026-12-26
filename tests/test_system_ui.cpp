@@ -2140,6 +2140,24 @@ private slots:
         QCOMPARE(span, 30.0);
     }
 
+    void testUnreachableHostIsATemporaryImageFailure() {
+        using Zalos::Core::Platform::AvatarImageProvider;
+        AvatarImageProvider provider(false);
+        const auto load = [&provider](const QString& url) {
+            std::unique_ptr<QQuickImageResponse> response(
+                provider.requestImageResponse(QString::fromLatin1(QUrl::toPercentEncoding(url)), QSize(40, 40)));
+            QSignalSpy finished(response.get(), &QQuickImageResponse::finished);
+            return finished.wait(25000);
+        };
+        const QString unresolved = QStringLiteral("https://nola-fixture.invalid/a.jpg");
+        const QString blocked = QStringLiteral("https://127.0.0.1/a.jpg");
+        QVERIFY(load(unresolved));
+        QVERIFY(AvatarImageProvider::isTransientFailure(unresolved));
+        QVERIFY(load(blocked));
+        QVERIFY(!AvatarImageProvider::isTransientFailure(blocked));
+        AvatarImageProvider::clearMemCache();
+    }
+
     void testRoundedImageReloadKeepsMaskChildrenStable() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
