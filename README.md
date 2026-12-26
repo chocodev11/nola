@@ -28,16 +28,22 @@ Nola is an unofficial Zalo client for Windows and Linux, built with C++20 and Qt
 - **Everyday chat:** one-to-one and group chats, stickers, reactions, polls, photos, files, and videos that play inside
   the conversation.
 - **A look you can change:** light or dark, accent colour, corners, avatar shape, list width and text size.
+- **Several accounts at once,** each in its own window with its own name and colour, like browser profiles.
+- **Copy text and tables from pictures,** read on your computer. PDF files open inside the app.
+- **Screen recording** with the computer's sound, ready to trim and send (Windows).
+- **Send later, undo send and quiet hours.**
 - **Message translation** right under the message, visible only to you. The text goes to Google, and the app asks first.
-- **Encrypted backup** to your own S3-compatible storage. Data is locked on your computer before it is sent
-  ([details](docs/BACKUP.md)).
+- **Encrypted backup** to a Google Drive or OneDrive folder, any other folder, or your own S3-compatible storage. Data is
+  locked on your computer before it is sent ([details](docs/BACKUP.md)).
 - **Privacy:** anti-peeking mode, an app lock, and chats hidden behind a PIN.
 - **Installs next to Zalos.** The two apps share no settings or messages.
+- **For organisations:** settings through Group Policy or a file ([guide, in Vietnamese](docs/DEPLOYMENT.md)).
 
 | | Windows | Linux | macOS |
 | --- | :---: | :---: | :---: |
 | Messages, photos, files, videos | Yes | Yes | No |
 | Encrypted backup | Yes | Yes | No |
+| Screen recording | Yes | No | No |
 | Voice and video calls | No | Yes | No |
 
 ## Install on Windows
