@@ -396,7 +396,7 @@ ColumnLayout {
 
                         ZText {
                             Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.Wrap
                             text: ZaloClient.currentDeviceSummary
                                   + (ZaloClient.currentLinkedDeviceTimeText !== "" ? " · " + ZaloClient.currentLinkedDeviceTimeText : "")
                             font.pixelSize: Theme.fontCaption

@@ -204,6 +204,7 @@ private slots:
             QCOMPARE(archive.localPathForUrl(urlOf("old.jpg")), QFileInfo(file.fileName()).absoluteFilePath());
             archive.unbindAccount();
         }
+        if (!Slim::optimizedJpeg(bytes)) QSKIP("built without TurboJPEG 3");
         QVERIFY(archive.bindAccount("u-old"));
         archive.slimNowForTesting();
         QTRY_VERIFY_WITH_TIMEOUT((archive.refreshStatsNow(), archive.savedBytes() > 0), 10000);
