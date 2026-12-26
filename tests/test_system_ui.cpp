@@ -2971,6 +2971,39 @@ private slots:
         QCOMPARE(int(ids.size()), kMaxTrackedIds - 1);
     }
 
+    void testActivatingTheWindowKeepsItsSize() {
+        QSettings().remove(QStringLiteral("window"));
+        auto cleanup = qScopeGuard([]() {
+            QSettings().remove(QStringLiteral("window"));
+        });
+
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+
+        for (const QWindow::Visibility shown : {QWindow::Maximized, QWindow::FullScreen, QWindow::Windowed}) {
+            window->setVisibility(shown);
+            QTRY_COMPARE_WITH_TIMEOUT(window->visibility(), shown, 1000);
+            QVERIFY(QMetaObject::invokeMethod(window, "showAndActivate"));
+            QCoreApplication::processEvents();
+            QCOMPARE(window->visibility(), shown);
+            QVERIFY(QMetaObject::invokeMethod(window, "hideToTray"));
+            QTRY_VERIFY_WITH_TIMEOUT(!window->isVisible(), 1000);
+            QVERIFY(QMetaObject::invokeMethod(window, "showAndActivate"));
+            QTRY_COMPARE_WITH_TIMEOUT(window->visibility(), shown, 1000);
+        }
+    }
+
     void testScreenshotPreservesWindowVisibility() {
         QSettings().remove(QStringLiteral("window"));
         auto cleanup = qScopeGuard([]() {
