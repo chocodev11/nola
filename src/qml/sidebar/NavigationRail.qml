@@ -9,6 +9,7 @@ Rectangle {
 
     signal shortcutsRequested()
     signal logoutRequested()
+    signal accountsRequested()
     color: ThemeManager.railBackgroundColor
 
     readonly property string currentTab: ZaloClient.currentNavigationTab
@@ -263,6 +264,17 @@ Rectangle {
             Layout.preferredHeight: root.buttonSize
             Layout.bottomMargin: Theme.dp(16)
 
+            Rectangle {
+                objectName: "accountRing"
+                visible: Accounts.several
+                anchors.fill: parent
+                anchors.margins: -Theme.dp(1)
+                radius: Theme.avatarCorner(width)
+                color: Accounts.color
+                border.color: Theme.textOnColor
+                border.width: 1
+            }
+
             ZAvatar {
                 anchors.centerIn: parent
                 size: root.compact ? 36 : 44
@@ -270,6 +282,20 @@ Rectangle {
                 name: ZaloClient.currentUserName
                 isOnline: ZaloClient.isConnected && ZaloClient.showOnlineStatus
                 showStatusDot: true
+            }
+
+            Rectangle {
+                objectName: "otherAccountsUnread"
+                visible: Accounts.unreadElsewhere > 0
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.margins: -Theme.dp(2)
+                width: Theme.dp(12)
+                height: Theme.dp(12)
+                radius: width / 2
+                color: Theme.badgeRed
+                border.color: root.color
+                border.width: 2
             }
 
             MouseArea {
@@ -640,6 +666,12 @@ Rectangle {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: { accountMenu.close(); ZaloClient.openUserProfile(); }
                     }
+                }
+
+                AccountSwitcher {
+                    Layout.fillWidth: true
+                    onPicked: accountMenu.close()
+                    onManageRequested: root.accountsRequested()
                 }
 
                 ZMenuDivider {}

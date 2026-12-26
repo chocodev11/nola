@@ -3,6 +3,7 @@
 #include "endpoint_switch.h"
 #include "safe_network_access_manager.h"
 #include "fs/file_utils.h"
+#include "platform/account_profiles.h"
 #include "platform/app_settings.h"
 #include "platform/policy.h"
 #include "platform/risk_notice.h"
@@ -418,6 +419,7 @@ bool UpdateController::updateCheckDue(qint64 nowSec, qint64 lastSec, int hours, 
 }
 
 void UpdateController::maybeAutoCheckUpdates(bool atStartup) {
+    if (auto* accounts = Platform::AccountProfiles::s_instance; accounts && !accounts->leadsUpdates()) return;
     const Platform::AppSettings::Scope settings;
     const bool sameVersion = settings.value(QStringLiteral("updates/checkedVersion")).toString() == m_config.currentVersion;
     const qint64 last = sameVersion ? settings.value(QStringLiteral("settings/updateLastCheck"), 0).toLongLong() : 0;

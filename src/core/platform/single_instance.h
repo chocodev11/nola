@@ -18,6 +18,8 @@ public:
 
     bool start(const QStringList& openUrls = {});
     void release();
+    void ask(const QByteArray& request) const;
+    std::unique_ptr<QLockFile> lockIfClosed(int timeoutMs) const;
     bool isPrimary() const { return m_primary; }
 
     static QString defaultId();
@@ -27,6 +29,8 @@ public:
 signals:
     void activationRequested(const QString& activationToken);
     void openRequested(const QString& url);
+    void quitRequested();
+    void leaveRequested();
 
 private:
     bool notifyPrimary(const QStringList& openUrls);

@@ -95,6 +95,8 @@ public:
     void setNotificationsEnabled(bool on);
     void setLocked(bool locked);
     void setLanguage(const QString& lang);
+    void setAccount(const QString& name, const QImage& picture);
+    QString accountName() const { return m_accountName; }
     void setWindowVisible(bool visible);
     void setCallState(const QString& phase, const QString& peerName, bool isVideo,
                       bool muted, bool speakerOff, bool cameraOn, bool screenShareOn);
@@ -132,6 +134,7 @@ signals:
     void availabilityChanged();
     void toggleWindowRequested();
     void quitRequested();
+    void quitAllRequested();
     void markAllReadRequested();
     void antiPeekingToggled(bool on);
     void hideStrangersToggled(bool on);
@@ -224,8 +227,11 @@ private:
     QAction* m_quietAction{nullptr};
     QAction* m_separator2{nullptr};
     QAction* m_quitAction{nullptr};
+    QAction* m_quitAllAction{nullptr};
     bool m_windowVisible{true};
     QString m_language{QStringLiteral("en")};
+    QString m_accountName;
+    QImage m_accountPicture;
     QImage m_baseImage;
     bool m_monochromeIcon{false};
     bool m_panelDark{false};

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Several accounts, like browser profiles:** each account opens in its own window with its own name, colour, taskbar button and tray icon. Nola can ask which account to open when it starts. "Manage accounts" renames and recolours them, makes a desktop shortcut (Windows) or removes an account from this computer. Quitting one account leaves the others open.
 - **Quick PDF view:** click a PDF in a chat to read it inside Nola, with zoom, search, text selection and copy, and support for password-protected files. "Open with another app" is still in the message menu.
 - **More places for the encrypted backup:** a backup can now go to a folder that OneDrive or Google Drive synchronises, or to any other folder, USB drive or network drive. Signing in to Google Drive or OneDrive directly works in builds that have app ids. See [docs/BACKUP.md](docs/BACKUP.md).
 - **Move a backup to another place:** everything is copied over, then Nola switches. The old copy is left untouched.
@@ -23,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A scheduled message that is more than ten minutes overdue, because Nola was closed or the computer asleep, is no longer sent by itself. It is marked as missed for you to send, edit or delete.
+- **Updating with several accounts:** Nola waits for the other accounts to close before installing, and says so.
 
 ### Fixed
 

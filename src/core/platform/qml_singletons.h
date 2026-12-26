@@ -12,6 +12,7 @@
 #include "models/emoji_catalog.h"
 #include "models/message_search_model.h"
 #include "models/rich_composer.h"
+#include "platform/account_profiles.h"
 #include "platform/app_lock.h"
 #include "platform/policy.h"
 #include "platform/notification_rules.h"
@@ -206,6 +207,17 @@ struct DiagnosticsSingleton {
 public:
     static Zalos::Core::Platform::Diagnostics* create(QQmlEngine*, QJSEngine*) {
         return existingInstance<Zalos::Core::Platform::Diagnostics>();
+    }
+};
+
+struct AccountsSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::AccountProfiles)
+    QML_NAMED_ELEMENT(Accounts)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::AccountProfiles* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::AccountProfiles>();
     }
 };
 

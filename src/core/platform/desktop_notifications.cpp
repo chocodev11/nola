@@ -113,7 +113,8 @@ void DesktopNotifications::raiseBalloon(const QString& key, const Request& reque
     }
     remember(key, ++m_balloonId);
     m_balloonUrgent = request.urgency >= 2;
-    tray->shell()->showBalloon(request.title, request.body,
+    const QString account = tray->accountName();
+    tray->shell()->showBalloon(account.isEmpty() ? request.title : request.title + QStringLiteral(" - ") + account, request.body,
                                request.imagePath.isEmpty() ? QImage() : QImage(request.imagePath));
 }
 

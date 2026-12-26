@@ -101,6 +101,23 @@ void SingleInstance::release() {
     m_primary = false;
 }
 
+void SingleInstance::ask(const QByteArray& request) const {
+    QLocalSocket socket;
+    socket.connectToServer(m_socketPath);
+    if (!socket.waitForConnected(kConnectTimeoutMs)) return;
+    socket.write(request + '\n');
+    socket.flush();
+    socket.waitForBytesWritten(kConnectTimeoutMs);
+    socket.disconnectFromServer();
+}
+
+std::unique_ptr<QLockFile> SingleInstance::lockIfClosed(int timeoutMs) const {
+    auto lock = std::make_unique<QLockFile>(m_lockPath);
+    lock->setStaleLockTime(0);
+    if (!lock->tryLock(timeoutMs)) return nullptr;
+    return lock;
+}
+
 bool SingleInstance::notifyPrimary(const QStringList& openUrls) {
     QLocalSocket socket;
     socket.connectToServer(m_socketPath);
@@ -144,6 +161,10 @@ void SingleInstance::listen() {
                         ++*opened;
                         const QString url = QUrl::fromPercentEncoding(line.mid(5));
                         if (!url.isEmpty()) emit openRequested(url);
+                    } else if (line == "quit") {
+                        emit quitRequested();
+                    } else if (line == "leave") {
+                        emit leaveRequested();
                     } else if (line == "end") {
                         client->write("ok\n");
                         client->flush();
