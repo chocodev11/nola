@@ -2602,7 +2602,12 @@ private slots:
         QTRY_VERIFY(item(QStringLiteral("screenRecordWindowRow")) != nullptr);
         QVERIFY(item(QStringLiteral("screenRecordMonitorRow")) != nullptr);
         QVERIFY(item(QStringLiteral("screenRecordRegionRow")) != nullptr);
+        QVERIFY(recorder.systemSound());
         QVERIFY(!recorder.microphone());
+        QVERIFY(QMetaObject::invokeMethod(item(QStringLiteral("screenRecordSystemSwitch")), "toggled", Q_ARG(bool, false)));
+        QVERIFY(!recorder.systemSound());
+        QVERIFY(QMetaObject::invokeMethod(item(QStringLiteral("screenRecordSystemSwitch")), "toggled", Q_ARG(bool, true)));
+        QVERIFY(recorder.systemSound());
         QVERIFY(QMetaObject::invokeMethod(item(QStringLiteral("screenRecordMicSwitch")), "toggled", Q_ARG(bool, true)));
         QVERIFY(recorder.microphone());
         QVERIFY(QMetaObject::invokeMethod(item(QStringLiteral("screenRecordWindowRow")), "triggered"));
@@ -2622,10 +2627,13 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!sent.isEmpty(), 10000);
         QCOMPARE(sent.last().value(QStringLiteral("cmd")).toString(), QStringLiteral("start"));
         QCOMPARE(sent.last().value(QStringLiteral("window")).toInteger(), 9);
+        QVERIFY(sent.last().value(QStringLiteral("system")).toBool());
         QVERIFY(sent.last().value(QStringLiteral("mic")).toBool());
         QVERIFY(recorder.recording());
 
-        recorder.handleEvent({{QStringLiteral("event"), QStringLiteral("started")}, {QStringLiteral("mic"), false}});
+        recorder.handleEvent({{QStringLiteral("event"), QStringLiteral("started")},
+                              {QStringLiteral("system"), true},
+                              {QStringLiteral("mic"), false}});
         QCOMPARE(notices.size(), 1);
         recorder.handleEvent({{QStringLiteral("event"), QStringLiteral("progress")}, {QStringLiteral("ms"), 4200}});
         QTRY_VERIFY(barItem(QStringLiteral("screenRecordBarText")) != nullptr);

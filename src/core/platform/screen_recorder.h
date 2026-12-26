@@ -41,6 +41,7 @@ class ScreenRecorder : public QObject {
     Q_PROPERTY(int seconds READ seconds NOTIFY progressChanged FINAL)
     Q_PROPERTY(QVariantList monitors READ monitors NOTIFY sourcesChanged FINAL)
     Q_PROPERTY(QVariantList windows READ windows NOTIFY sourcesChanged FINAL)
+    Q_PROPERTY(bool systemSound READ systemSound WRITE setSystemSound NOTIFY systemSoundChanged FINAL)
     Q_PROPERTY(bool microphone READ microphone WRITE setMicrophone NOTIFY microphoneChanged FINAL)
     Q_PROPERTY(QString videoUrl READ videoUrl NOTIFY resultChanged FINAL)
     Q_PROPERTY(int durationMs READ durationMs NOTIFY resultChanged FINAL)
@@ -65,6 +66,8 @@ public:
     int seconds() const { return m_seconds; }
     QVariantList monitors() const { return m_monitors; }
     QVariantList windows() const { return m_windows; }
+    bool systemSound() const { return m_systemSound; }
+    void setSystemSound(bool on);
     bool microphone() const { return m_microphone; }
     void setMicrophone(bool on);
     QString videoUrl() const;
@@ -102,6 +105,7 @@ signals:
     void stateChanged();
     void progressChanged();
     void sourcesChanged();
+    void systemSoundChanged();
     void microphoneChanged();
     void resultChanged();
     void noticeRequested(const QString& text);
@@ -132,6 +136,7 @@ private:
     QString m_language;
     State m_state{State::Idle};
     bool m_supported{false};
+    bool m_systemSound{true};
     bool m_microphone{false};
     bool m_locked{false};
     bool m_windowHidden{false};

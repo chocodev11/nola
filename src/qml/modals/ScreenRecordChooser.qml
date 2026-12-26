@@ -73,13 +73,33 @@ Item {
             spacing: Theme.dp(10)
 
             ZIcon {
+                name: ScreenRecorder.systemSound ? "volume" : "volume_off"
+                size: 18
+                color: ThemeManager.secondaryTextColor
+            }
+            ZText {
+                Layout.fillWidth: true
+                text: I18n.t("Tiếng máy tính", "Computer sound")
+            }
+            ZSwitch {
+                objectName: "screenRecordSystemSwitch"
+                checked: ScreenRecorder.systemSound
+                onToggled: function(on: bool): void { ScreenRecorder.systemSound = on; }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.dp(10)
+
+            ZIcon {
                 name: ScreenRecorder.microphone ? "mic" : "mic_off"
                 size: 18
                 color: ThemeManager.secondaryTextColor
             }
             ZText {
                 Layout.fillWidth: true
-                text: I18n.t("Ghi cả tiếng micro", "Record the microphone too")
+                text: I18n.t("Micro", "Microphone")
             }
             ZSwitch {
                 objectName: "screenRecordMicSwitch"

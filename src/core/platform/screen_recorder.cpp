@@ -61,6 +61,12 @@ QString ScreenRecorder::L(const QString& vi, const QString& en) const {
     return m_language == QLatin1String("en") ? en : vi;
 }
 
+void ScreenRecorder::setSystemSound(bool on) {
+    if (m_systemSound == on) return;
+    m_systemSound = on;
+    emit systemSoundChanged();
+}
+
 void ScreenRecorder::setMicrophone(bool on) {
     if (m_microphone == on) return;
     m_microphone = on;
@@ -95,6 +101,7 @@ void ScreenRecorder::setLocked(bool locked) {
 void ScreenRecorder::open() {
     if (!m_supported || m_locked || m_state != State::Idle) return;
     refreshSources();
+    setSystemSound(true);
     setMicrophone(false);
     setState(State::Choosing);
 }
@@ -213,6 +220,7 @@ void ScreenRecorder::startRecording() {
     m_file = newFile();
     m_source.clear();
     QCborMap request = m_request;
+    request.insert(QStringLiteral("system"), m_systemSound);
     request.insert(QStringLiteral("mic"), m_microphone);
     request.insert(QStringLiteral("output"), m_file);
     request.insert(QStringLiteral("maxSeconds"), kMaxSeconds);
@@ -312,9 +320,16 @@ void ScreenRecorder::handleEvent(const QCborMap& event) {
     const QString name = event[QStringLiteral("event")].toString();
     const bool live = recording() || finishing();
     if (name == QLatin1String("started")) {
+        const bool system = event[QStringLiteral("system")].toBool();
         if (live && m_microphone && !event[QStringLiteral("mic")].toBool()) {
-            emit noticeRequested(L(QStringLiteral("Không mở được micro, video không có tiếng"),
-                                   QStringLiteral("Couldn't open the microphone, the video has no sound")));
+            emit noticeRequested(system
+                ? L(QStringLiteral("Không mở được micro, video chỉ có tiếng máy tính"),
+                    QStringLiteral("Couldn't open the microphone, the video only has the computer's sound"))
+                : L(QStringLiteral("Không mở được micro, video không có tiếng"),
+                    QStringLiteral("Couldn't open the microphone, the video has no sound")));
+        } else if (live && m_systemSound && !system) {
+            emit noticeRequested(L(QStringLiteral("Không có thiết bị phát nên không thu được tiếng máy tính"),
+                                   QStringLiteral("No playback device, so the computer's sound isn't recorded")));
         }
     } else if (name == QLatin1String("progress") && live) {
         m_seconds = static_cast<int>(event[QStringLiteral("ms")].toInteger() / 1000);
