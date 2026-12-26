@@ -257,7 +257,8 @@ def main():
     files = write_file_list(stage, file_list)
     defines = {
         "VERSION": version, "APP_NAME": name, "APP_DIR": ascii_name, "APP_SLUG": slug, "APP_KEY": key,
-        "FILES": file_list, "OUTFILE": setup, "ICON": ROOT / "assets/icons" / f"{slug}.ico", "ART": ROOT / "packaging/windows",
+        "FILES": windows_path(file_list), "OUTFILE": windows_path(setup),
+        "ICON": windows_path(ROOT / "assets/icons" / f"{slug}.ico"), "ART": windows_path(ROOT / "packaging/windows"),
         "SIZE_KIB": sum((stage / f).stat().st_size for f in files) // 1024,
     }
     if os.environ.get("WINDOWS_CERTIFICATE"):
