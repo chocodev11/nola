@@ -573,6 +573,9 @@ void installGracefulQuitOnTerm(QCoreApplication& app, const std::function<void()
 }
 
 void wireBackup(Zalos::Core::Backup::BackupEngine* backup, Zalos::Core::Network::ZaloClient* zaloClient) {
+    using Zalos::Core::Platform::Policy;
+    namespace PolicyKey = Zalos::Core::Platform::PolicyKey;
+    if (Policy::locked(PolicyKey::kBackupStoreKinds)) backup->setAllowedKinds(Policy::list(PolicyKey::kBackupStoreKinds));
     auto* hidden = zaloClient->hiddenChats();
     backup->setHost({zaloClient->offlineStore(), [zaloClient]() { return zaloClient->isConnected(); },
                      [hidden]() { return hidden->threads(); }, [hidden]() { return hidden->loaded(); },

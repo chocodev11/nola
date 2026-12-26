@@ -50,6 +50,7 @@ public:
     static bool managed();
     static bool allowed(const QString& key);
     static QStringList list(const QString& key);
+    static QString text(const QString& key, const QString& own);
     static QVariant forcedSetting(const QString& settingsKey);
     static QString downloadFolder();
     static std::optional<QNetworkProxy> proxy();
@@ -57,6 +58,8 @@ public:
 
     Q_INVOKABLE bool isLocked(const QString& key) const { return locked(key); }
     Q_INVOKABLE bool allows(const QString& key) const { return allowed(key); }
+    Q_INVOKABLE bool demands(const QString& key) const { return value(key).toBool(); }
+    Q_INVOKABLE QString fixed(const QString& key, const QString& own) const { return text(key, own); }
 };
 
 }

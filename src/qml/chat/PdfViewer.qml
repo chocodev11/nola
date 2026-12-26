@@ -67,7 +67,7 @@ Rectangle {
         else if (control && (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)) root.zoomAtCentre(1.25);
         else if (control && event.key === Qt.Key_Minus) root.zoomAtCentre(0.8);
         else if (control && event.key === Qt.Key_0) view.fitWidth();
-        else if (control && event.key === Qt.Key_C) pdf.copySelection();
+        else if (control && event.key === Qt.Key_C && Policy.allows("CopyTextAllowed")) pdf.copySelection();
         else if (control && event.key === Qt.Key_A) pdf.selectAll();
         else if (control && event.key === Qt.Key_S) root.save();
         else if (event.key === Qt.Key_PageUp) root.scrollTo(flick.contentY - flick.height * 0.9);

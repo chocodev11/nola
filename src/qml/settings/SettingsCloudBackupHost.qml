@@ -10,6 +10,7 @@ Item {
     readonly property bool locked: ZaloClient.appLock.locked
     property string recoveryKey: ""
     property bool unlockAsked: false
+    property bool setupAsked: false
     property bool lossAsked: false
     property int chatsAsked: 0
 
@@ -38,6 +39,7 @@ Item {
     function prompt(): void {
         if (host.backupState === CloudBackup.Detached) {
             host.unlockAsked = false;
+            host.setupAsked = false;
             host.lossAsked = false;
             host.chatsAsked = 0;
             return;
@@ -50,6 +52,9 @@ Item {
             host.unlockAsked = true;
             host.openSetup(host.backupState === CloudBackup.Locked ? "unlock"
                            : (CloudBackup.kind === "drive" || CloudBackup.kind === "onedrive" ? "cloud" : "secret"));
+        } else if (host.backupState === CloudBackup.NotConfigured && !host.setupAsked && Policy.demands("BackupRequired")) {
+            host.setupAsked = true;
+            host.openSetup("place");
         } else if (host.backupState === CloudBackup.NeedsConfirmation && !host.lossAsked) {
             host.lossAsked = true;
             lossDialog.open();
@@ -249,8 +254,8 @@ Item {
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
             text: CloudBackup.kind === "drive"
-                ? I18n.t("Nola cũng nhờ Google gỡ quyền truy cập, nên máy khác dùng cùng tài khoản phải đăng nhập lại. Bạn xem và gỡ quyền tại myaccount.google.com/permissions.",
-                         "Nola also asks Google to remove its access, so other computers on the same account have to sign in again. You can check and remove access at myaccount.google.com/permissions.")
+                ? I18n.t("Nola vẫn có tên trong tài khoản Google. Muốn gỡ quyền, hãy vào myaccount.google.com/permissions; máy khác dùng cùng tài khoản sẽ phải đăng nhập lại.",
+                         "Nola stays listed in your Google account. To remove its access, go to myaccount.google.com/permissions; other computers on the same account then have to sign in again.")
                 : I18n.t("Microsoft không cho Nola tự gỡ quyền. Muốn gỡ, hãy vào account.live.com/consent/Manage (tài khoản cá nhân) hoặc myapps.microsoft.com (tài khoản cơ quan).",
                          "Microsoft gives Nola no way to remove its own access. To remove it, go to account.live.com/consent/Manage (personal account) or myapps.microsoft.com (work account).")
         }

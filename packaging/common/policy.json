@@ -16,6 +16,6 @@
   "BackupS3Endpoint": "https://s3.example.com",
   "BackupS3Region": "ap-southeast-1",
   "BackupS3Bucket": "company-nola",
-  "BackupS3Prefix": "nola/",
+  "BackupS3Prefix": "nola",
   "BackupRequired": false
 }

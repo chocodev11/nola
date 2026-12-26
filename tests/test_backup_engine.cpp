@@ -9,6 +9,7 @@
 #endif
 
 #include "core/offline/media_archive.h"
+#include "core/platform/policy.h"
 
 #include <QElapsedTimer>
 #include <QJsonDocument>
@@ -837,6 +838,26 @@ private slots:
         QTemporaryDir place;
         app.engine->moveStore({{"kind", "folder"}, {"folder", place.filePath("Nola backup")}});
         QVERIFY2(app.wait("move"), qPrintable(app.lastMessage));
+        QCOMPARE(app.engine->state(), State::Ready);
+    }
+
+    void policyFixesTheStoreAndKeepsBackupOn() {
+        QTemporaryDir dir;
+        QFile file(dir.filePath("policy.json"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"BackupS3Bucket":"company-bucket","BackupRequired":true})");
+        file.close();
+        const auto restorePolicy = qScopeGuard([] { Platform::Policy::load({}); });
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        Platform::Policy::load({file.fileName()});
+        QCOMPARE(app.engine->state(), State::NotAllowed);
+        app.engine->disconnectStore();
+        QVERIFY(!app.wait("disconnect"));
+        QCOMPARE(app.lastMessage, "Your company requires backup to stay on.");
+        app.engine->moveStore(config());
+        QVERIFY2(app.wait("move"), qPrintable(app.lastMessage));
+        QCOMPARE(app.engine->bucket(), "company-bucket");
         QCOMPARE(app.engine->state(), State::Ready);
     }
 

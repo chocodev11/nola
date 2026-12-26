@@ -328,14 +328,14 @@ Rectangle {
             }
             ZButton {
                 objectName: "cloudDisconnectButton"
-                visible: card.configured && !card.working
+                visible: card.configured && !card.working && !Policy.demands("BackupRequired")
                 variant: "secondary"
                 text: I18n.t("Tắt sao lưu…", "Turn backup off…")
                 onClicked: SettingsCloudBackupUi.disconnectRequested()
             }
             ZButton {
                 objectName: "cloudDeleteButton"
-                visible: SettingsCloudBackupUi.unlocked
+                visible: SettingsCloudBackupUi.unlocked && !Policy.demands("BackupRequired")
                 variant: "danger"
                 text: I18n.t("Xóa dữ liệu trên kho…", "Delete data in storage…")
                 onClicked: SettingsCloudBackupUi.deleteRequested()

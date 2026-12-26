@@ -58,10 +58,10 @@ SettingsCloudBackupDialog {
         root.service = CloudBackup.kind === "drive" || CloudBackup.kind === "onedrive" ? CloudBackup.kind : "";
         folderInput.text = CloudBackup.folder;
         CloudBackup.lookForFolders();
-        endpointInput.text = CloudBackup.endpoint;
-        bucketInput.text = CloudBackup.bucket;
-        regionInput.text = CloudBackup.region;
-        prefixInput.text = CloudBackup.prefix;
+        endpointInput.text = Policy.fixed("BackupS3Endpoint", CloudBackup.endpoint);
+        bucketInput.text = Policy.fixed("BackupS3Bucket", CloudBackup.bucket);
+        regionInput.text = Policy.fixed("BackupS3Region", CloudBackup.region);
+        prefixInput.text = Policy.fixed("BackupS3Prefix", CloudBackup.prefix);
         accessInput.text = CloudBackup.accessKey;
         pathStyleBox.checked = CloudBackup.bucket === "" || CloudBackup.pathStyle;
         plainHttpBox.checked = root.plainHttp;
@@ -280,6 +280,10 @@ SettingsCloudBackupDialog {
         Layout.fillWidth: true
         spacing: Theme.dp(8)
 
+        SettingsCloudBackupNotice {
+            visible: Policy.demands("BackupRequired") && !root.moving
+            text: I18n.t("Tổ chức của bạn yêu cầu bật sao lưu trên máy này.", "Your organisation requires backup on this computer.")
+        }
         Label {
             text: root.moving
                 ? I18n.t("Bản sao lưu được chép sang nơi mới rồi Nola dùng nơi đó. Dữ liệu ở nơi cũ vẫn giữ nguyên.",
@@ -427,6 +431,7 @@ SettingsCloudBackupDialog {
         ZTextField {
             id: endpointInput
             objectName: "cloudEndpointInput"
+            enabled: !Policy.isLocked("BackupS3Endpoint")
             Layout.fillWidth: true
             placeholderText: "https://s3.example.com"
             onTextEdited: root.testPassed = false
@@ -436,6 +441,7 @@ SettingsCloudBackupDialog {
         ZTextField {
             id: bucketInput
             objectName: "cloudBucketInput"
+            enabled: !Policy.isLocked("BackupS3Bucket")
             Layout.fillWidth: true
             onTextEdited: root.testPassed = false
             onAccepted: root.saveStore(secretInput.text)
@@ -444,6 +450,7 @@ SettingsCloudBackupDialog {
         ZTextField {
             id: regionInput
             objectName: "cloudRegionInput"
+            enabled: !Policy.isLocked("BackupS3Region")
             Layout.fillWidth: true
             placeholderText: "us-east-1"
             onTextEdited: root.testPassed = false
@@ -453,6 +460,7 @@ SettingsCloudBackupDialog {
         ZTextField {
             id: prefixInput
             objectName: "cloudPrefixInput"
+            enabled: !Policy.isLocked("BackupS3Prefix")
             Layout.fillWidth: true
             onTextEdited: root.testPassed = false
             onAccepted: root.saveStore(secretInput.text)

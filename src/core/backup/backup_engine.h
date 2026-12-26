@@ -252,7 +252,8 @@ private:
     void storeSet(const Outcome& outcome);
     void storeMoved(const Outcome& outcome);
     void signedIn(OAuthLoopback* flow, OAuthLoopback::Outcome result, const QString& kind, bool move);
-    bool allowed(const QString& kind, const QString& operation);
+    bool allowed(const StoreSettings& settings, const QString& operation);
+    bool placeAllowed(const StoreSettings& settings) const;
     void post(const QUrl& service, Work work, Done done);
     void start(const QString& operation, const QUrl& service, Work work, Done done);
     bool available(const QString& operation, bool unlocked);

@@ -106,6 +106,10 @@ QStringList Policy::list(const QString& key) {
     return trimmed;
 }
 
+QString Policy::text(const QString& key, const QString& own) {
+    return locked(key) ? value(key).toString().trimmed() : own;
+}
+
 QVariant Policy::forcedSetting(const QString& settingsKey) {
     if (settingsKey == QLatin1String("settings/downloadDir")) {
         const QString folder = downloadFolder();

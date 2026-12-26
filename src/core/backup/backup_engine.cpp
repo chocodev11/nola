@@ -11,6 +11,7 @@
 #include "../network/curl_runtime.h"
 #include "../offline/media_archive.h"
 #include "../offline/offline_store.h"
+#include "../platform/policy.h"
 
 #include <QDateTime>
 #include <QDesktopServices>
@@ -25,6 +26,8 @@
 namespace Zalos::Core::Backup {
 
 namespace SecretStore = Network::SecretStore;
+namespace PolicyKey = Platform::PolicyKey;
+using Platform::Policy;
 
 namespace {
 
@@ -62,6 +65,15 @@ bool isCloud(const QString& kind) {
 bool samePlace(const StoreSettings& a, const StoreSettings& b) {
     return std::tie(a.kind, a.endpoint, a.bucket, a.prefix, a.folder, a.account)
         == std::tie(b.kind, b.endpoint, b.bucket, b.prefix, b.folder, b.account);
+}
+
+StoreSettings withPolicy(StoreSettings settings) {
+    if (settings.kind != kStoreS3) return settings;
+    settings.endpoint = Policy::text(PolicyKey::kBackupS3Endpoint, settings.endpoint);
+    settings.region = Policy::text(PolicyKey::kBackupS3Region, settings.region);
+    settings.bucket = Policy::text(PolicyKey::kBackupS3Bucket, settings.bucket);
+    settings.prefix = Policy::text(PolicyKey::kBackupS3Prefix, settings.prefix);
+    return settings;
 }
 
 std::unique_ptr<BlobStore> openStore(const StoreTarget& target, const QString& account, std::function<bool()> cancelled) {
@@ -250,8 +262,12 @@ void BackupEngine::report(const QString& operation, const Status& status, const 
     emit operationFinished(operation, status.ok(), message(status, m_errorRetried, kind));
 }
 
-bool BackupEngine::allowed(const QString& kind, const QString& operation) {
-    if (m_allowedKinds.contains(kind)) return true;
+bool BackupEngine::placeAllowed(const StoreSettings& settings) const {
+    return m_allowedKinds.contains(settings.kind) && samePlace(settings, withPolicy(settings));
+}
+
+bool BackupEngine::allowed(const StoreSettings& settings, const QString& operation) {
+    if (placeAllowed(settings)) return true;
     emit operationFinished(operation, false, localized("Công ty không cho phép sao lưu vào nơi này.",
                                                        "Your company does not allow backups to this place."));
     return false;
@@ -389,7 +405,7 @@ BackupEngine::State BackupEngine::state() const {
     if (m_lock == Lock::NeedsCredentials) return State::NeedsCredentials;
     if (m_lock == Lock::NeedsPassphrase) return State::NeedsPassphrase;
     if (m_lock == Lock::Locked) return State::Locked;
-    if (!m_allowedKinds.contains(m_info.store.kind)) return State::NotAllowed;
+    if (!placeAllowed(m_info.store)) return State::NotAllowed;
     if (!m_losses.isEmpty()) return State::NeedsConfirmation;
     if (m_host.hiddenLoaded && !m_host.hiddenLoaded()) return State::WaitingForChats;
     if (m_host.online && !m_host.online()) return State::Offline;
@@ -399,7 +415,7 @@ BackupEngine::State BackupEngine::state() const {
 void BackupEngine::tick() {
     if (!m_account || busy() || m_polling || !m_info.configured || m_lock != Lock::Unlocked || !m_host.store
         || !m_host.store->isDatabaseOpen() || (m_host.hiddenLoaded && !m_host.hiddenLoaded())
-        || !m_allowedKinds.contains(m_info.store.kind))
+        || !placeAllowed(m_info.store))
         return;
     ensureTracking();
     if (!m_host.store->backupTrackingEnabled()) return;
@@ -503,7 +519,7 @@ StoreSettings BackupEngine::settingsFrom(const QVariantMap& config) {
     if (!kind.isEmpty()) settings.kind = kind;
     const QString folder = text("folder");
     if (!folder.isEmpty()) settings.folder = QDir::cleanPath(folder);
-    return settings;
+    return withPolicy(settings);
 }
 
 void BackupEngine::testConnection(const QVariantMap& config) {
@@ -641,7 +657,7 @@ void BackupEngine::storeMoved(const Outcome& outcome) {
 void BackupEngine::setupStore(const QVariantMap& config) {
     if (!available(QStringLiteral("setup"), false)) return;
     const StoreSettings settings = settingsFrom(config);
-    if (!allowed(settings.kind, QStringLiteral("setup"))) return;
+    if (!allowed(settings, QStringLiteral("setup"))) return;
     const QString secret = config.value(QStringLiteral("secretKey")).toString();
     start(QStringLiteral("setup"), serviceUrl(settings), [settings, secret](const Job& job, Outcome& outcome) {
         outcome.kind = settings.kind;
@@ -653,7 +669,7 @@ void BackupEngine::setupStore(const QVariantMap& config) {
 void BackupEngine::moveStore(const QVariantMap& config) {
     if (!available(QStringLiteral("move"), true)) return;
     const StoreSettings settings = settingsFrom(config);
-    if (!allowed(settings.kind, QStringLiteral("move"))) return;
+    if (!allowed(settings, QStringLiteral("move"))) return;
     const QString secret = config.value(QStringLiteral("secretKey")).toString();
     start(QStringLiteral("move"), serviceUrl(settings), [settings, secret, progress = progressReporter()](
                                                             const Job& job, Outcome& outcome) {
@@ -665,7 +681,9 @@ void BackupEngine::moveStore(const QVariantMap& config) {
 
 void BackupEngine::signIn(const QString& kind, bool move) {
     const QString operation = move ? QStringLiteral("move") : QStringLiteral("setup");
-    if (!available(operation, move) || !allowed(kind, operation)) return;
+    StoreSettings wanted;
+    wanted.kind = kind;
+    if (!available(operation, move) || !allowed(wanted, operation)) return;
     if (!isCloud(kind) || m_apps.of(kind).clientId.isEmpty()) return;
     m_operation = QStringLiteral("signin");
     m_error = {};
@@ -946,6 +964,11 @@ void BackupEngine::deleteRemoteBackup(bool confirmed) {
 
 void BackupEngine::forgetStore(const QString& operation, bool deleteRemote) {
     if (!available(operation, deleteRemote)) return;
+    if (Policy::value(PolicyKey::kBackupRequired).toBool()) {
+        emit operationFinished(operation, false, localized("Công ty yêu cầu luôn bật sao lưu.",
+                                                           "Your company requires backup to stay on."));
+        return;
+    }
     start(operation, serviceUrl(m_info.store), [deleteRemote](const Job& job, Outcome& outcome) {
         Account& account = job.account;
         if (deleteRemote) {
