@@ -8,6 +8,7 @@
 #include "network/zalo_api_client.h"
 #include "offline/media_archive.h"
 #include "platform/desktop_notifications.h"
+#include "platform/notification_rules.h"
 #include "platform/sound_engine.h"
 #include <QGuiApplication>
 #include "zalo_client_internal.h"
@@ -29,6 +30,7 @@
 #include <QThreadPool>
 #include <QUuid>
 
+#include <algorithm>
 #include <functional>
 
 namespace Zalos::Core::Network {
@@ -206,21 +208,20 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         if (fresh && !unread && numericId && numericMsgId > 0 && threadId == m_currentConvId && m_windowViewing) {
             advanceReadPoint(threadId, item.id);
         }
-        bool hasMention = false;
-        if (unread && !m_myUid.isEmpty()) {
-            for (const auto& men : item.mentions) {
-                if (men.uid == m_myUid || men.uid == QLatin1String("-1")) {
-                    hasMention = true;
-                    break;
-                }
-            }
-        }
+        const bool mentioned = !m_myUid.isEmpty() && std::ranges::any_of(item.mentions, [this](const auto& men) {
+            return men.uid == m_myUid || men.uid == QLatin1String("-1");
+        });
+        const bool hasMention = unread && mentioned;
         m_conversationModel->recordMessage(threadId, preview, prefix, item.ts, unread, hasMention);
         if (!item.isMine && item.messageType == QLatin1String("call")) notificationSourcesDirty = true;
         if (fresh && quiet) {
         } else if (fresh && m_hiddenChats->contains(threadId)) {
             if (threadId != m_currentConvId && !isThreadMuted(threadId)) m_hiddenChats->markUnread(item.ts);
-        } else if (fresh && !isThreadMuted(threadId)) {
+        } else if (fresh && !isThreadMuted(threadId)
+                   && Platform::NotificationRules::instance()->allows(
+                       Platform::NotificationRules::Kind::Message, threadId,
+                       mentioned || (!m_myUid.isEmpty()
+                                     && idOf(msg.value("quote").toObject().value("ownerId")) == m_myUid))) {
             const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
             const bool focused = app && app->focusWindow();
             const bool callRinging = m_calls

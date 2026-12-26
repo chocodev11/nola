@@ -2,6 +2,7 @@
 
 #include "models/message_splitter.h"
 #include "platform/app_settings.h"
+#include "platform/policy.h"
 
 #include <QPointer>
 #include <QSet>
@@ -18,6 +19,7 @@ Broadcast::Broadcast(Hooks hooks, QObject* parent) : QObject(parent), m_hooks(st
 }
 
 void Broadcast::openFor(const QStringList& ids) {
+    if (!Platform::Policy::allowed(Platform::PolicyKey::kMassSendAllowed)) return;
     if (!m_running) clearResult();
     m_presetIds = reachable(ids);
     m_open = true;
@@ -72,6 +74,7 @@ QString Broadcast::send(const QStringList& ids, const QString& text) {
 }
 
 bool Broadcast::start(const QStringList& ids, Sender sender) {
+    if (!Platform::Policy::allowed(Platform::PolicyKey::kMassSendAllowed)) return false;
     if (m_running) {
         m_hooks.notice(t(QStringLiteral("Đang gửi một đợt khác. Hãy đợi gửi xong rồi thử lại."),
                          QStringLiteral("Another send is still running. Try again when it finishes.")));

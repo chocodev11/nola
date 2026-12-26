@@ -465,7 +465,8 @@ QVariantMap ConversationModel::menuState(const QString& convId) const {
     return {{QStringLiteral("pinned"), item.isPinned},
             {QStringLiteral("muted"), item.isMuted},
             {QStringLiteral("unread"), item.unreadCount > 0},
-            {QStringLiteral("labelId"), item.labelId}};
+            {QStringLiteral("labelId"), item.labelId},
+            {QStringLiteral("isGroup"), item.isGroup}};
 }
 
 bool ConversationModel::updateProfile(const QString& convId, const QString& name, const QString& avatarUrl, int memberCount) {

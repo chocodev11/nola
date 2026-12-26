@@ -7,6 +7,7 @@
 #include "platform/desktop_entry.h"
 #include "platform/desktop_notifications.h"
 #include "platform/multimedia_support.h"
+#include "platform/policy.h"
 #include "platform/render_profile.h"
 #include "platform/sound_engine.h"
 #include "platform/system_tray.h"
@@ -588,6 +589,8 @@ bool ZaloClient::startWithSystem() const {
 }
 
 void ZaloClient::setStartWithSystem(bool val) {
+    if (Platform::Policy::locked(Platform::PolicyKey::kAutostart))
+        val = Platform::Policy::value(Platform::PolicyKey::kAutostart).toBool();
 #ifdef Q_OS_WIN
     const QString command = QStringLiteral("\"%1\" --autostart")
                                 .arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));

@@ -46,6 +46,7 @@ ColumnLayout {
         title: I18n.t("Khởi động cùng hệ thống", "Start with the system")
         subtitle: I18n.t("Tự mở Nola khi đăng nhập máy tính",
                          "Open Nola automatically at sign-in")
+        locked: Policy.isLocked("Autostart")
         checked: ZaloClient.startWithSystem
         onToggled: function(value: bool): void { ZaloClient.startWithSystem = value; }
     }
@@ -81,8 +82,11 @@ ColumnLayout {
         objectName: "downloadFolderRow"
         title: I18n.t("Thư mục lưu tệp tải về", "Folder for downloaded files")
         subtitle: ZaloClient.downloadDirectory
+        locked: Policy.isLocked("DownloadFolder")
         ZButton {
+            objectName: "changeDownloadsButton"
             variant: "secondary"
+            enabled: !Policy.isLocked("DownloadFolder")
             text: I18n.t("Đổi…", "Change…")
             onClicked: downloadFolderPicker.open()
         }

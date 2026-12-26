@@ -8,6 +8,7 @@
 #include "platform/app_lock.h"
 #include "platform/desktop_notifications.h"
 #include "platform/notification_icon.h"
+#include "platform/notification_rules.h"
 #include "zalo_client_internal.h"
 #include "background_job.h"
 #include "bank_catalog.h"
@@ -280,7 +281,7 @@ void ZaloClient::syncReadPoints() {
 
 void ZaloClient::showMessageNotification(const QString& threadId, const QString& title, const QString& body) {
     Platform::DesktopNotifications::Request request;
-    const bool hide = m_antiPeeking || m_appLock->locked();
+    const bool hide = m_antiPeeking || m_appLock->locked() || !Platform::NotificationRules::instance()->preview();
     request.title = hide || title.isEmpty() ? QStringLiteral(ZALOS_APP_NAME) : title;
     request.body = hide ? L("Bạn có tin nhắn mới", "You have a new message") : Models::leftWhole(body, 200);
     request.category = QStringLiteral("im.received");

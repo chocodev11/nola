@@ -179,6 +179,12 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/storage_manager.cpp
     src/core/platform/app_settings.h
     src/core/platform/app_settings.cpp
+    src/core/platform/policy.h
+    src/core/platform/policy.cpp
+    src/core/platform/notification_rules.h
+    src/core/platform/notification_rules.cpp
+    src/core/platform/diagnostics.h
+    src/core/platform/diagnostics.cpp
     src/core/platform/window_frame.h
     src/core/platform/window_frame.cpp
     src/core/network/error_catalog.h
@@ -716,6 +722,10 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsTileFlow.qml
         src/qml/settings/SettingsRow.qml
         src/qml/settings/SettingsToggleRow.qml
+        src/qml/settings/SettingsPolicyNote.qml
+        src/qml/settings/SettingsQuietSection.qml
+        src/qml/settings/SettingsQuietChatsDialog.qml
+        src/qml/settings/SettingsDiagnosticsDialog.qml
         src/qml/settings/SettingsCustomizeSection.qml
         src/qml/settings/SettingsGroupCard.qml
         src/qml/settings/SettingsSegmentedOption.qml

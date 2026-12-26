@@ -1011,7 +1011,7 @@ Item {
                                 sourceComponent: TextEdit {
                                     id: selectEdit
                                     readOnly: true
-                                    selectByMouse: true
+                                    selectByMouse: Policy.allows("CopyTextAllowed")
                                     persistentSelection: false
                                     focus: true
                                     textFormat: msgRow.hasRichMarkup ? TextEdit.RichText : TextEdit.PlainText

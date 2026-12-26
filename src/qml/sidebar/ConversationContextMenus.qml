@@ -12,6 +12,7 @@ Item {
     property bool menuConvUnread: false
     property bool menuConvMarked: false
     property int menuConvLabelId: 0
+    property bool menuConvGroup: false
     property bool menuConvRevealed: false
     property int menuRevision: 0
     property string menuHitMsgId: ""
@@ -40,6 +41,7 @@ Item {
         menus.menuConvUnread = unread;
         menus.menuConvMarked = ZaloClient.isMarkedUnread(id);
         menus.menuConvLabelId = labelId;
+        menus.menuConvGroup = (ZaloClient.menuStateOf(id) as ConversationMenuState).isGroup;
         menus.menuConvRevealed = revealed;
         menus.menuConvSelectable = true;
         menus.menuRevision++;
@@ -54,6 +56,7 @@ Item {
         menus.menuConvUnread = state.unread;
         menus.menuConvMarked = ZaloClient.isMarkedUnread(id);
         menus.menuConvLabelId = state.labelId;
+        menus.menuConvGroup = state.isGroup;
         menus.menuConvRevealed = revealed;
         menus.menuConvSelectable = false;
         menus.menuRevision++;
@@ -132,7 +135,7 @@ Item {
                 onTriggered: { hitMenu.close(); ZaloClient.openForwardModal(menus.menuHitMsgId, menus.menuHitText); }
             }
             ZMenuRow {
-                visible: menus.menuHitText !== ""
+                visible: menus.menuHitText !== "" && Policy.allows("CopyTextAllowed")
                 icon: "copy"
                 label: I18n.t("Sao chép", "Copy")
                 onTriggered: { hitMenu.close(); ZaloClient.copyText(menus.menuHitText); }
@@ -364,6 +367,15 @@ Item {
                             else muteSubMenu.scheduleClose();
                         }
                     }
+                }
+                ZMenuRow {
+                    objectName: "mentionOnlyRow"
+                    icon: "mention"
+                    visible: menus.menuConvGroup && !menus.menuConvMuted
+                    checkable: true
+                    checked: NotificationRules.mentionOnlyChats.indexOf(menus.menuConvId) >= 0
+                    label: I18n.t("Chỉ báo khi nhắc tên", "Only notify on mentions")
+                    onTriggered: { NotificationRules.setMentionOnly(menus.menuConvId, !checked); convMenu.close(); }
                 }
                 ZMenuRow {
                     icon: "label"

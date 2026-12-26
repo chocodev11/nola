@@ -35,6 +35,7 @@
 #include "platform/avatar_image_provider.h"
 #include "platform/desktop_notifications.h"
 #include "platform/file_picker.h"
+#include "platform/notification_rules.h"
 #include "platform/render_profile.h"
 #include "platform/screenshot_service.h"
 #include "platform/shortcut_map.h"
@@ -806,8 +807,11 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
         const QString prevPhase = m_lastCallPhase;
         m_lastCallPhase = phase;
         if (phase == "incoming") {
-            m_sound->play("ringtone", m_selectedRingtone, true);
-            if (prevPhase != "incoming" && !m_windowVisible) emit windowActivationRequested(QString());
+            if (Platform::NotificationRules::instance()->allows(Platform::NotificationRules::Kind::Call,
+                                                               m_calls->peerUid())) {
+                m_sound->play("ringtone", m_selectedRingtone, true);
+                if (prevPhase != "incoming" && !m_windowVisible) emit windowActivationRequested(QString());
+            }
         } else if (phase == "outgoing") {
             m_sound->play("ringback", m_selectedRingback, true);
         } else {

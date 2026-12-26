@@ -108,6 +108,7 @@ RowLayout {
 
     ZIconButton {
         objectName: "filterStripSend"
+        visible: Policy.allows("MassSendAllowed")
         iconName: "send"
         iconSize: 15
         iconColor: Theme.zaloBlue

@@ -433,6 +433,17 @@ Rectangle {
         }
 
         RailButton {
+            id: quietButton
+            objectName: "quietRailButton"
+            visible: NotificationRules.quiet || NotificationRules.enabled
+            icon: "moon"
+            outline: true
+            tip: NotificationRules.quiet ? I18n.t("Đang yên lặng", "Quiet now") : I18n.t("Giờ yên lặng", "Quiet hours")
+            active: NotificationRules.quiet || quietMenu.opened
+            onClicked: quietMenu.toggle()
+        }
+
+        RailButton {
             objectName: "settingsRailButton"
             icon: "settings"
             tip: I18n.t("Cài đặt", "Settings")
@@ -490,6 +501,7 @@ Rectangle {
 
             ZMenuRow {
                 objectName: "labelMenuSend"
+                visible: Policy.allows("MassSendAllowed")
                 icon: "send"
                 label: I18n.t("Gửi tin cho cả thẻ", "Message everyone here")
                 onTriggered: {
@@ -741,6 +753,51 @@ Rectangle {
                                  ? 3
                                  : (ZaloClient.screenshot.captureDelaySeconds === 3 ? 5 : 0)
                 }
+        }
+    }
+
+    ZPopupMenu {
+        id: quietMenu
+        objectName: "quietMenu"
+        x: root.width + Theme.dp(6)
+        sideOffset: root.width + Theme.dp(6)
+        y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), quietButton.y - height / 2))
+
+        contentItem: ColumnLayout {
+            spacing: Theme.dp(2)
+
+            ZMenuRow {
+                objectName: "quietForHourRow"
+                visible: !NotificationRules.quiet
+                icon: "moon"
+                label: I18n.t("Bật yên lặng 1 giờ", "Quiet for 1 hour")
+                onTriggered: {
+                    quietMenu.close();
+                    NotificationRules.quietForAnHour();
+                }
+            }
+
+            ZMenuRow {
+                objectName: "quietResumeRow"
+                visible: NotificationRules.quiet
+                icon: "bell"
+                label: NotificationRules.scheduledNow
+                       ? I18n.t("Tắt yên lặng đến sáng mai", "Quiet off until tomorrow")
+                       : I18n.t("Tắt yên lặng", "Turn quiet off")
+                onTriggered: {
+                    quietMenu.close();
+                    NotificationRules.resume();
+                }
+            }
+
+            ZMenuRow {
+                icon: "settings"
+                label: I18n.t("Cài đặt giờ yên lặng", "Quiet hours settings")
+                onTriggered: {
+                    quietMenu.close();
+                    ZaloClient.openSettings("notifications");
+                }
+            }
         }
     }
 

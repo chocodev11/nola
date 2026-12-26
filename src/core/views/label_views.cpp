@@ -95,6 +95,7 @@ void ConversationMenuState::apply(const QVariantMap& map) {
     m_muted = map.value(QStringLiteral("muted")).toBool();
     m_unread = map.value(QStringLiteral("unread")).toBool();
     m_labelId = map.value(QStringLiteral("labelId")).toInt();
+    m_isGroup = map.value(QStringLiteral("isGroup")).toBool();
     emit changed();
 }
 

@@ -94,6 +94,18 @@ ColumnLayout {
             checked: ZaloClient.notifyWhileOpen
             onToggled: function(value: bool): void { ZaloClient.notifyWhileOpen = value; }
         }
+        SettingsToggleRow {
+            objectName: "notifyPreviewToggle"
+            grouped: true
+            title: I18n.t("Hiện tên và nội dung trong thông báo", "Show names and text in notifications")
+            locked: Policy.isLocked("NotificationPreview")
+            checked: NotificationRules.preview
+            onToggled: function(value: bool): void { NotificationRules.preview = value; }
+        }
+    }
+
+    SettingsQuietSection {
+        Layout.fillWidth: true
     }
 
     SettingsSectionTitle {

@@ -4,6 +4,7 @@
 #include "safe_network_access_manager.h"
 #include "fs/file_utils.h"
 #include "platform/app_settings.h"
+#include "platform/policy.h"
 #include "platform/risk_notice.h"
 #include "models/text_fold.h"
 
@@ -136,8 +137,26 @@ void UpdateController::loadStoredManifest() {
 }
 
 bool UpdateController::storedUpdateUsable() const {
-    return m_manifest && m_manifest->expires > now()
-           && compareVersions(m_manifest->version, m_config.currentVersion) > 0;
+    return m_manifest && m_manifest->expires > now() && offers(*m_manifest);
+}
+
+bool UpdateController::updateHeld(const QString& latest, bool disabled, const QString& pinned, int delayDays,
+                                  qint64 seenAtSec, qint64 nowSec) {
+    if (disabled) return true;
+    if (!pinned.isEmpty() && compareVersions(latest, pinned) > 0) return true;
+    return delayDays > 0 && nowSec - seenAtSec < qint64(delayDays) * 24 * 3600;
+}
+
+bool UpdateController::offers(const UpdateManifest& manifest) const {
+    using Platform::Policy;
+    namespace Key = Platform::PolicyKey;
+    if (compareVersions(manifest.version, m_config.currentVersion) <= 0) return false;
+    const Platform::AppSettings::Scope settings;
+    const bool seen = settings.value(QStringLiteral("updates/seenVersion")).toString() == manifest.version;
+    const qint64 seenAt = seen ? settings.value(QStringLiteral("updates/seenAt")).toLongLong() : now();
+    return !updateHeld(manifest.version, Policy::value(Key::kUpdatesDisabled).toBool(),
+                       Policy::value(Key::kUpdatePinnedVersion).toString(),
+                       Policy::value(Key::kUpdateDelayDays).toInt(), seenAt, now());
 }
 
 void UpdateController::bindEndpointSwitch(EndpointSwitch* endpoints) {
@@ -196,6 +215,8 @@ QString UpdateController::updateNotes() const {
 QString UpdateController::updateStatus() const {
     if (!updatesEnabled())
         return L("Bản này không tự kiểm tra bản cập nhật.", "This version doesn't check for updates.");
+    if (Platform::Policy::value(Platform::PolicyKey::kUpdatesDisabled).toBool())
+        return L("Tổ chức của bạn đã tắt cập nhật Nola.", "Your organisation has turned off Nola updates.");
     switch (m_state) {
     case State::Checking:
         return L("Đang kiểm tra bản cập nhật...", "Checking for updates...");
@@ -216,6 +237,9 @@ QString UpdateController::updateStatus() const {
     case State::UpToDate:
         return L("Bạn đang dùng phiên bản mới nhất (v", "You are on the latest version (v")
                + m_config.currentVersion + QStringLiteral(").");
+    case State::Held:
+        return L("Tổ chức của bạn đang giữ Nola ở phiên bản này.",
+                 "Your organisation is keeping Nola on this version.");
     case State::Downloading:
         return L("Đang tải bản cập nhật (%1%)...", "Downloading update (%1%)...")
             .arg(qRound(m_updateProgress * 100.0));
@@ -364,8 +388,14 @@ void UpdateController::finishCheck(UpdateError error) {
     Platform::AppSettings::setValue(QStringLiteral("updates/checkedVersion"), m_config.currentVersion);
     applyEndpoints();
     m_checked = true;
-    m_updateAvailable = compareVersions(m_manifest->version, m_config.currentVersion) > 0;
-    m_state = m_updateAvailable ? State::Available : State::UpToDate;
+    if (Platform::AppSettings::value(QStringLiteral("updates/seenVersion")).toString() != m_manifest->version) {
+        Platform::AppSettings::setValue(QStringLiteral("updates/seenVersion"), m_manifest->version);
+        Platform::AppSettings::setValue(QStringLiteral("updates/seenAt"), now());
+    }
+    m_updateAvailable = offers(*m_manifest);
+    if (m_updateAvailable) m_state = State::Available;
+    else if (compareVersions(m_manifest->version, m_config.currentVersion) > 0) m_state = State::Held;
+    else m_state = State::UpToDate;
     emit updateCheckChanged();
     handleUpdateFound();
 }

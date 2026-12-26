@@ -104,6 +104,8 @@ public:
     static QString whatsNewFor(const QString& lastRunVersion, const QString& currentVersion);
     static bool updateCheckDue(qint64 nowSec, qint64 lastSec, int hours, bool atStartup);
     static int compareVersions(const QString& a, const QString& b);
+    static bool updateHeld(const QString& latest, bool disabled, const QString& pinned, int delayDays,
+                           qint64 seenAtSec, qint64 nowSec);
 
     int updateCheckHours() const;
     bool autoInstallUpdates() const;
@@ -120,6 +122,7 @@ private:
         CheckFailed,
         Available,
         UpToDate,
+        Held,
         Downloading,
         Verifying,
         Installing,
@@ -139,6 +142,7 @@ private:
     QString manifestPath() const;
     void loadStoredManifest();
     bool storedUpdateUsable() const;
+    bool offers(const UpdateManifest& manifest) const;
     void applyEndpoints();
     void fetch(const QUrl& url, qint64 limit, int stallMs, int hop, Sink sink, Done done);
     UpdateError acceptManifest(const QByteArray& body, const QByteArray& signature, const QDateTime& serverTime);

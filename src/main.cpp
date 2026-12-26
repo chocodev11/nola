@@ -59,6 +59,7 @@
 #include "core/platform/middle_autoscroll.h"
 #include "core/platform/input_activity.h"
 #include "core/platform/app_lock.h"
+#include "core/platform/policy.h"
 #include "core/platform/dependency_report.h"
 #include "core/platform/memory_tuning.h"
 #include "core/platform/single_instance.h"
@@ -845,6 +846,7 @@ int main(int argc, char* argv[]) {
         Qt::DirectConnection);
 #endif
     QNetworkProxyFactory::setUseSystemConfiguration(true);
+    if (const auto proxy = Zalos::Core::Platform::Policy::proxy()) QNetworkProxy::setApplicationProxy(*proxy);
     QImageReader::setAllocationLimit(64);
     app.setApplicationVersion(QStringLiteral(ZALOS_APP_VERSION));
     app.setDesktopFileName(Zalos::Core::desktopFileId(QFile::exists(QStringLiteral("/.flatpak-info"))));
@@ -901,6 +903,14 @@ int main(int argc, char* argv[]) {
     auto themeManager = new Zalos::Core::Platform::ThemeManager(&app);
     const auto zaloClientOwner = std::make_unique<Zalos::Core::Network::ZaloClient>();
     auto* zaloClient = zaloClientOwner.get();
+    if (!diagnosticRun) {
+        using Zalos::Core::Platform::Policy;
+        namespace PolicyKey = Zalos::Core::Platform::PolicyKey;
+        if (const QString folder = Policy::downloadFolder(); !folder.isEmpty()) QDir().mkpath(folder);
+        if (Policy::locked(PolicyKey::kAutostart)
+            && zaloClient->startWithSystem() != Policy::value(PolicyKey::kAutostart).toBool())
+            zaloClient->setStartWithSystem(Policy::value(PolicyKey::kAutostart).toBool());
+    }
     const auto backupEngine = std::make_unique<Zalos::Core::Backup::BackupEngine>();
     wireBackup(backupEngine.get(), zaloClient);
     QObject::connect(&inputActivity, &Zalos::Core::Platform::InputActivity::activity, zaloClient,

@@ -1899,7 +1899,7 @@ Rectangle {
                         }
                     }
                     ZMenuRow {
-                        visible: pinItemMenu.topicTitle !== ""
+                        visible: pinItemMenu.topicTitle !== "" && Policy.allows("CopyTextAllowed")
                         icon: "copy"
                         label: I18n.t("Sao chép", "Copy")
                         onTriggered: {
