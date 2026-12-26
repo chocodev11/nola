@@ -3,6 +3,20 @@
 #include "test_support_loopback.h"
 #include "core/models/message_search_model.h"
 
+#include <QDesktopServices>
+#include <QLibrary>
+#include <QPdfWriter>
+
+class OpenedFiles : public QObject {
+    Q_OBJECT
+
+public:
+    QList<QUrl> urls;
+
+public slots:
+    void open(const QUrl& url) { urls << url; }
+};
+
 class TestSystemChatMessages : public QObject {
     Q_OBJECT
 
@@ -1340,6 +1354,97 @@ private slots:
         const auto parsedQuote = client.toMessageItemForTesting(quotedPhonePhoto, false);
         QVERIFY(!parsedQuote.quoteText.contains(QStringLiteral("/storage/emulated")));
         QVERIFY(parsedQuote.quoteText == QStringLiteral("[Hình ảnh]") || parsedQuote.quoteText == QStringLiteral("[Photo]"));
+    }
+
+    void testPdfCardOpensTheViewer() {
+        if (!QLibrary(QStringLiteral("pdfium")).load()) QSKIP("PDFium is not installed");
+        QTemporaryDir downloads;
+        const QDir sources(Zalos::Core::Platform::StorageManager::privateTempDir());
+        const QString pdfPath = sources.filePath(QStringLiteral("hop-dong.pdf"));
+        const QString textPath = sources.filePath(QStringLiteral("ghi-chu.txt"));
+        {
+            QPdfWriter writer(pdfPath);
+            QPainter painter(&writer);
+            painter.drawText(200, 200, QStringLiteral("Hợp đồng mẫu"));
+        }
+        QFile note(textPath);
+        QVERIFY(note.open(QIODevice::WriteOnly));
+        note.write("fixture");
+        note.close();
+
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-pdf"), QStringLiteral("Fixture PDF"), QString());
+        client.setDownloadDirectory(downloads.path());
+        const auto restore = qScopeGuard([&client] { client.setDownloadDirectory(QString()); });
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto fileMessage = [now](const QString& id, const QString& path, int age) {
+            MessageItem m;
+            m.id = id;
+            m.cliMsgId = id;
+            m.ts = now - age;
+            m.messageType = QStringLiteral("file");
+            m.text = QFileInfo(path).fileName();
+            m.href = QUrl::fromLocalFile(path).toString();
+            m.senderId = QStringLiteral("u-pdf");
+            return m;
+        };
+        client.selectConversation(QStringLiteral("u-pdf"), QStringLiteral("Fixture PDF"), QString());
+        client.messageModel()->mergeMessages(QStringLiteral("u-pdf"),
+                                             {fileMessage("99901", pdfPath, 2000), fileMessage("99902", textPath, 1000)});
+
+        OpenedFiles opened;
+        QDesktopServices::setUrlHandler(QStringLiteral("file"), &opened, "open");
+        const auto unhandle = qScopeGuard([] { QDesktopServices::unsetUrlHandler(QStringLiteral("file")); });
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1100, 700);
+        TestSupport::waitForUiSettled(window, 800);
+
+        const auto card = [window](const QString& name) -> QQuickItem* {
+            QList<QQuickItem*> cards;
+            findVisual(window->contentItem(), QStringLiteral("chatFileCard"), cards);
+            for (QQuickItem* item : cards) {
+                if (item->property("text").toString() == name) return item;
+            }
+            return nullptr;
+        };
+        const auto click = [window](QQuickItem* item, const QPointF& at) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, item->mapToScene(at).toPoint());
+        };
+        const auto viewer = [window] { return findVisible(window->contentItem(), QStringLiteral("pdfViewer")); };
+        const auto pageLabel = [window] { return findVisible(window->contentItem(), QStringLiteral("pdfPageLabel")); };
+
+        QTRY_VERIFY(card("hop-dong.pdf") && card("ghi-chu.txt"));
+        click(card("hop-dong.pdf"), QPointF(20, card("hop-dong.pdf")->height() / 2));
+        QTRY_VERIFY_WITH_TIMEOUT(pageLabel(), 20000);
+        QCOMPARE(pageLabel()->property("text").toString(), QStringLiteral("1 / 1"));
+        QVERIFY(opened.urls.isEmpty());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!viewer());
+
+        QTRY_VERIFY(findVisible(card("hop-dong.pdf"), QStringLiteral("fileOpenButton")));
+        QQuickItem* other = findVisible(card("hop-dong.pdf"), QStringLiteral("fileOpenButton"));
+        click(other, QPointF(other->width() / 2, other->height() / 2));
+        QTRY_COMPARE(opened.urls.size(), 1);
+        QVERIFY(opened.urls.last().toLocalFile().endsWith(QStringLiteral(".pdf")));
+        QVERIFY(!viewer());
+
+        click(card("ghi-chu.txt"), QPointF(20, card("ghi-chu.txt")->height() / 2));
+        QTRY_COMPARE(opened.urls.size(), 2);
+        QVERIFY(opened.urls.last().toLocalFile().endsWith(QStringLiteral(".txt")));
+        QVERIFY(!viewer());
     }
 };
 

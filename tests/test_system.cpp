@@ -1,4 +1,5 @@
 #include "test_system_support.h"
+#include "core/helper_main.h"
 #include <cstring>
 #include <vector>
 #include <QStringList>
@@ -15,6 +16,7 @@ int runPlatformTests(int argc, char** argv);
 int runCloudBackupTests(int argc, char** argv);
 
 int main(int argc, char** argv) {
+    if (Zalos::Core::isHelperRun(argc, argv)) return Zalos::Core::helperMain(argc, argv);
     QString suite;
     int shard = 0;
     int shards = 1;
