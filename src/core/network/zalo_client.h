@@ -863,6 +863,7 @@ public:
     Q_INVOKABLE void selectConversation(const QString& id, const QString& name, const QString& avatar);
     Q_INVOKABLE void setDraft(const QString& convId, const QString& text);
     Q_INVOKABLE QString draftFor(const QString& convId) const;
+    Q_INVOKABLE void restoreDraftMentions(const QString& convId);
     Q_INVOKABLE void sendMessage(const QString& text);
     Q_INVOKABLE void resendFailedText(const QString& localId, const QString& text);
     Q_INVOKABLE void sendAttachment(const QString& type, const QString& name, const QString& url);

@@ -178,35 +178,6 @@ QVariantList ChatComposerView::quickMatches(const QString& query, int limit) con
     return out;
 }
 
-void ChatComposerView::addMentionPick(const QString& uid, const QString& label) {
-    m_mentionPicks.append(MentionPick{uid, label});
-}
-
-void ChatComposerView::clearMentionPicks() {
-    m_mentionPicks.clear();
-}
-
-QVariantList ChatComposerView::collectMentions(const QString& text) const {
-    QVariantList out;
-    QList<qsizetype> used;
-    for (const MentionPick& pick : m_mentionPicks) {
-        qsizetype from = 0;
-        while (true) {
-            const qsizetype pos = text.indexOf(pick.label, from);
-            if (pos < 0) break;
-            if (!used.contains(pos)) {
-                used.append(pos);
-                out.append(QVariantMap{{QStringLiteral("uid"), pick.uid},
-                                       {QStringLiteral("pos"), int(pos)},
-                                       {QStringLiteral("len"), int(pick.label.size())}});
-                break;
-            }
-            from = pos + 1;
-        }
-    }
-    return out;
-}
-
 bool ChatComposerView::hasDigitRun(const QString& text, int count) const {
     int run = 0;
     for (const QChar c : text) {

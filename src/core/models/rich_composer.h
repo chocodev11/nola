@@ -2,6 +2,8 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include "mention_tracker.h"
+
 #include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
@@ -41,6 +43,11 @@ public:
     Q_INVOKABLE bool sendsOnKey(int key, int modifiers) const;
     void setCtrlEnterSends(bool enabled);
 
+    Q_INVOKABLE int plainLength() const;
+    Q_INVOKABLE void insertMention(const QString& uid, const QString& name, int start, int end);
+    Q_INVOKABLE QVariantList mentionsFor(const QString& text) const;
+    void setMentions(const QVariantList& mentions);
+
     static QVariantList exportStyles(const QTextDocument* document);
     static void applyStyles(QTextDocument* document, const QVariantList& styles);
 
@@ -52,11 +59,24 @@ signals:
     void limitExceeded();
 
 private:
+    struct MentionState {
+        int undoSteps{0};
+        size_t textHash{0};
+        QList<MentionTracker::Tag> tags;
+    };
+
     QTextDocument* document() const { return m_document.data(); }
     void onContentsChange(int position, int removed, int added);
+    void trackMentions(int position, int removed, int added);
+    void noteMentionState(const QString& text);
 
     QPointer<QTextDocument> m_document;
     QPointer<QObject> m_item;
+    MentionTracker m_mentions;
+    QList<MentionState> m_mentionHistory;
+    QVariantList m_pendingMentions;
+    int m_undoSteps{0};
+    bool m_newCommand{false};
     QVariantMap m_active;
     QString m_flushedPreedit;
     QElapsedTimer m_flushedTimer;

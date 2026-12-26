@@ -1,6 +1,7 @@
 #include "epoch_time.h"
 #include "call/call_bridge.h"
 #include "models/message_splitter.h"
+#include "models/rich_composer.h"
 #include "network/hidden_chats.h"
 #include "network/message_scheduler.h"
 #include "network/zalo_api_client.h"
@@ -379,12 +380,23 @@ void ZaloClient::setDraft(const QString& convId, const QString& text) {
         return;
     }
     const QString clean = text.trimmed().isEmpty() || !composerLockReasonFor(convId).isEmpty() ? QString() : text;
+    if (!m_myUid.isEmpty()) {
+        const QVariantList tags = m_composer->mentionsFor(clean);
+        Platform::AppSettings::Scope tagSettings(QStringLiteral("draftMentions/") + m_myUid);
+        if (tags.isEmpty()) tagSettings.remove(convId);
+        else tagSettings.setValue(convId, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(tags)).toJson(QJsonDocument::Compact)));
+    }
     if (m_conversationModel->draft(convId) == clean) return;
     m_conversationModel->setDraft(convId, clean);
     if (m_myUid.isEmpty()) return;
     Platform::AppSettings::Scope settings(QStringLiteral("drafts/") + m_myUid);
     if (clean.isEmpty()) settings.remove(convId);
     else settings.setValue(convId, clean);
+}
+
+void ZaloClient::restoreDraftMentions(const QString& convId) {
+    const Platform::AppSettings::Scope settings(QStringLiteral("draftMentions/") + m_myUid);
+    m_composer->setMentions(QJsonDocument::fromJson(settings.value(convId).toString().toUtf8()).array().toVariantList());
 }
 
 void ZaloClient::dropLockedDraft(const QString& convId) {
