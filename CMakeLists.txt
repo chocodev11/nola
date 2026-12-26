@@ -243,6 +243,16 @@ set(ZALOS_COMMON_SOURCES
     src/core/backup/s3_store.cpp
     src/core/backup/store_http.h
     src/core/backup/store_http.cpp
+    src/core/backup/folder_store.h
+    src/core/backup/folder_store.cpp
+    src/core/backup/oauth_loopback.h
+    src/core/backup/oauth_loopback.cpp
+    src/core/backup/cloud_store.h
+    src/core/backup/cloud_store.cpp
+    src/core/backup/drive_store.h
+    src/core/backup/drive_store.cpp
+    src/core/backup/onedrive_store.h
+    src/core/backup/onedrive_store.cpp
     src/core/models/list_diff.h
     src/core/models/conversation_model.h
     src/core/models/conversation_model.cpp
@@ -1110,6 +1120,7 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_ws_codec NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)
     zalos_add_unit_test(test_realtime_socket NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)
     zalos_add_unit_test(test_s3_store NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network)
+    zalos_add_unit_test(test_cloud_store NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network)
     zalos_add_unit_test(test_s3_minio NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network)
     add_executable(test_sqlite_db tests/test_sqlite_db.cpp)
     target_link_libraries(test_sqlite_db PRIVATE zalos_core_common Qt6::Core Qt6::Test)
