@@ -9,7 +9,7 @@
   "ScreenRecordingAllowed": false,
   "CopyTextAllowed": true,
   "MassSendAllowed": false,
-  "MultipleAccountsAllowed": true,
+  "MultipleAccountsAllowed": false,
   "DownloadFolder": "/srv/nola-downloads",
   "Proxy": "http://proxy.example:3128",
   "BackupStoreKinds": "s3",
