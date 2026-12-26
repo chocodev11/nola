@@ -288,6 +288,17 @@ private slots:
 
         QVERIFY(ui.click("cloudPrimaryButton"));
         QTRY_VERIFY(ui.isOpen("cloudSetupDialog"));
+        QTRY_COMPARE(ui.focusName(), QStringLiteral("cloudPlaceFolder"));
+        for (const char* tile : {"cloudPlaceDrive", "cloudPlaceOneDrive", "cloudPlaceS3"}) QVERIFY(ui.item(tile));
+        ui.shot("setup_place");
+        QVERIFY(ui.click("cloudPlaceDrive"));
+        if (!computer.engine->googleReady()) {
+            QTRY_VERIFY(ui.item("cloudNoSignIn"));
+            QVERIFY(!ui.item("cloudSignInButton"));
+            ui.shot("setup_drive_unavailable");
+        }
+        QVERIFY(ui.click("cloudBackButton"));
+        QVERIFY(ui.click("cloudPlaceS3"));
         QTRY_COMPARE(ui.focusName(), QStringLiteral("cloudEndpointInput"));
         ui.shot("setup_store_empty");
         for (const char* next : {"cloudBucketInput", "cloudRegionInput", "cloudPrefixInput", "cloudAccessKeyInput",
@@ -603,6 +614,49 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(confirm, "close"));
     }
 
+    void testCloudBackupFolderThenMove() {
+        StorageServer server;
+        QTemporaryDir place;
+        Computer computer;
+        computer.fill();
+        computer.engine->sessionChanged(true, kOwner);
+        QTRY_VERIFY(!computer.engine->busy());
+        Screen ui;
+        ui.open();
+        ui.showCard();
+        QVERIFY(ui.click("cloudPrimaryButton"));
+        QVERIFY(ui.click("cloudPlaceFolder"));
+        ui.type("cloudFolderInput", place.filePath("Nola backup"));
+        ui.shot("setup_folder");
+        QVERIFY(ui.click("cloudContinueButton"));
+        WAIT_STATE(computer, State::NeedsPassphrase);
+        QTRY_VERIFY(ui.item("cloudPassphraseInput"));
+        ui.type("cloudPassphraseInput", kPassphrase);
+        ui.type("cloudPassphraseRepeatInput", kPassphrase);
+        QVERIFY(ui.click("cloudCreateButton"));
+        QTRY_VERIFY_WITH_TIMEOUT(ui.item("cloudRecoveryKey"), 20000);
+        QVERIFY(ui.click("cloudStoredBox"));
+        QVERIFY(ui.click("cloudRecoveryDoneButton"));
+        QTRY_VERIFY_WITH_TIMEOUT(computer.engine->lastSuccessTime() > 0, 20000);
+        QTRY_VERIFY(!ui.popup("cloudSetupDialog"));
+        ui.showCard();
+        QVERIFY(ui.text("cloudPlace").contains(QStringLiteral("Nola backup")));
+        ui.shot("card_folder");
+
+        QVERIFY(ui.click("cloudMoveButton"));
+        QTRY_VERIFY(ui.isOpen("cloudSetupDialog"));
+        ui.shot("move_place");
+        QVERIFY(ui.click("cloudPlaceS3"));
+        fillStore(ui, server);
+        QVERIFY(ui.click("cloudContinueButton"));
+        QTRY_VERIFY_WITH_TIMEOUT(ui.item("cloudMovedText"), 20000);
+        QCOMPARE(computer.engine->kind(), QStringLiteral("s3"));
+        QVERIFY(!server.objects.isEmpty());
+        ui.shot("move_done");
+        QVERIFY(ui.click("cloudDoneButton"));
+        QTRY_VERIFY(!ui.popup("cloudSetupDialog"));
+    }
+
     void testCloudBackupLostKey() {
         StorageServer server;
         Computer first;
@@ -642,6 +696,7 @@ private slots:
         ui.open(QStringLiteral("en"));
         QTRY_COMPARE(ui.text("cloudHeadline"), QStringLiteral("Backup is off"));
         QVERIFY(ui.click("cloudPrimaryButton"));
+        QVERIFY(ui.click("cloudPlaceS3"));
         fillStore(ui, server);
         QVERIFY(ui.click("cloudTestButton"));
         QTRY_VERIFY_WITH_TIMEOUT(ui.item("cloudTestPassed"), 20000);

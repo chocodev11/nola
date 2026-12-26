@@ -48,7 +48,8 @@ Item {
         if (!CloudBackup.keyringAvailable && !host.unlockAsked
             && (host.backupState === CloudBackup.NeedsCredentials || host.backupState === CloudBackup.Locked)) {
             host.unlockAsked = true;
-            host.openSetup(host.backupState === CloudBackup.Locked ? "unlock" : "secret");
+            host.openSetup(host.backupState === CloudBackup.Locked ? "unlock"
+                           : (CloudBackup.kind === "drive" || CloudBackup.kind === "onedrive" ? "cloud" : "secret"));
         } else if (host.backupState === CloudBackup.NeedsConfirmation && !host.lossAsked) {
             host.lossAsked = true;
             lossDialog.open();
@@ -241,6 +242,18 @@ Item {
             text: I18n.t("Tin mới sẽ không được sao lưu nữa và máy quên thông tin kho. Dữ liệu đã tải lên vẫn nằm trên kho. Muốn bật lại, bạn cần thông tin kho và cụm mật khẩu.",
                          "New messages are no longer backed up and this computer forgets the storage. Uploaded data stays there. To turn it on again you need the storage details and passphrase.")
         }
+        ZText {
+            objectName: "cloudRevokeNote"
+            Layout.fillWidth: true
+            visible: CloudBackup.kind === "drive" || CloudBackup.kind === "onedrive"
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: CloudBackup.kind === "drive"
+                ? I18n.t("Nola cũng nhờ Google gỡ quyền truy cập, nên máy khác dùng cùng tài khoản phải đăng nhập lại. Bạn xem và gỡ quyền tại myaccount.google.com/permissions.",
+                         "Nola also asks Google to remove its access, so other computers on the same account have to sign in again. You can check and remove access at myaccount.google.com/permissions.")
+                : I18n.t("Microsoft không cho Nola tự gỡ quyền. Muốn gỡ, hãy vào account.live.com/consent/Manage (tài khoản cá nhân) hoặc myapps.microsoft.com (tài khoản cơ quan).",
+                         "Microsoft gives Nola no way to remove its own access. To remove it, go to account.live.com/consent/Manage (personal account) or myapps.microsoft.com (work account).")
+        }
     }
 
     ZConfirmDialog {
@@ -258,6 +271,14 @@ Item {
             wrapMode: Text.Wrap
             text: I18n.t("Bản sao lưu do máy này tải lên sẽ bị xóa khỏi kho và sao lưu được tắt. Tin nhắn trên máy không bị ảnh hưởng. Bản sao lưu của máy khác và khóa của nó vẫn còn trên kho.",
                          "The backup uploaded by this computer is removed from storage and backup is turned off. Messages here are not touched. Other computers' backups and the key stay in storage.")
+        }
+        ZText {
+            objectName: "cloudDeleteRecycles"
+            Layout.fillWidth: true
+            visible: CloudBackup.recycles
+            wrapMode: Text.Wrap
+            text: I18n.t("Với OneDrive cá nhân, tệp đã xóa còn nằm trong Thùng rác của OneDrive một thời gian.",
+                         "With a personal OneDrive, deleted files stay in the OneDrive recycle bin for a while.")
         }
         ZCheckBox {
             id: deleteAck

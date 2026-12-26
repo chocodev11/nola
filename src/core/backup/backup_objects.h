@@ -29,6 +29,12 @@ enum class Cause {
     NewerFormat,
     Conflict,
     NothingFound,
+    NoFolder,
+    ReadOnly,
+    OtherBackup,
+    SignInDenied,
+    SignInTimedOut,
+    SignInFailed,
 };
 
 struct Status {

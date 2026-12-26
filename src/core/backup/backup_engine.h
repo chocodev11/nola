@@ -3,11 +3,13 @@
 #include "backup_media.h"
 #include "backup_restore.h"
 #include "backup_run.h"
+#include "oauth_loopback.h"
 #include "s3_store.h"
 
 #include <QHash>
 #include <QMutex>
 #include <QObject>
+#include <QPointer>
 #include <QThread>
 #include <QTimer>
 #include <QVariantMap>
@@ -23,6 +25,20 @@ class ZaloOfflineStore;
 }
 
 namespace Zalos::Core::Backup {
+
+struct CloudApps {
+    CloudApp google;
+    CloudApp microsoft;
+
+    const CloudApp& of(const QString& kind) const { return kind == kStoreDrive ? google : microsoft; }
+};
+
+struct StoreTarget {
+    StoreSettings settings;
+    QString secret;
+    std::shared_ptr<CloudSession> session;
+    QByteArray proxy;
+};
 
 class BackupEngine : public QObject {
     Q_OBJECT
@@ -48,6 +64,15 @@ class BackupEngine : public QObject {
     Q_PROPERTY(QString prefix READ prefix NOTIFY changed FINAL)
     Q_PROPERTY(QString accessKey READ accessKey NOTIFY changed FINAL)
     Q_PROPERTY(bool pathStyle READ pathStyle NOTIFY changed FINAL)
+    Q_PROPERTY(QString kind READ kind NOTIFY changed FINAL)
+    Q_PROPERTY(QString folder READ folder NOTIFY changed FINAL)
+    Q_PROPERTY(QString accountName READ accountName NOTIFY changed FINAL)
+    Q_PROPERTY(bool recycles READ recycles NOTIFY changed FINAL)
+    Q_PROPERTY(QStringList allowedKinds READ allowedKinds NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList syncFolders READ syncFolders NOTIFY changed FINAL)
+    Q_PROPERTY(bool signingIn READ signingIn NOTIFY changed FINAL)
+    Q_PROPERTY(bool googleReady READ googleReady NOTIFY changed FINAL)
+    Q_PROPERTY(bool microsoftReady READ microsoftReady NOTIFY changed FINAL)
 
 public:
     enum class State {
@@ -65,6 +90,8 @@ public:
         Working,
         BackingUp,
         Restoring,
+        Moving,
+        NotAllowed,
     };
     Q_ENUM(State)
 
@@ -78,7 +105,7 @@ public:
         Offline::MediaArchive* archive{nullptr};
     };
 
-    using StoreFactory = std::function<std::unique_ptr<BlobStore>(const S3Config& config, const QString& account,
+    using StoreFactory = std::function<std::unique_ptr<BlobStore>(const StoreTarget& target, const QString& account,
                                                                   std::function<bool()> cancelled)>;
 
     explicit BackupEngine(QObject* parent = nullptr);
@@ -114,6 +141,16 @@ public:
     QString prefix() const { return m_info.store.prefix; }
     QString accessKey() const { return m_info.store.accessKey; }
     bool pathStyle() const { return m_info.store.pathStyle; }
+    QString kind() const { return m_info.configured ? m_info.store.kind : QString(); }
+    QString folder() const;
+    QString accountName() const { return m_info.store.account; }
+    bool recycles() const { return m_info.store.recycles; }
+    QStringList allowedKinds() const { return m_allowedKinds; }
+    void setAllowedKinds(const QStringList& kinds);
+    QVariantList syncFolders() const { return m_syncFolders; }
+    bool signingIn() const { return !m_signIn.isNull(); }
+    bool googleReady() const { return !m_apps.google.clientId.isEmpty(); }
+    bool microsoftReady() const { return !m_apps.microsoft.clientId.isEmpty(); }
 
     Q_INVOKABLE void testConnection(const QVariantMap& config);
     Q_INVOKABLE void setupStore(const QVariantMap& config);
@@ -128,9 +165,17 @@ public:
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void disconnectStore();
     Q_INVOKABLE void deleteRemoteBackup(bool confirmed);
+    Q_INVOKABLE void moveStore(const QVariantMap& config);
+    Q_INVOKABLE void signIn(const QString& kind, bool move);
+    Q_INVOKABLE void lookForFolders();
+    Q_INVOKABLE QString proposedFolder(const QUrl& url) const;
 
     void setDirectoryForTesting(const QString& directory) { m_directory = directory; }
     void setStoreFactoryForTesting(StoreFactory factory) { m_factory = std::move(factory); }
+    void setCloudForTesting(const CloudApps& apps, OAuthLoopback::Browser browser) {
+        m_apps = apps;
+        m_browser = std::move(browser);
+    }
     void setPassphraseCostForTesting(PassphraseCost cost) { m_cost = cost; }
     void setSliceRowsForTesting(int rows) { m_sliceRows = rows; }
     void setMediaLimitsForTesting(qint64 maxBytes, qint64 budgetMs) {
@@ -159,6 +204,7 @@ private:
         AccountState state;
         SecretKey master;
         QString secret;
+        std::shared_ptr<CloudSession> session;
         PendingKey pending;
         std::atomic<bool> gone{false};
     };
@@ -175,6 +221,7 @@ private:
         std::optional<bool> keyring;
         std::optional<bool> versioning;
         QString recovery;
+        QString kind;
         RunResult run;
         PollResult poll;
         RestoreResult restored;
@@ -190,12 +237,28 @@ private:
     using Done = std::function<void(const Outcome& outcome)>;
 
     static StoreSettings settingsFrom(const QVariantMap& config);
-    void post(const QString& endpoint, Work work, Done done);
-    void start(const QString& operation, const QString& endpoint, Work work, Done done);
+    static std::unique_ptr<BlobStore> openFor(Account& account, const StoreSettings& settings, const QString& secret,
+                                              const CloudApps& apps, const QByteArray& proxy, const StoreFactory& factory,
+                                              const std::function<bool()>& cancelled);
+    static std::unique_ptr<BlobStore> prepareStore(const Job& job, Outcome& outcome, StoreSettings& settings,
+                                                   const QString& secret);
+    static void adoptStore(const Job& job, Outcome& outcome, const StoreSettings& settings, const QString& secret);
+    static void connectStore(const Job& job, Outcome& outcome, const StoreSettings& settings, const QString& secret);
+    static void moveData(const Job& job, Outcome& outcome, const StoreSettings& settings, const QString& secret,
+                         const std::function<void(double)>& progress);
+    static void keepRotatedToken(Account& account);
+    QUrl serviceUrl(const StoreSettings& settings) const;
+    std::function<void(double)> progressReporter();
+    void storeSet(const Outcome& outcome);
+    void storeMoved(const Outcome& outcome);
+    void signedIn(OAuthLoopback* flow, OAuthLoopback::Outcome result, const QString& kind, bool move);
+    bool allowed(const QString& kind, const QString& operation);
+    void post(const QUrl& service, Work work, Done done);
+    void start(const QString& operation, const QUrl& service, Work work, Done done);
     bool available(const QString& operation, bool unlocked);
     void attach(const QString& uid);
     void detach();
-    void report(const QString& operation, const Status& status);
+    void report(const QString& operation, const Status& status, const QString& kind = {});
     void adopt(const Outcome& outcome);
     void ensureTracking();
     void tick();
@@ -207,7 +270,7 @@ private:
     void mergeNextSlice();
     void finishRestore(const Status& status);
     void cleanTemp();
-    QString message(const Status& status, bool retried = false) const;
+    QString message(const Status& status, bool retried = false, const QString& kind = {}) const;
     QString localized(const char* vi, const char* en) const;
     QString baseDirectory() const;
     QString fetchDirectory() const;
@@ -216,6 +279,11 @@ private:
     Host m_host;
     QString m_directory;
     StoreFactory m_factory;
+    CloudApps m_apps;
+    OAuthLoopback::Browser m_browser;
+    QPointer<OAuthLoopback> m_signIn;
+    QStringList m_allowedKinds;
+    QVariantList m_syncFolders;
     PassphraseCost m_cost;
     QThread m_thread;
     QObject* m_worker{nullptr};

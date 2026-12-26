@@ -901,6 +901,15 @@ if(NOT "${ZALOS_UPDATE_PUBLIC_KEY}${ZALOS_UPDATE_MANIFEST_URL}" STREQUAL "")
 endif()
 target_compile_definitions(zalos_app PRIVATE ZALOS_UPDATE_PUBLIC_KEY="${ZALOS_UPDATE_PUBLIC_KEY}"
     ZALOS_UPDATE_MANIFEST_URL="${ZALOS_UPDATE_MANIFEST_URL}")
+set(ZALOS_GOOGLE_CLIENT_ID "$ENV{ZALOS_GOOGLE_CLIENT_ID}" CACHE STRING
+    "Google desktop client id for signing in to Drive backups (empty: Drive through its synced folder only)")
+set(ZALOS_GOOGLE_CLIENT_SECRET "$ENV{ZALOS_GOOGLE_CLIENT_SECRET}" CACHE STRING
+    "Secret of that Google desktop client, which Google does not treat as confidential")
+set(ZALOS_MICROSOFT_CLIENT_ID "$ENV{ZALOS_MICROSOFT_CLIENT_ID}" CACHE STRING
+    "Microsoft application id for signing in to OneDrive backups (empty: OneDrive through its synced folder only)")
+target_compile_definitions(zalos_app PRIVATE ZALOS_GOOGLE_CLIENT_ID="${ZALOS_GOOGLE_CLIENT_ID}"
+    ZALOS_GOOGLE_CLIENT_SECRET="${ZALOS_GOOGLE_CLIENT_SECRET}"
+    ZALOS_MICROSOFT_CLIENT_ID="${ZALOS_MICROSOFT_CLIENT_ID}")
 if(BUILD_TESTING AND ZALOS_WITH_CALLS)
     target_compile_definitions(zalos_app PUBLIC ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
 endif()

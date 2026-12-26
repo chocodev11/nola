@@ -7,7 +7,10 @@ import Zalos
 SettingsCloudBackupDialog {
     id: root
     objectName: "cloudSetupDialog"
-    property string step: "store"
+    property string step: "place"
+    property string service: ""
+    property bool moving: false
+    property bool picked: false
     property string recoveryKey: ""
     property string problem: ""
     property bool testPassed: false
@@ -16,11 +19,19 @@ SettingsCloudBackupDialog {
     signal recoveryDone()
 
     readonly property bool busy: CloudBackup.busy
-    readonly property bool secretKept: CloudBackup.bucket !== "" && CloudBackup.state !== CloudBackup.NeedsCredentials
+    readonly property bool secretKept: CloudBackup.kind === "s3" && CloudBackup.state !== CloudBackup.NeedsCredentials
+    readonly property bool signInReady: root.service === "drive" ? CloudBackup.googleReady : CloudBackup.microsoftReady
+    readonly property string serviceName: root.service === "drive" ? "Google Drive" : "OneDrive"
     readonly property bool plainHttp: TextUtils.startsWith(TextUtils.trimmed(endpointInput.text), "http://")
 
     title: {
         switch (root.step) {
+        case "place":
+            return root.moving ? I18n.t("Chuyển sang nơi khác", "Move to another place")
+                               : I18n.t("Chọn nơi sao lưu", "Choose where to back up");
+        case "folder": return I18n.t("Chọn thư mục sao lưu", "Choose the backup folder");
+        case "cloud": return root.serviceName;
+        case "moved": return I18n.t("Đã chuyển sang nơi mới", "Moved to the new place");
         case "store": return I18n.t("Thông tin kho lưu trữ", "Storage details");
         case "secret": return I18n.t("Mở lại sao lưu", "Resume backup");
         case "create": return I18n.t("Tạo cụm mật khẩu", "Create a passphrase");
@@ -39,8 +50,14 @@ SettingsCloudBackupDialog {
     }
     onRecoveryKeyChanged: if (root.recoveryKey !== "") root.step = "recovery"
     onOpened: root.focusStep()
+    onClosed: if (CloudBackup.signingIn) CloudBackup.cancel()
 
     function begin(wanted: string): void {
+        root.moving = wanted === "move";
+        root.picked = false;
+        root.service = CloudBackup.kind === "drive" || CloudBackup.kind === "onedrive" ? CloudBackup.kind : "";
+        folderInput.text = CloudBackup.folder;
+        CloudBackup.lookForFolders();
         endpointInput.text = CloudBackup.endpoint;
         bucketInput.text = CloudBackup.bucket;
         regionInput.text = CloudBackup.region;
@@ -48,12 +65,16 @@ SettingsCloudBackupDialog {
         accessInput.text = CloudBackup.accessKey;
         pathStyleBox.checked = CloudBackup.bucket === "" || CloudBackup.pathStyle;
         plainHttpBox.checked = root.plainHttp;
-        root.step = root.recoveryKey !== "" ? "recovery" : wanted;
+        root.step = root.recoveryKey !== "" ? "recovery" : (root.moving ? "place" : wanted);
         root.open();
     }
 
     function focusStep(): void {
         switch (root.step) {
+        case "place": folderTile.forceActiveFocus(); break;
+        case "folder": folderInput.forceActiveFocus(); break;
+        case "cloud": signInButton.forceActiveFocus(); break;
+        case "moved": doneButton.forceActiveFocus(); break;
         case "store": endpointInput.forceActiveFocus(); break;
         case "secret": secretAgainInput.forceActiveFocus(); break;
         case "create": passphraseFields.focusFirst(); break;
@@ -106,6 +127,7 @@ SettingsCloudBackupDialog {
 
     function storeConfig(secret: string): var {
         return {
+            "kind": "s3",
             "endpoint": root.endpointText(),
             "region": TextUtils.trimmed(regionInput.text) === "" ? "us-east-1" : TextUtils.trimmed(regionInput.text),
             "bucket": TextUtils.trimmed(bucketInput.text),
@@ -132,7 +154,25 @@ SettingsCloudBackupDialog {
             return;
         }
         root.problem = "";
-        CloudBackup.setupStore(root.storeConfig(secret));
+        root.apply(root.storeConfig(secret));
+    }
+
+    function apply(config: var): void {
+        if (root.moving) CloudBackup.moveStore(config);
+        else CloudBackup.setupStore(config);
+    }
+
+    function pick(step: string, service: string): void {
+        root.service = service;
+        root.picked = true;
+        root.step = step;
+    }
+
+    function saveFolder(): void {
+        if (root.busy) return;
+        const folder = TextUtils.trimmed(folderInput.text);
+        root.problem = folder === "" ? I18n.t("Hãy chọn một thư mục.", "Choose a folder.") : "";
+        if (folder !== "") root.apply({"kind": "folder", "folder": folder});
     }
 
     function createPassphrase(): void {
@@ -166,6 +206,212 @@ SettingsCloudBackupDialog {
         font.pixelSize: Theme.fontSmall
         color: ThemeManager.secondaryTextColor
         textFormat: Text.PlainText
+    }
+
+    component PlaceTile: Rectangle {
+        id: tile
+        property string iconName: ""
+        property string label: ""
+        property string caption: ""
+        signal chosen()
+
+        implicitHeight: tileColumn.implicitHeight + Theme.dp(24)
+        radius: Theme.radiusMedium
+        color: tileMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.cardBackgroundColor
+        border.width: tile.activeFocus ? 2 : 1
+        border.color: tile.activeFocus || tileMouse.containsMouse ? Theme.zaloBlue : ThemeManager.borderColor
+        activeFocusOnTab: true
+        Keys.onSpacePressed: function(event: KeyEvent): void {
+            tile.chosen();
+            event.accepted = true;
+        }
+        Keys.onReturnPressed: function(event: KeyEvent): void {
+            tile.chosen();
+            event.accepted = true;
+        }
+        Accessible.role: Accessible.Button
+        Accessible.name: tile.label
+        Accessible.description: tile.caption
+        Accessible.onPressAction: tile.chosen()
+
+        Column {
+            id: tileColumn
+            anchors.left: tile.left
+            anchors.right: tile.right
+            anchors.margins: Theme.dp(6)
+            anchors.verticalCenter: tile.verticalCenter
+            spacing: Theme.dp(4)
+            ZIcon {
+                anchors.horizontalCenter: tileColumn.horizontalCenter
+                name: tile.iconName
+                size: 24
+                color: Theme.zaloBlueTonalText
+            }
+            ZText {
+                width: tileColumn.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                font.weight: Font.DemiBold
+                textFormat: Text.PlainText
+                text: tile.label
+            }
+            ZText {
+                width: tileColumn.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.fontCaption
+                color: ThemeManager.secondaryTextColor
+                textFormat: Text.PlainText
+                text: tile.caption
+            }
+        }
+
+        MouseArea {
+            id: tileMouse
+            anchors.fill: tile
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: tile.chosen()
+        }
+    }
+
+    ColumnLayout {
+        visible: root.step === "place"
+        Layout.fillWidth: true
+        spacing: Theme.dp(8)
+
+        Label {
+            text: root.moving
+                ? I18n.t("Bản sao lưu được chép sang nơi mới rồi Nola dùng nơi đó. Dữ liệu ở nơi cũ vẫn giữ nguyên.",
+                         "The backup is copied to the new place and Nola uses it from then on. The old place is left as it is.")
+                : I18n.t("Tin nhắn được khóa trên máy trước khi gửi đi, nơi lưu không đọc được.",
+                         "Messages are locked on this computer before they leave it, so the storage cannot read them.")
+        }
+        SettingsTileFlow {
+            id: placeFlow
+            count: 4
+            PlaceTile {
+                objectName: "cloudPlaceDrive"
+                width: placeFlow.tileWidth
+                visible: CloudBackup.allowedKinds.includes("drive") || CloudBackup.allowedKinds.includes("folder")
+                iconName: "cloud"
+                label: "Google Drive"
+                caption: I18n.t("Tài khoản Google", "Google account")
+                onChosen: root.pick("cloud", "drive")
+            }
+            PlaceTile {
+                objectName: "cloudPlaceOneDrive"
+                width: placeFlow.tileWidth
+                visible: CloudBackup.allowedKinds.includes("onedrive") || CloudBackup.allowedKinds.includes("folder")
+                iconName: "cloud"
+                label: "OneDrive"
+                caption: I18n.t("Tài khoản Microsoft", "Microsoft account")
+                onChosen: root.pick("cloud", "onedrive")
+            }
+            PlaceTile {
+                id: folderTile
+                objectName: "cloudPlaceFolder"
+                width: placeFlow.tileWidth
+                visible: CloudBackup.allowedKinds.includes("folder")
+                iconName: "folder"
+                label: I18n.t("Thư mục khác", "Another folder")
+                caption: I18n.t("USB, ổ mạng, thư mục đồng bộ", "USB, network drive, synced folder")
+                onChosen: root.pick("folder", "")
+            }
+            PlaceTile {
+                objectName: "cloudPlaceS3"
+                width: placeFlow.tileWidth
+                visible: CloudBackup.allowedKinds.includes("s3")
+                iconName: "archive"
+                label: I18n.t("Kho S3", "S3 storage")
+                caption: I18n.t("Kho riêng của bạn", "Your own storage")
+                onChosen: root.pick("store", "")
+            }
+        }
+    }
+
+    ColumnLayout {
+        visible: root.step === "cloud"
+        Layout.fillWidth: true
+        spacing: Theme.dp(8)
+
+        Label {
+            visible: root.signInReady
+            text: I18n.t("Trình duyệt sẽ mở để bạn đăng nhập. Nola chỉ dùng được những tệp do chính Nola tạo ra trong %1.",
+                         "Your browser opens so you can sign in. Nola can only use the files it creates itself in %1.")
+                .arg(root.serviceName)
+        }
+        Label {
+            objectName: "cloudNoSignIn"
+            visible: !root.signInReady
+            text: I18n.t("Bản Nola này chưa đăng nhập thẳng vào %1 được. Bạn vẫn sao lưu được qua thư mục %1 trên máy, khi máy đã cài %1.",
+                         "This copy of Nola cannot sign in to %1 directly. You can still back up through the %1 folder on this computer, once %1 is installed.")
+                .arg(root.serviceName)
+        }
+        ZButton {
+            objectName: "cloudUseFolderButton"
+            visible: CloudBackup.allowedKinds.includes("folder")
+            variant: "secondary"
+            iconName: "folder"
+            enabled: !root.busy
+            text: I18n.t("Dùng thư mục %1 trên máy", "Use the %1 folder on this computer").arg(root.serviceName)
+            onClicked: {
+                folderInput.text = "";
+                root.pick("folder", root.service);
+            }
+        }
+    }
+
+    ColumnLayout {
+        visible: root.step === "folder"
+        Layout.fillWidth: true
+        spacing: Theme.dp(8)
+
+        Label {
+            text: I18n.t("Nola ghi các tệp đã khóa vào thư mục này. Nếu đó là thư mục của OneDrive hoặc Google Drive, chúng tự được đưa lên mạng.",
+                         "Nola writes the locked files into this folder. If it is a OneDrive or Google Drive folder, they are uploaded from there.")
+        }
+        Repeater {
+            model: CloudBackup.syncFolders
+            ZCheckBox {
+                id: found
+                objectName: "cloudFoundFolder"
+                required property string service
+                required property string path
+                Layout.fillWidth: true
+                round: true
+                visible: root.service === "" || found.service === root.service
+                checked: folderInput.text === found.path
+                text: (found.service === "drive" ? "Google Drive" : "OneDrive") + ": " + found.path
+                onToggled: folderInput.text = found.path
+            }
+        }
+        Label { text: I18n.t("Thư mục sao lưu", "Backup folder") }
+        ZTextField {
+            id: folderInput
+            objectName: "cloudFolderInput"
+            Layout.fillWidth: true
+            onAccepted: root.saveFolder()
+        }
+        ZButton {
+            objectName: "cloudPickFolderButton"
+            variant: "secondary"
+            iconName: "folder"
+            enabled: !root.busy
+            text: I18n.t("Chọn thư mục khác…", "Choose another folder…")
+            onClicked: folderPicker.open()
+        }
+        Label {
+            text: I18n.t("Máy khác đã sao lưu vào đây? Hãy đợi thư mục đồng bộ xong rồi mới tiếp tục.",
+                         "Did another computer already back up here? Wait for the folder to finish syncing before going on.")
+        }
+    }
+
+    Label {
+        objectName: "cloudMovedText"
+        visible: root.step === "moved"
+        text: I18n.t("Từ giờ Nola sao lưu vào nơi mới. Dữ liệu ở nơi cũ vẫn còn, bạn tự xóa khi không cần nữa.",
+                     "Nola backs up to the new place from now on. The data in the old place is still there; delete it yourself when you no longer need it.")
     }
 
     ColumnLayout {
@@ -414,7 +660,19 @@ SettingsCloudBackupDialog {
         Layout.fillWidth: true
         spacing: Theme.dp(10)
         ZBusyIndicator { running: root.busy }
-        Label { text: I18n.t("Đang làm việc với kho…", "Contacting the storage…") }
+        Label {
+            text: CloudBackup.signingIn
+                ? I18n.t("Đang chờ bạn đăng nhập trên trình duyệt…", "Waiting for you to sign in in the browser…")
+                : (CloudBackup.state === CloudBackup.Moving
+                   ? I18n.t("Đang chép bản sao lưu sang nơi mới…", "Copying the backup to the new place…")
+                   : I18n.t("Đang làm việc với kho…", "Contacting the storage…"))
+        }
+    }
+
+    ZProgressBar {
+        visible: CloudBackup.state === CloudBackup.Moving
+        Layout.fillWidth: true
+        value: CloudBackup.progress
     }
 
     SettingsCloudBackupNotice {
@@ -444,11 +702,34 @@ SettingsCloudBackupDialog {
     footer: [
         ZButton {
             objectName: "cloudContinueButton"
-            visible: root.step === "store" || root.step === "secret"
+            visible: root.step === "store" || root.step === "secret" || root.step === "folder"
             variant: "accent"
             enabled: !root.busy
-            text: I18n.t("Tiếp tục", "Continue")
-            onClicked: root.saveStore(root.step === "secret" ? secretAgainInput.text : secretInput.text)
+            text: root.moving ? I18n.t("Chuyển sang đây", "Move here") : I18n.t("Tiếp tục", "Continue")
+            onClicked: {
+                if (root.step === "folder") root.saveFolder();
+                else root.saveStore(root.step === "secret" ? secretAgainInput.text : secretInput.text);
+            }
+        },
+        ZButton {
+            id: signInButton
+            objectName: "cloudSignInButton"
+            visible: root.step === "cloud" && root.signInReady && CloudBackup.allowedKinds.includes(root.service)
+            variant: "accent"
+            enabled: !root.busy
+            text: root.service === "drive" ? I18n.t("Đăng nhập Google", "Sign in with Google")
+                                           : I18n.t("Đăng nhập Microsoft", "Sign in with Microsoft")
+            onClicked: {
+                root.problem = "";
+                CloudBackup.signIn(root.service, root.moving);
+            }
+        },
+        ZButton {
+            objectName: "cloudCancelWorkButton"
+            visible: CloudBackup.signingIn || CloudBackup.state === CloudBackup.Moving
+            variant: "secondary"
+            text: I18n.t("Hủy", "Cancel")
+            onClicked: CloudBackup.cancel()
         },
         ZButton {
             objectName: "cloudTestButton"
@@ -459,6 +740,14 @@ SettingsCloudBackupDialog {
             onClicked: root.testStore()
         },
         ZButton {
+            objectName: "cloudBackButton"
+            visible: root.picked && !root.busy
+                     && (root.step === "store" || root.step === "folder" || root.step === "cloud")
+            variant: "secondary"
+            text: I18n.t("Quay lại", "Back")
+            onClicked: root.step = "place"
+        },
+        ZButton {
             objectName: "cloudEditStoreButton"
             visible: root.step === "secret" || (root.step === "create" && root.problem !== "")
             variant: "secondary"
@@ -466,10 +755,14 @@ SettingsCloudBackupDialog {
             text: root.step === "create" ? I18n.t("Đổi thư mục hoặc kho", "Change folder or storage")
                                          : I18n.t("Sửa thông tin kho", "Edit storage")
             onClicked: {
-                const folder = root.step === "create";
+                const change = root.step === "create";
                 passphraseFields.clear();
+                if (change && CloudBackup.kind !== "s3") {
+                    root.pick("place", "");
+                    return;
+                }
                 root.step = "store";
-                if (folder) prefixInput.forceActiveFocus();
+                if (change) prefixInput.forceActiveFocus();
             }
         },
         ZButton {
@@ -517,9 +810,9 @@ SettingsCloudBackupDialog {
         ZButton {
             id: doneButton
             objectName: "cloudDoneButton"
-            visible: root.step === "done"
+            visible: root.step === "done" || root.step === "moved"
             variant: "secondary"
-            text: I18n.t("Để sau", "Later")
+            text: root.step === "moved" ? I18n.t("Xong", "Done") : I18n.t("Để sau", "Later")
             onClicked: root.close()
         },
         ZButton {
@@ -546,6 +839,14 @@ SettingsCloudBackupDialog {
                 if (ok) root.afterStore();
                 else root.problem = message;
                 break;
+            case "move":
+                if (ok) {
+                    secretInput.text = "";
+                    root.step = "moved";
+                } else {
+                    root.problem = message;
+                }
+                break;
             case "passphrase":
                 if (ok) {
                     passphraseFields.clear();
@@ -566,6 +867,13 @@ SettingsCloudBackupDialog {
                 break;
             }
         }
+    }
+
+    ZFilePicker {
+        id: folderPicker
+        fileMode: ZFilePicker.SelectFolder
+        title: I18n.t("Chọn thư mục sao lưu", "Choose the backup folder")
+        onAccepted: folderInput.text = CloudBackup.proposedFolder(folderPicker.selectedFile)
     }
 
     ZFilePicker {
