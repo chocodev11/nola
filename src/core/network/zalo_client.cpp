@@ -785,10 +785,7 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
                                                      "Couldn't find the conversation to send the quick message to."));
                                        return false;
                                    }
-                                   const QString draft = draftFor(convId);
-                                   const bool sent = sendTextTo(convId, isGroupThread(convId), text.trimmed(), {}, {}, {}, {}, 0);
-                                   setDraft(convId, draft);
-                                   return sent;
+                                   return sendTextTo(convId, isGroupThread(convId), text.trimmed(), {}, {}, {}, {}, 0);
                                });
     connect(m_calls, &Call::CallBridge::quickReplyFailed, this, [this]() {
         emit notice(L("Chưa gửi được tin nhắn nhanh. Cuộc gọi vẫn đang đổ chuông.",

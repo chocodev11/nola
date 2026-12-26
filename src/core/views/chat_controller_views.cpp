@@ -29,6 +29,7 @@ bool ChatController::submitComposer(const QString& text, const QVariantList& men
             m_client->sendPhotoAlbum(attachmentUrls);
         }
     }
+    m_client->setDraft(m_client->currentConversationId(), QString());
     composer->resetPreedit();
     composer->clearFormatting(0, 0);
     return true;

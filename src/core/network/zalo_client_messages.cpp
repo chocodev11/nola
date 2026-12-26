@@ -762,7 +762,6 @@ bool ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
     m_conversationModel->recordMessage(convId, pieces.constLast().text, L("Bạn: ", "You: "), locals.constLast().ts, false);
     if (m_offlineStore && m_conversationModel->contains(convId)) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
     if (!done) {
-        setDraft(convId, QString());
         if (convId == m_currentConvId) m_messageModel->clearUnreadMarker();
         if (!quoted.isEmpty() && fromComposer) clearReplyTarget();
         emit messageSent(cleanText);
