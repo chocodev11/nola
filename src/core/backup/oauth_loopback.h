@@ -21,7 +21,6 @@ struct CloudApp {
     QString scope;
     QUrl authorizeUrl;
     QUrl tokenUrl;
-    QUrl revokeUrl;
     QUrl apiUrl;
 };
 
@@ -43,8 +42,6 @@ struct AuthCode {
 
 StoreResult exchangeCode(const CloudApp& app, const QByteArray& proxy, const AuthCode& code,
                          const std::function<bool()>& cancelled, CloudTokens* tokens);
-StoreResult revokeToken(const CloudApp& app, const QByteArray& proxy, const QString& token,
-                        const std::function<bool()>& cancelled);
 QString accountOfIdToken(const QString& idToken);
 
 class CloudSession {

@@ -946,9 +946,7 @@ void BackupEngine::deleteRemoteBackup(bool confirmed) {
 
 void BackupEngine::forgetStore(const QString& operation, bool deleteRemote) {
     if (!available(operation, deleteRemote)) return;
-    const CloudApp revoked = m_info.store.kind == kStoreDrive ? m_apps.google : CloudApp{};
-    const QByteArray proxy = revoked.revokeUrl.isEmpty() ? QByteArray() : Network::curlProxyUrl(revoked.revokeUrl);
-    start(operation, serviceUrl(m_info.store), [deleteRemote, revoked, proxy](const Job& job, Outcome& outcome) {
+    start(operation, serviceUrl(m_info.store), [deleteRemote](const Job& job, Outcome& outcome) {
         Account& account = job.account;
         if (deleteRemote) {
             const auto store = job.open(account.state.store, account.secret);
@@ -966,8 +964,6 @@ void BackupEngine::forgetStore(const QString& operation, bool deleteRemote) {
             outcome.status = {Cause::Local, {}};
             return;
         }
-        if (!revoked.revokeUrl.isEmpty() && !account.secret.isEmpty())
-            revokeToken(revoked, proxy, account.secret, job.cancelled);
         SecretStore::remove(secretName(account.id));
         removeDeviceKey(account.id);
         account.master = {};

@@ -81,11 +81,12 @@ to the system keyring only, never to `state.json`, a URL of a page, or a log.
 
 | Provider | Scopes | Turning backup off | Deleting data |
 | --- | --- | --- | --- |
-| Google | `drive.file` (only files the app itself made) | Token revoked at Google | Permanent |
-| Microsoft, work or school | `Files.ReadWrite.AppFolder offline_access openid profile` | Microsoft has no revocation for desktop apps: myapps.microsoft.com | Permanent, or the recycle bin if refused |
-| Microsoft, personal | same | account.live.com/consent/Manage | Recycle bin, and the app says so |
+| Google | `drive.file` (only files the app itself made) | Sign-in forgotten on this computer; full removal at myaccount.google.com/connections | Permanent |
+| Microsoft, work or school | `Files.ReadWrite.AppFolder offline_access openid profile` | Sign-in forgotten on this computer; full removal at myapps.microsoft.com | Permanent, or the recycle bin if refused |
+| Microsoft, personal | same | Sign-in forgotten on this computer; full removal at account.live.com/consent/Manage | Recycle bin, and the app says so |
 
-Revoking at Google signs out every computer that uses the same account and client id. `openid profile` is only used to
+Nola never revokes the access itself: that would stop the backups of every other computer that uses the same account.
+`openid profile` is only used to
 show which account is connected. Requests that are throttled wait for as long as `Retry-After` asks, up to ten minutes.
 
 ## Moving to another place

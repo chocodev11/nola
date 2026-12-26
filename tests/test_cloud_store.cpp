@@ -355,7 +355,6 @@ private:
 CloudApp appFor(const QUrl& server) {
     CloudApp app = googleApp(QStringLiteral("synthetic-client"), QStringLiteral("synthetic-secret"));
     app.tokenUrl = server.resolved(QUrl(QStringLiteral("/token")));
-    app.revokeUrl = server.resolved(QUrl(QStringLiteral("/revoke")));
     app.apiUrl = server;
     return app;
 }
@@ -722,16 +721,6 @@ private slots:
         QTcpSocket socket;
         socket.connectToHost(QHostAddress::LocalHost, quint16(QUrl(flow.value("redirect_uri")).port()));
         QVERIFY(!socket.waitForConnected(1000));
-    }
-
-    void revokeAcceptsDeadToken() {
-        HttpServer server([](const HttpRequest& request, int) {
-            return request.body.contains("dead") ? jsonReply({{"error", "invalid_token"}}, 400) : HttpReply{};
-        });
-        const CloudApp app = appFor(server.url());
-        QVERIFY(revokeToken(app, {}, QStringLiteral("alive"), {}).ok);
-        QVERIFY(revokeToken(app, {}, QStringLiteral("dead"), {}).ok);
-        QCOMPARE(server.requests().first().body, QByteArray("token=alive"));
     }
 
     void idTokenNamesTheAccount() {

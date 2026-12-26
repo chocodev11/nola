@@ -85,13 +85,13 @@ CloudApp googleApp(const QString& clientId, const QString& clientSecret) {
     return {clientId, clientSecret, QStringLiteral("https://www.googleapis.com/auth/drive.file"),
             QUrl(QStringLiteral("https://accounts.google.com/o/oauth2/v2/auth")),
             QUrl(QStringLiteral("https://oauth2.googleapis.com/token")),
-            QUrl(QStringLiteral("https://oauth2.googleapis.com/revoke")), QUrl(QStringLiteral("https://www.googleapis.com"))};
+            QUrl(QStringLiteral("https://www.googleapis.com"))};
 }
 
 CloudApp microsoftApp(const QString& clientId) {
     return {clientId, {}, QStringLiteral("openid profile Files.ReadWrite.AppFolder offline_access"),
             QUrl(QStringLiteral("https://login.microsoftonline.com/common/oauth2/v2.0/authorize")),
-            QUrl(QStringLiteral("https://login.microsoftonline.com/common/oauth2/v2.0/token")), {},
+            QUrl(QStringLiteral("https://login.microsoftonline.com/common/oauth2/v2.0/token")),
             QUrl(QStringLiteral("https://graph.microsoft.com/v1.0"))};
 }
 
@@ -103,13 +103,6 @@ StoreResult exchangeCode(const CloudApp& app, const QByteArray& proxy, const Aut
                                              cancelled, tokens);
     if (result.ok && tokens->refresh.isEmpty()) return storeFailure(StoreError::Other, QStringLiteral("InvalidResponse"));
     return result;
-}
-
-StoreResult revokeToken(const CloudApp& app, const QByteArray& proxy, const QString& token,
-                        const std::function<bool()>& cancelled) {
-    QByteArray reply;
-    const StoreResult result = postForm(app.revokeUrl, proxy, {{"token", token}}, cancelled, &reply);
-    return result.error == QLatin1String("invalid_token") ? storeSuccess() : result;
 }
 
 QString accountOfIdToken(const QString& idToken) {
