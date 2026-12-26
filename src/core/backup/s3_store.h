@@ -64,7 +64,6 @@ private:
     QByteArray url(const Request& request) const;
     QString objectKey(const QString& name) const;
     bool cancelled() const;
-    bool waitBeforeRetry(int ms) const;
 
     S3Config m_config;
     std::function<bool()> m_cancelled;

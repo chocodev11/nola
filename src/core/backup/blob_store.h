@@ -22,6 +22,7 @@ public:
     virtual StoreResult get(const QString& name, const QString& destPath) = 0;
     virtual StoreResult remove(const QString& name) = 0;
     virtual StoreResult list(const QString& prefix, QStringList* names) = 0;
+    virtual bool delayedSync() const { return false; }
 };
 
 }

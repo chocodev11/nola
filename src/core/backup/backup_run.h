@@ -48,5 +48,7 @@ PollResult pollChanges(AccountState& state, const QString& directory, const QStr
 QString indexPath(const QString& directory);
 RunResult runBackup(const Vault& vault, AccountState& state, const RunInput& input);
 Status deleteMachine(const Vault& vault, AccountState& state, const QString& directory);
+Status copyBackup(const Vault& source, BlobStore& target, const QString& machine,
+                  const std::function<void(double)>& progress);
 
 }

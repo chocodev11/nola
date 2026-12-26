@@ -7,8 +7,11 @@ Rectangle {
     id: card
     objectName: "cloudBackupCard"
     readonly property int backupState: CloudBackup.state
-    readonly property bool configured: CloudBackup.bucket !== ""
+    readonly property bool configured: CloudBackup.kind !== ""
+    readonly property bool signedIn: CloudBackup.kind === "drive" || CloudBackup.kind === "onedrive"
+    readonly property string serviceName: CloudBackup.kind === "drive" ? "Google Drive" : "OneDrive"
     readonly property bool running: card.backupState === CloudBackup.BackingUp || card.backupState === CloudBackup.Restoring
+                                    || card.backupState === CloudBackup.Moving
     readonly property bool working: card.running || card.backupState === CloudBackup.Working
     readonly property bool failing: CloudBackup.lastError !== "" && card.backupState === CloudBackup.Ready
     readonly property bool asking: CloudBackup.waitingDeletedChats > 0 && SettingsCloudBackupUi.unlocked
@@ -17,14 +20,17 @@ Rectangle {
     readonly property string primaryAction: {
         switch (card.backupState) {
         case CloudBackup.NotConfigured: return I18n.t("Thiết lập sao lưu…", "Set up backup…");
-        case CloudBackup.NeedsCredentials: return I18n.t("Nhập lại khóa…", "Enter the key again…");
+        case CloudBackup.NeedsCredentials:
+            return card.signedIn ? I18n.t("Đăng nhập lại…", "Sign in again…") : I18n.t("Nhập lại khóa…", "Enter the key again…");
+        case CloudBackup.NotAllowed: return I18n.t("Chuyển sang nơi khác…", "Move to another place…");
         case CloudBackup.NeedsPassphrase: return I18n.t("Tạo cụm mật khẩu…", "Create a passphrase…");
         case CloudBackup.Locked: return I18n.t("Mở khóa…", "Unlock…");
         case CloudBackup.NeedsConfirmation: return I18n.t("Xem và quyết định…", "Review and decide…");
         case CloudBackup.Ready:
             return card.asking ? I18n.t("Trả lời…", "Answer…") : I18n.t("Sao lưu ngay", "Back up now");
         case CloudBackup.BackingUp:
-        case CloudBackup.Restoring: return I18n.t("Hủy", "Cancel");
+        case CloudBackup.Restoring:
+        case CloudBackup.Moving: return I18n.t("Hủy", "Cancel");
         }
         return "";
     }
@@ -49,6 +55,8 @@ Rectangle {
         case CloudBackup.Working: return I18n.t("Đang xử lý…", "Working…");
         case CloudBackup.BackingUp: return I18n.t("Đang sao lưu…", "Backing up…");
         case CloudBackup.Restoring: return I18n.t("Đang khôi phục…", "Restoring…");
+        case CloudBackup.Moving: return I18n.t("Đang chuyển sang nơi mới…", "Moving to the new place…");
+        case CloudBackup.NotAllowed: return I18n.t("Sao lưu đang tạm dừng", "Backup is paused");
         }
         if (card.failing) return I18n.t("Sao lưu đang gặp lỗi", "Backup is failing");
         if (card.asking) return I18n.t("Sao lưu chờ bạn trả lời", "Backup is waiting for your answer");
@@ -63,12 +71,15 @@ Rectangle {
             return I18n.t("Phần mềm mạng của máy quá cũ. Hãy cập nhật hệ điều hành rồi mở lại Nola.",
                           "This computer's network software is too old. Update the system, then reopen Nola.");
         case CloudBackup.NotConfigured:
-            return I18n.t("Tin nhắn chưa được sao lưu. Bạn cần một kho lưu trữ loại S3 của riêng mình.",
-                          "Your messages are not backed up. You need your own S3-type storage.");
+            return I18n.t("Tin nhắn chưa được sao lưu. Bạn có thể lưu vào Google Drive, OneDrive, một thư mục hoặc kho S3.",
+                          "Your messages are not backed up. You can store them in Google Drive, OneDrive, a folder or S3 storage.");
         case CloudBackup.DatabaseUnavailable:
             return I18n.t("Không mở được tin nhắn trên máy trong lần chạy này. Hãy thoát hẳn Nola rồi mở lại.",
                           "The messages on this computer could not be opened this time. Quit Nola completely and reopen it.");
         case CloudBackup.NeedsCredentials:
+            if (card.signedIn)
+                return I18n.t("Lần đăng nhập %1 đã hết hạn hoặc bị gỡ. Hãy đăng nhập lại để sao lưu tiếp.",
+                              "The %1 sign-in expired or was removed. Sign in again to continue.").arg(card.serviceName);
             return CloudBackup.keyringAvailable
                 ? I18n.t("Không đọc được khóa bí mật của kho đã lưu trên máy. Hãy nhập lại để sao lưu tiếp.",
                          "The saved secret key of your storage could not be read. Enter it again to continue.")
@@ -92,7 +103,11 @@ Rectangle {
         case CloudBackup.Working: return I18n.t("Vui lòng đợi một chút.", "Please wait a moment.");
         case CloudBackup.BackingUp:
         case CloudBackup.Restoring:
+        case CloudBackup.Moving:
             return I18n.t("Bạn có thể đóng cửa sổ này, việc đang làm vẫn tiếp tục.", "You can close this window, it keeps going.");
+        case CloudBackup.NotAllowed:
+            return I18n.t("Tổ chức của bạn không cho sao lưu vào nơi này nữa. Hãy chuyển sang nơi khác; bản cũ vẫn khôi phục được.",
+                          "Your organisation no longer allows backing up to this place. Move to another one; the old backup can still be restored.");
         }
         if (card.failing) return I18n.t("Tin mới có thể chưa có trong bản sao lưu. Nola sẽ tự thử lại.",
                                         "New messages may be missing from the backup. Nola will try again.");
@@ -107,10 +122,24 @@ Rectangle {
                       "New messages are backed up after a few minutes while Nola is running.");
     }
 
+    function place(): string {
+        switch (CloudBackup.kind) {
+        case "s3": return I18n.t("Nơi lưu: kho S3 %1 · bucket %2", "Stored in: S3 storage %1 · bucket %2")
+                              .arg(CloudBackup.endpoint).arg(CloudBackup.bucket);
+        case "folder": return I18n.t("Nơi lưu: thư mục %1", "Stored in: folder %1").arg(CloudBackup.folder);
+        case "drive":
+        case "onedrive":
+            return I18n.t("Nơi lưu: %1", "Stored in: %1")
+                .arg(CloudBackup.accountName === "" ? card.serviceName : card.serviceName + " · " + CloudBackup.accountName);
+        }
+        return "";
+    }
+
     function runPrimary(): void {
         switch (card.backupState) {
-        case CloudBackup.NotConfigured: SettingsCloudBackupUi.setupRequested("store"); break;
-        case CloudBackup.NeedsCredentials: SettingsCloudBackupUi.setupRequested("secret"); break;
+        case CloudBackup.NotConfigured: SettingsCloudBackupUi.setupRequested("place"); break;
+        case CloudBackup.NeedsCredentials: SettingsCloudBackupUi.setupRequested(card.signedIn ? "cloud" : "secret"); break;
+        case CloudBackup.NotAllowed: SettingsCloudBackupUi.setupRequested("move"); break;
         case CloudBackup.NeedsPassphrase: SettingsCloudBackupUi.setupRequested("create"); break;
         case CloudBackup.Locked: SettingsCloudBackupUi.setupRequested("unlock"); break;
         case CloudBackup.NeedsConfirmation: SettingsCloudBackupUi.lossRequested(); break;
@@ -119,7 +148,8 @@ Rectangle {
             else CloudBackup.backUpNow();
             break;
         case CloudBackup.BackingUp:
-        case CloudBackup.Restoring: CloudBackup.cancel(); break;
+        case CloudBackup.Restoring:
+        case CloudBackup.Moving: CloudBackup.cancel(); break;
         }
     }
 
@@ -179,6 +209,17 @@ Rectangle {
             }
         }
 
+        ZText {
+            objectName: "cloudPlace"
+            Layout.fillWidth: true
+            visible: card.configured
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fontSmall
+            color: ThemeManager.secondaryTextColor
+            textFormat: Text.PlainText
+            text: card.place()
+        }
+
         ZProgressBar {
             objectName: "cloudProgress"
             visible: card.running
@@ -231,6 +272,13 @@ Rectangle {
         }
 
         SettingsCloudBackupNotice {
+            objectName: "cloudRecycles"
+            visible: CloudBackup.recycles && card.configured
+            text: I18n.t("Với OneDrive cá nhân, tệp mà Nola xóa còn nằm trong Thùng rác của OneDrive một thời gian.",
+                         "With a personal OneDrive, files Nola deletes stay in the OneDrive recycle bin for a while.")
+        }
+
+        SettingsCloudBackupNotice {
             objectName: "cloudVersioning"
             visible: CloudBackup.versioningEnabled && card.configured
             text: I18n.t("Kho đang giữ phiên bản cũ của tệp (Versioning), nên tin đã thu hồi hoặc xóa vẫn còn trên đó. Hãy tắt trong trang quản lý kho.",
@@ -257,18 +305,26 @@ Rectangle {
             }
             ZButton {
                 objectName: "cloudPassphraseButton"
-                visible: SettingsCloudBackupUi.unlocked
+                visible: SettingsCloudBackupUi.unlocked && card.backupState !== CloudBackup.NotAllowed
                 variant: "secondary"
                 text: I18n.t("Đổi cụm mật khẩu…", "Change passphrase…")
                 onClicked: SettingsCloudBackupUi.passphraseChangeRequested()
             }
             ZButton {
                 objectName: "cloudStoreButton"
-                visible: card.configured && !card.working && card.backupState !== CloudBackup.NeedsCredentials
-                         && card.backupState !== CloudBackup.Unsupported
+                visible: card.configured && !card.working && !card.signedIn && card.backupState !== CloudBackup.NeedsCredentials
+                         && card.backupState !== CloudBackup.Unsupported && card.backupState !== CloudBackup.NotAllowed
                 variant: "secondary"
-                text: I18n.t("Sửa thông tin kho…", "Edit storage…")
-                onClicked: SettingsCloudBackupUi.setupRequested("store")
+                text: CloudBackup.kind === "folder" ? I18n.t("Đổi thư mục…", "Change folder…")
+                                                    : I18n.t("Sửa thông tin kho…", "Edit storage…")
+                onClicked: SettingsCloudBackupUi.setupRequested(CloudBackup.kind === "folder" ? "folder" : "store")
+            }
+            ZButton {
+                objectName: "cloudMoveButton"
+                visible: SettingsCloudBackupUi.unlocked && card.backupState !== CloudBackup.NotAllowed
+                variant: "secondary"
+                text: I18n.t("Chuyển sang nơi khác…", "Move to another place…")
+                onClicked: SettingsCloudBackupUi.setupRequested("move")
             }
             ZButton {
                 objectName: "cloudDisconnectButton"

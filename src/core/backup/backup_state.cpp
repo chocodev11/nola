@@ -58,7 +58,9 @@ AccountState loadState(const QString& directory) {
     state.configured = root.value("configured").toBool();
     state.store = {store.value("endpoint").toString(), store.value("region").toString(), store.value("bucket").toString(),
                    store.value("prefix").toString(), store.value("accessKey").toString(),
-                   store.value("pathStyle").toBool(true), store.value("allowPlainHttp").toBool()};
+                   store.value("pathStyle").toBool(true), store.value("allowPlainHttp").toBool(),
+                   store.value("kind").toString(kStoreS3), store.value("folder").toString(),
+                   store.value("account").toString(), store.value("recycles").toBool()};
     state.machine = root.value("machine").toString();
     state.writer = {root.value("lastSeq").toInteger(), root.value("lastNonce").toString(), root.value("pendingSeq").toInteger(),
                     root.value("pendingNonce").toString()};
@@ -81,7 +83,9 @@ bool saveState(const QString& directory, const AccountState& state) {
     const QJsonObject store{{"endpoint", state.store.endpoint}, {"region", state.store.region},
                             {"bucket", state.store.bucket}, {"prefix", state.store.prefix},
                             {"accessKey", state.store.accessKey}, {"pathStyle", state.store.pathStyle},
-                            {"allowPlainHttp", state.store.allowPlainHttp}};
+                            {"allowPlainHttp", state.store.allowPlainHttp}, {"kind", state.store.kind},
+                            {"folder", state.store.folder}, {"account", state.store.account},
+                            {"recycles", state.store.recycles}};
     const QByteArray json = QJsonDocument(QJsonObject{
         {"configured", state.configured}, {"store", store}, {"machine", state.machine},
         {"lastSeq", state.writer.lastSeq}, {"lastNonce", state.writer.lastNonce},

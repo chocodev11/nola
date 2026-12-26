@@ -7,7 +7,9 @@ QtObject {
     readonly property bool unlocked: CloudBackup.state === CloudBackup.Ready || CloudBackup.state === CloudBackup.Offline
                                      || CloudBackup.state === CloudBackup.WaitingForChats
                                      || CloudBackup.state === CloudBackup.NeedsConfirmation
+                                     || CloudBackup.state === CloudBackup.NotAllowed
     readonly property bool restorable: CloudBackup.state === CloudBackup.Ready || CloudBackup.state === CloudBackup.NeedsConfirmation
+                                       || CloudBackup.state === CloudBackup.NotAllowed
 
     signal setupRequested(step: string)
     signal restoreRequested()

@@ -1,16 +1,12 @@
 #include "s3_store.h"
 
-#include "network/curl_runtime.h"
+#include "store_http.h"
 #include "network/url_policy.h"
 
 #include <QCryptographicHash>
-#include <QDeadlineTimer>
-#include <QElapsedTimer>
 #include <QFile>
 #include <QRandomGenerator>
 #include <QRegularExpression>
-#include <QSaveFile>
-#include <QSemaphore>
 #include <QTemporaryDir>
 #include <QXmlStreamReader>
 
@@ -18,25 +14,10 @@
 
 namespace Zalos::Core::Backup {
 
-namespace Curl = Network::Curl;
-
 namespace {
 
 constexpr qint64 kMaxObjectSize = 5LL * 1024 * 1024 * 1024;
-constexpr qsizetype kMaxReplySize = 16 * 1024 * 1024;
 constexpr qsizetype kHashChunk = 1024 * 1024;
-
-StoreResult success() {
-    return {true, false, {}, StoreError::None};
-}
-
-StoreResult failure(StoreError category, const QString& error, bool retryable = false) {
-    return {false, retryable, error, category};
-}
-
-StoreResult cancelledResult() {
-    return failure(StoreError::Other, QStringLiteral("Cancelled"));
-}
 
 QString xmlText(const QByteArray& body, QLatin1String element) {
     QXmlStreamReader xml(body);
@@ -52,52 +33,18 @@ StoreResult serverFailure(int status, const QByteArray& body) {
     const auto is = [&code](std::initializer_list<const char*> names) {
         return std::any_of(names.begin(), names.end(), [&code](const char* name) { return code == QLatin1String(name); });
     };
-    if (is({"RequestTimeTooSkewed", "RequestExpired"})) return failure(StoreError::ClockSkew, code);
+    if (is({"RequestTimeTooSkewed", "RequestExpired"})) return storeFailure(StoreError::ClockSkew, code);
     if (status == 507 || is({"QuotaExceeded", "EntityTooLarge", "XMinioStorageFull", "XMinioAdminBucketQuotaExceeded"}))
-        return failure(StoreError::Quota, code);
+        return storeFailure(StoreError::Quota, code);
     if (status == 401 || status == 403
         || is({"ExpiredToken", "InvalidToken", "TokenRefreshRequired", "InvalidAccessKeyId", "SignatureDoesNotMatch",
                "AuthorizationHeaderMalformed"}))
-        return failure(StoreError::Auth, code);
-    if (status == 404) return failure(is({"NoSuchBucket"}) ? StoreError::Other : StoreError::NotFound, code);
-    if (status == 412) return failure(StoreError::PreconditionFailed, code);
+        return storeFailure(StoreError::Auth, code);
+    if (status == 404) return storeFailure(is({"NoSuchBucket"}) ? StoreError::Other : StoreError::NotFound, code);
+    if (status == 412) return storeFailure(StoreError::PreconditionFailed, code);
     const bool retryable = status == 408 || status == 429 || (status >= 500 && status != 501)
                            || is({"RequestTimeout", "SlowDown", "OperationAborted", "ConditionalRequestConflict"});
-    return failure(StoreError::Other, code, retryable);
-}
-
-StoreResult transportFailure(const Curl::Result& result) {
-    switch (result.code) {
-    case Curl::CouldntResolveProxy:
-    case Curl::CouldntResolveHost:
-    case Curl::CouldntConnect:
-        return failure(StoreError::Network, QStringLiteral("Offline"), true);
-    case Curl::SslConnectError:
-    case Curl::SslCertProblem:
-    case Curl::SslCipher:
-    case Curl::PeerFailedVerification:
-    case Curl::SslCacertBadFile:
-    case Curl::SslIssuerError:
-    case Curl::SslPinnedPubKeyNotMatch:
-    case Curl::SslInvalidCertStatus:
-        return failure(StoreError::Network, QStringLiteral("TlsError"));
-    case Curl::UnsupportedProtocol:
-    case Curl::NotBuiltIn:
-    case Curl::UnknownOption:
-        return failure(StoreError::Other, result.message);
-    case Curl::UrlMalformat:
-        return failure(StoreError::Other, QStringLiteral("InvalidConfig"));
-    default:
-        return failure(StoreError::Network, QStringLiteral("ConnectionLost"), true);
-    }
-}
-
-bool isValidName(const QString& name) {
-    const QStringList parts = name.split(QLatin1Char('/'));
-    const bool badPart = std::any_of(parts.begin(), parts.end(), [](const QString& part) {
-        return part.isEmpty() || part == QLatin1String(".") || part == QLatin1String("..");
-    });
-    return !badPart && std::none_of(name.begin(), name.end(), [](QChar c) { return c.unicode() < 0x20 || c.unicode() == 0x7f; });
+    return storeFailure(StoreError::Other, code, retryable);
 }
 
 }
@@ -126,17 +73,17 @@ StoreResult S3Store::putIfAbsent(const QString& name, const QString& sourcePath)
 }
 
 StoreResult S3Store::upload(const QString& name, const QString& sourcePath, bool createOnly) {
-    if (!isValidName(name)) return failure(StoreError::Other, QStringLiteral("InvalidName"));
+    if (!isValidObjectName(name)) return storeFailure(StoreError::Other, QStringLiteral("InvalidName"));
     QFile file(sourcePath);
-    if (!file.open(QIODevice::ReadOnly)) return failure(StoreError::Other, QStringLiteral("LocalReadFailed"));
-    if (file.size() > kMaxObjectSize) return failure(StoreError::Quota, QStringLiteral("EntityTooLarge"));
+    if (!file.open(QIODevice::ReadOnly)) return storeFailure(StoreError::Other, QStringLiteral("LocalReadFailed"));
+    if (file.size() > kMaxObjectSize) return storeFailure(StoreError::Quota, QStringLiteral("EntityTooLarge"));
 
     QCryptographicHash hash(QCryptographicHash::Sha256);
     QByteArray chunk(kHashChunk, Qt::Uninitialized);
     for (;;) {
-        if (cancelled()) return cancelledResult();
+        if (cancelled()) return storeCancelled();
         const qint64 read = file.read(chunk.data(), chunk.size());
-        if (read < 0) return failure(StoreError::Other, QStringLiteral("LocalReadFailed"));
+        if (read < 0) return storeFailure(StoreError::Other, QStringLiteral("LocalReadFailed"));
         if (read == 0) break;
         hash.addData(QByteArrayView(chunk.constData(), read));
     }
@@ -151,7 +98,7 @@ StoreResult S3Store::upload(const QString& name, const QString& sourcePath, bool
 }
 
 StoreResult S3Store::get(const QString& name, const QString& destPath) {
-    if (!isValidName(name)) return failure(StoreError::Other, QStringLiteral("InvalidName"));
+    if (!isValidObjectName(name)) return storeFailure(StoreError::Other, QStringLiteral("InvalidName"));
     Request request;
     request.method = "GET";
     request.key = objectKey(name);
@@ -160,7 +107,7 @@ StoreResult S3Store::get(const QString& name, const QString& destPath) {
 }
 
 StoreResult S3Store::remove(const QString& name) {
-    if (!isValidName(name)) return failure(StoreError::Other, QStringLiteral("InvalidName"));
+    if (!isValidObjectName(name)) return storeFailure(StoreError::Other, QStringLiteral("InvalidName"));
     Request request;
     request.method = "DELETE";
     request.key = objectKey(name);
@@ -186,7 +133,7 @@ StoreResult S3Store::list(const QString& prefix, QStringList* names) {
         bool truncated = false;
         QString next;
         if (!xml.readNextStartElement() || xml.name() != QLatin1String("ListBucketResult"))
-            return failure(StoreError::Other, QStringLiteral("InvalidResponse"));
+            return storeFailure(StoreError::Other, QStringLiteral("InvalidResponse"));
         while (xml.readNextStartElement()) {
             if (xml.name() == QLatin1String("Contents")) {
                 while (xml.readNextStartElement()) {
@@ -206,12 +153,12 @@ StoreResult S3Store::list(const QString& prefix, QStringList* names) {
             }
         }
         if (xml.hasError() || (truncated && (next.isEmpty() || next == token)))
-            return failure(StoreError::Other, QStringLiteral("InvalidResponse"));
+            return storeFailure(StoreError::Other, QStringLiteral("InvalidResponse"));
         if (!truncated) break;
         token = next;
     }
     *names = found;
-    return success();
+    return storeSuccess();
 }
 
 StoreResult S3Store::testConnection() {
@@ -221,7 +168,7 @@ StoreResult S3Store::testConnection() {
     const QString copy = dir.filePath(QStringLiteral("in"));
     QFile file(source);
     if (!dir.isValid() || !file.open(QIODevice::WriteOnly) || file.write(payload) != payload.size())
-        return failure(StoreError::Other, QStringLiteral("LocalWriteFailed"));
+        return storeFailure(StoreError::Other, QStringLiteral("LocalWriteFailed"));
     file.close();
 
     const QString folder = QStringLiteral("connection-test/");
@@ -233,12 +180,12 @@ StoreResult S3Store::testConnection() {
     if (result.ok) {
         QFile received(copy);
         if (!received.open(QIODevice::ReadOnly) || received.readAll() != payload)
-            result = failure(StoreError::Other, QStringLiteral("InvalidResponse"));
+            result = storeFailure(StoreError::Other, QStringLiteral("InvalidResponse"));
     }
     if (result.ok) {
         QStringList names;
         result = list(folder, &names);
-        if (result.ok && !names.contains(name)) result = failure(StoreError::Other, QStringLiteral("InvalidResponse"));
+        if (result.ok && !names.contains(name)) result = storeFailure(StoreError::Other, QStringLiteral("InvalidResponse"));
     }
     const StoreResult removed = remove(name);
     return result.ok ? removed : result;
@@ -263,7 +210,7 @@ Versioning S3Store::versioning(StoreResult* result) {
             else if (status == QLatin1String("Suspended")) state = Versioning::Suspended;
             else if (status.isEmpty() && !xml.hasError()) state = Versioning::Off;
         } else {
-            outcome = failure(StoreError::Other, QStringLiteral("InvalidResponse"));
+            outcome = storeFailure(StoreError::Other, QStringLiteral("InvalidResponse"));
         }
     }
     if (result) *result = outcome;
@@ -277,12 +224,12 @@ StoreResult S3Store::checkConfig() const {
     if (!Network::UrlPolicy::isWebUrl(endpoint) || !endpoint.userInfo().isEmpty() || endpoint.hasQuery() || endpoint.hasFragment()
         || !bucketRe.match(m_config.bucket).hasMatch() || !regionRe.match(m_config.region).hasMatch()
         || m_config.accessKey.isEmpty() || m_config.accessKey.contains(QLatin1Char(':')) || m_config.secretKey.isEmpty()
-        || (!m_config.prefix.isEmpty() && !isValidName(m_config.prefix)))
-        return failure(StoreError::Other, QStringLiteral("InvalidConfig"));
+        || (!m_config.prefix.isEmpty() && !isValidObjectName(m_config.prefix)))
+        return storeFailure(StoreError::Other, QStringLiteral("InvalidConfig"));
     if (endpoint.scheme() == QLatin1String("http")
         && (!m_config.allowPlainHttp || Network::UrlPolicy::isAllowedRemoteLiteral(endpoint)))
-        return failure(StoreError::Other, QStringLiteral("InsecureEndpoint"));
-    return success();
+        return storeFailure(StoreError::Other, QStringLiteral("InsecureEndpoint"));
+    return storeSuccess();
 }
 
 QString S3Store::objectKey(const QString& name) const {
@@ -307,98 +254,39 @@ bool S3Store::cancelled() const {
     return m_cancelled && m_cancelled();
 }
 
-bool S3Store::waitBeforeRetry(int ms) const {
-    QSemaphore never;
-    for (QDeadlineTimer deadline(ms); !deadline.hasExpired();) {
-        if (cancelled()) return false;
-        never.tryAcquire(1, int(qBound(qint64(0), deadline.remainingTime(), qint64(50))));
-    }
-    return !cancelled();
-}
-
 StoreResult S3Store::send(const Request& request, QByteArray* body) {
     const StoreResult config = checkConfig();
     if (!config.ok) return config;
-    QElapsedTimer elapsed;
-    elapsed.start();
-    int delay = m_config.retryDelayMs;
-    for (int tries = 1;; ++tries) {
-        if (cancelled()) return cancelledResult();
-        const StoreResult result = attempt(request, body);
-        if (result.ok || !result.retryable || tries >= m_config.maxAttempts
-            || elapsed.elapsed() + delay > m_config.retryWindowMs)
-            return result;
-        if (!waitBeforeRetry(delay)) return cancelledResult();
-        delay *= 2;
-    }
+    return retryStore({m_config.maxAttempts, m_config.retryDelayMs, m_config.retryWindowMs}, m_cancelled,
+                      [&](int*) { return attempt(request, body); });
 }
 
 StoreResult S3Store::attempt(const Request& request, QByteArray* body) {
-    Curl::Transfer transfer;
-    transfer.url = url(request);
-    transfer.proxy = m_config.proxy;
-    transfer.direct = m_config.endpoint.scheme() == QLatin1String("http") && m_config.proxy.isEmpty();
-    transfer.decodeContent = false;
-    transfer.connectTimeoutMs = m_config.connectTimeoutMs;
-    transfer.stallTimeoutMs = m_config.stallTimeoutMs;
-    transfer.awsSigV4 = "aws:amz:" + m_config.region.toLatin1() + ":s3";
-    transfer.userPassword = (m_config.accessKey + QLatin1Char(':') + m_config.secretKey).toUtf8();
+    WebRequest call;
+    call.method = request.method;
+    call.url = url(request);
+    call.proxy = m_config.proxy;
+    call.connectTimeoutMs = m_config.connectTimeoutMs;
+    call.stallTimeoutMs = m_config.stallTimeoutMs;
+    call.awsSigV4 = "aws:amz:" + m_config.region.toLatin1() + ":s3";
+    call.userPassword = (m_config.accessKey + QLatin1Char(':') + m_config.secretKey).toUtf8();
     const QByteArray hash = request.payloadHash.isEmpty()
                                 ? QCryptographicHash::hash({}, QCryptographicHash::Sha256).toHex()
                                 : request.payloadHash;
-    transfer.headers << "x-amz-content-sha256: " + hash;
-    if (request.createOnly) transfer.headers << "If-None-Match: *";
-
-    Curl::Callbacks callbacks;
-    callbacks.cancelled = m_cancelled;
-    bool localReadFailed = false;
+    call.headers << "x-amz-content-sha256: " + hash;
+    if (request.createOnly) call.headers << "If-None-Match: *";
     if (request.upload) {
-        QIODevice* source = request.upload;
-        if (!source->seek(0)) return failure(StoreError::Other, QStringLiteral("LocalReadFailed"));
-        transfer.uploadSize = source->size();
-        callbacks.read = [source, &localReadFailed, size = transfer.uploadSize](char* data, qint64 capacity) {
-            const qint64 read = source->read(data, capacity);
-            localReadFailed = read < 0 || (read == 0 && source->pos() < size);
-            return localReadFailed ? qint64(-1) : read;
-        };
-        callbacks.seek = [source](qint64 offset) { return source->seek(offset); };
-        callbacks.uploadProgress = m_progress;
-    } else if (request.method != "GET") {
-        transfer.method = request.method;
+        call.body = request.upload;
+        call.bodySize = request.upload->size();
     }
+    call.destPath = request.destPath;
 
-    QSaveFile file(request.destPath);
-    if (!request.destPath.isEmpty() && !file.open(QIODevice::WriteOnly))
-        return failure(StoreError::Other, QStringLiteral("LocalWriteFailed"));
-
-    int status = 0;
-    QByteArray reply;
-    bool localWriteFailed = false;
-    bool replyTooLarge = false;
-    callbacks.headerLine = [&status](const QByteArray& line) {
-        if (line.startsWith("HTTP/")) status = line.split(' ').value(1).trimmed().toInt();
-    };
-    callbacks.data = [&](const char* data, qsizetype size) {
-        if (status / 100 == 2 && !request.destPath.isEmpty()) {
-            localWriteFailed = file.write(data, size) != size;
-            return !localWriteFailed;
-        }
-        replyTooLarge = reply.size() + size > kMaxReplySize;
-        if (!replyTooLarge) reply.append(data, size);
-        return !replyTooLarge;
-    };
-
-    const Curl::Result result = Curl::perform(transfer, callbacks);
-    if (localReadFailed) return failure(StoreError::Other, QStringLiteral("LocalReadFailed"));
-    if (localWriteFailed) return failure(StoreError::Other, QStringLiteral("LocalWriteFailed"));
-    if (replyTooLarge) return failure(StoreError::Other, QStringLiteral("InvalidResponse"));
-    if (result.code != Curl::Ok && cancelled()) return cancelledResult();
-    if (result.httpStatus >= 300) return serverFailure(result.httpStatus, reply);
-    if (result.code != Curl::Ok) return transportFailure(result);
-    if (result.httpStatus / 100 != 2) return failure(StoreError::Other, QStringLiteral("InvalidResponse"));
-    if (!request.destPath.isEmpty() && !file.commit()) return failure(StoreError::Other, QStringLiteral("LocalWriteFailed"));
-    if (body) *body = reply;
-    return success();
+    const WebResponse response = sendWeb(call, m_cancelled, m_progress);
+    if (!response.result.ok) return response.result;
+    if (response.status >= 300) return serverFailure(response.status, response.body);
+    if (response.status / 100 != 2) return storeFailure(StoreError::Other, QStringLiteral("InvalidResponse"));
+    if (body) *body = response.body;
+    return storeSuccess();
 }
 
 }

@@ -6,6 +6,11 @@
 
 namespace Zalos::Core::Backup {
 
+inline constexpr QLatin1StringView kStoreS3{"s3"};
+inline constexpr QLatin1StringView kStoreFolder{"folder"};
+inline constexpr QLatin1StringView kStoreDrive{"drive"};
+inline constexpr QLatin1StringView kStoreOneDrive{"onedrive"};
+
 struct StoreSettings {
     QString endpoint;
     QString region;
@@ -14,6 +19,10 @@ struct StoreSettings {
     QString accessKey;
     bool pathStyle{true};
     bool allowPlainHttp{false};
+    QString kind{kStoreS3};
+    QString folder;
+    QString account;
+    bool recycles{false};
 };
 
 struct AccountState {

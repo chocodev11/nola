@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QRegularExpression>
 
 #include <algorithm>
 #include <climits>
@@ -646,6 +647,67 @@ Status deleteMachine(const Vault& vault, AccountState& state, const QString& dir
     index.keepOnly({});
     index.clearMedia();
     return saveState(directory, state) ? Status{} : Status{Cause::Local, {}};
+}
+
+Status copyBackup(const Vault& source, BlobStore& target, const QString& machine,
+                  const std::function<void(double)>& progress) {
+    QByteArray key;
+    Status status = fetchKeyObject(source.store, source.temp, &key);
+    if (!status.ok()) return status;
+    if (key.isEmpty()) return {Cause::KeyMissing, {}};
+    QByteArray theirs;
+    status = fetchKeyObject(target, source.temp, &theirs);
+    if (!status.ok()) return status;
+    if (!theirs.isEmpty() && checkKeyMaster(theirs, source.master) != SealResult::Ok) return {Cause::OtherBackup, {}};
+
+    QStringList from;
+    StoreResult result = source.store.list({}, &from);
+    if (!result.ok) return storeStatus(result);
+    QStringList there;
+    result = target.list({}, &there);
+    if (!result.ok) return storeStatus(result);
+
+    static const QRegularExpression ours(
+        QStringLiteral("^(key|d/[0-9a-f]{32}/(manifest|[0-9a-f]{32})|b/[0-9a-f]{2}/[0-9a-f]{64})$"));
+    const QSet<QString> present(there.cbegin(), there.cend());
+    const QString own = manifestName(machine);
+    QStringList names;
+    QStringList manifests;
+    for (const QString& name : std::as_const(from)) {
+        if (!ours.match(name).hasMatch() || (name != own && present.contains(name))) continue;
+        if (!machineOfManifest(name).isEmpty()) manifests << name;
+        else if (name == QLatin1String("key")) names.prepend(name);
+        else names << name;
+    }
+    const QDir temp(source.temp);
+    QHash<QString, QString> held;
+    for (qsizetype i = 0; i < manifests.size(); ++i) {
+        const QString path = temp.filePath(QStringLiteral("manifest-%1").arg(i));
+        result = source.store.get(manifests[i], path);
+        if (result.category == StoreError::NotFound) continue;
+        if (!result.ok) return storeStatus(result);
+        held.insert(manifests[i], path);
+    }
+    names << manifests;
+
+    const QString copy = temp.filePath(QStringLiteral("copy"));
+    for (qsizetype i = 0; i < names.size(); ++i) {
+        if (source.cancelled()) return {Cause::Cancelled, {}};
+        if (progress) progress(double(i) / double(names.size()));
+        const QString& name = names[i];
+        QString path = held.value(name);
+        if (path.isEmpty()) {
+            if (!machineOfManifest(name).isEmpty()) continue;
+            result = source.store.get(name, copy);
+            if (result.category == StoreError::NotFound) continue;
+            if (!result.ok) return storeStatus(result);
+            path = copy;
+        }
+        result = target.put(name, path);
+        QFile::remove(path);
+        if (!result.ok) return storeStatus(result);
+    }
+    return {};
 }
 
 }

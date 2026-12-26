@@ -68,6 +68,21 @@ inline void blobStoreConformance(Zalos::Core::Backup::BlobStore& store, const QS
     QVERIFY(store.list("conformance/su", &names).ok);
     QCOMPARE(names, QStringList{"conformance/sub/b"});
 
+    QByteArray content(9 * 1024 * 1024, Qt::Uninitialized);
+    for (qsizetype i = 0; i < content.size(); ++i) content[i] = char((i * 31) ^ (i >> 11));
+    const QString large = writeFile(dir.filePath("large"), content);
+    result = store.putIfAbsent("conformance/large", large);
+    QVERIFY2(result.ok, qPrintable(result.error));
+    QVERIFY(store.get("conformance/large", out).ok);
+    QVERIFY(readFile(out) == content);
+    result = store.put("conformance/large", large);
+    QVERIFY2(result.ok, qPrintable(result.error));
+
+    QVERIFY(store.list({}, &names).ok);
+    names.sort();
+    QCOMPARE(names, (QStringList{"conformance/a", "conformance/large", "conformance/sub/b"}));
+
+    QVERIFY(store.remove("conformance/large").ok);
     QVERIFY(store.remove("conformance/a").ok);
     QVERIFY(store.remove("conformance/sub/b").ok);
     QVERIFY(store.remove("conformance/a").ok);

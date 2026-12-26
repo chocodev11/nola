@@ -1,14 +1,22 @@
 #include "test_backup_support.h"
+#include "test_http_server.h"
 #include "test_permissions.h"
 
 #include "core/backup/backup_engine.h"
+#include "core/backup/folder_store.h"
+#ifdef Q_OS_WIN
+#include "core/network/secret_store.h"
+#endif
 
 #include "core/offline/media_archive.h"
 
 #include <QElapsedTimer>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSemaphore>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <QUrlQuery>
 
 using namespace BackupTest;
 using Backup::BackupEngine;
@@ -68,8 +76,11 @@ struct App {
         engine = std::make_unique<BackupEngine>();
         engine->setDirectoryForTesting(dir->filePath("backup"));
         engine->setPassphraseCostForTesting(kCheapCost);
-        engine->setStoreFactoryForTesting([bucket = bucket](const Backup::S3Config& config, const QString& account, auto) {
-            const QString prefix = config.prefix.isEmpty() ? QString() : config.prefix + "/";
+        engine->setStoreFactoryForTesting([bucket = bucket](const Backup::StoreTarget& target, const QString& account,
+                                                            auto cancelled) -> std::unique_ptr<Backup::BlobStore> {
+            if (target.settings.kind == Backup::kStoreFolder)
+                return std::make_unique<Backup::FolderStore>(target.settings.folder, account, std::move(cancelled));
+            const QString prefix = target.settings.prefix.isEmpty() ? QString() : target.settings.prefix + "/";
             return std::make_unique<FakeStore>(bucket, prefix + account + "/");
         });
         engine->setHost({db.get(), [this] { return online; }, [this] { return hidden; }, [this] { return hiddenLoaded; },
@@ -777,6 +788,129 @@ private slots:
         QCOMPARE(app.lastMessage, "The storage reported an error. It will be retried.");
         QCOMPARE(app.engine->lastError(), app.lastMessage);
     }
+
+    void movingToAFolderCopiesTheBackup() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        QVERIFY(app.backUp());
+        const auto before = m_bucket->objects;
+
+        QTemporaryDir place;
+        const QVariantMap folder{{"kind", "folder"}, {"folder", place.filePath("Nola backup")}};
+        app.engine->moveStore(folder);
+        QVERIFY2(app.wait("move"), qPrintable(app.lastMessage));
+        QCOMPARE(app.engine->kind(), "folder");
+        QCOMPARE(app.engine->state(), State::Ready);
+        QCOMPARE(m_bucket->objects, before);
+        save(*app.db, message("700", at(2026, 1, 20), "sau khi chuyen"));
+        QVERIFY2(app.backUp(), qPrintable(app.lastMessage));
+        QCOMPARE(m_bucket->objects, before);
+
+        App other(m_bucket);
+        other.login();
+        other.engine->setupStore(folder);
+        QVERIFY2(other.wait("setup"), qPrintable(other.lastMessage));
+        other.engine->unlock(kPassphrase);
+        QVERIFY2(other.wait("unlock"), qPrintable(other.lastMessage));
+        QVERIFY(other.restore());
+        QCOMPARE(ids(other.db->databasePath()).size(), 13);
+    }
+
+    void aDisallowedPlaceStopsBackingUp() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.fill();
+        QVERIFY(app.backUp());
+        app.engine->setAllowedKinds({"folder"});
+        QCOMPARE(app.engine->state(), State::NotAllowed);
+        const auto before = m_bucket->objects;
+        save(*app.db, message("700", at(2026, 1, 20), "khong duoc len"));
+        app.engine->backUpNow();
+        QVERIFY(!app.wait("backup"));
+        app.engine->setupStore(config());
+        QVERIFY(!app.wait("setup"));
+        QCOMPARE(app.lastMessage, "Your company does not allow backups to this place.");
+        QCOMPARE(m_bucket->objects, before);
+        QVERIFY(app.restore());
+
+        QTemporaryDir place;
+        app.engine->moveStore({{"kind", "folder"}, {"folder", place.filePath("Nola backup")}});
+        QVERIFY2(app.wait("move"), qPrintable(app.lastMessage));
+        QCOMPARE(app.engine->state(), State::Ready);
+    }
+
+    void signingInConnectsTheDrive() {
+        TestSupport::HttpServer server([](const TestSupport::HttpRequest&, int) {
+            return TestSupport::HttpReply{200, R"({"access_token":"a-1","refresh_token":"r-1","expires_in":3600})"};
+        });
+        Backup::CloudApps apps;
+        apps.google = Backup::googleApp("synthetic-client", "synthetic-secret");
+        apps.google.tokenUrl = server.url().resolved(QUrl("/token"));
+        apps.google.apiUrl = server.url();
+        QUrl opened;
+        const auto browser = [&opened](const QUrl& url) {
+            opened = url;
+            return true;
+        };
+        App app(m_bucket);
+        app.engine->setCloudForTesting(apps, browser);
+        app.login();
+
+        app.engine->signIn("drive", false);
+        QVERIFY(app.engine->signingIn());
+        app.engine->cancel();
+        QVERIFY(!app.wait("setup"));
+        QCOMPARE(app.engine->state(), State::NotConfigured);
+
+        app.engine->signIn("drive", false);
+        const QUrlQuery query(opened);
+        const QUrl redirect(query.queryItemValue("redirect_uri", QUrl::FullyDecoded));
+        QTcpSocket browserSocket;
+        browserSocket.connectToHost(QHostAddress::LocalHost, quint16(redirect.port()));
+        QVERIFY(browserSocket.waitForConnected(5000));
+        browserSocket.write("GET /?code=c&state=" + query.queryItemValue("state", QUrl::FullyDecoded).toLatin1()
+                            + " HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+        QVERIFY2(app.wait("setup"), qPrintable(app.lastMessage));
+        QCOMPARE(app.engine->kind(), "drive");
+        QCOMPARE(app.engine->state(), State::NeedsPassphrase);
+
+        QFile state(app.dir->filePath("backup/" + Offline::MediaArchive::accountHashOf(kOwner) + "/state.json"));
+        QVERIFY(state.open(QIODevice::ReadOnly));
+        const QByteArray saved = state.readAll();
+        QVERIFY(saved.contains("\"drive\""));
+        QVERIFY(!saved.contains("r-1"));
+        QVERIFY(!saved.contains("a-1"));
+    }
+
+#ifdef Q_OS_WIN
+    void anOlderStateAndSecretStillLoad() {
+        App app(m_bucket);
+        QVERIFY(app.setUp());
+        app.engine.reset();
+
+        const QString account = Offline::MediaArchive::accountHashOf(kOwner);
+        QFile file(app.dir->filePath("backup/" + account + "/state.json"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+        file.close();
+        QJsonObject store = root.value("store").toObject();
+        for (const char* key : {"kind", "folder", "account", "recycles"}) store.remove(QLatin1String(key));
+        root.insert("store", store);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(QJsonDocument(root).toJson());
+        file.close();
+        QByteArray slot = kSecretKey.toUtf8();
+        slot.append(512 - slot.size(), '\0');
+        namespace SecretStore = Zalos::Core::Network::SecretStore;
+        QCOMPARE(SecretStore::store("backup-s3/" + account, "Nola backup storage", slot, true), SecretStore::Status::Ok);
+
+        app.start();
+        app.login();
+        QCOMPARE(app.engine->kind(), "s3");
+        QCOMPARE(app.engine->state(), State::Ready);
+    }
+#endif
 
     void longestMainThreadStall() {
         const int total = qEnvironmentVariableIntValue("ZALOS_BACKUP_MEASURE");

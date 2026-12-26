@@ -84,6 +84,8 @@ Status storeStatus(const StoreResult& result) {
     default:
         if (result.error == QLatin1String("NoSuchBucket")) cause = Cause::NoBucket;
         if (result.error == QLatin1String("Cancelled")) cause = Cause::Cancelled;
+        if (result.error == QLatin1String("FolderMissing")) cause = Cause::NoFolder;
+        if (result.error == QLatin1String("ReadOnly")) cause = Cause::ReadOnly;
     }
     return {cause, result.error};
 }

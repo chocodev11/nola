@@ -10,6 +10,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 
+#include <algorithm>
+
 namespace Zalos::Core::Backup {
 
 using Offline::MediaArchive;
@@ -21,6 +23,10 @@ Status listedByOthers(const Vault& vault, const QString& machine, std::optional<
     QStringList names;
     const StoreResult result = vault.store.list(QStringLiteral("d/"), &names);
     if (!result.ok) return storeStatus(result);
+    const bool delayed = vault.store.delayedSync();
+    const QString own = machinePrefix(machine);
+    if (delayed && std::any_of(names.cbegin(), names.cend(), [&own](const QString& name) { return !name.startsWith(own); }))
+        return {};
     QSet<QString> hashes;
     for (const QString& name : std::as_const(names)) {
         const QString other = machineOfManifest(name);

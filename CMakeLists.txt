@@ -244,6 +244,18 @@ set(ZALOS_COMMON_SOURCES
     src/core/backup/blob_store.h
     src/core/backup/s3_store.h
     src/core/backup/s3_store.cpp
+    src/core/backup/store_http.h
+    src/core/backup/store_http.cpp
+    src/core/backup/folder_store.h
+    src/core/backup/folder_store.cpp
+    src/core/backup/oauth_loopback.h
+    src/core/backup/oauth_loopback.cpp
+    src/core/backup/cloud_store.h
+    src/core/backup/cloud_store.cpp
+    src/core/backup/drive_store.h
+    src/core/backup/drive_store.cpp
+    src/core/backup/onedrive_store.h
+    src/core/backup/onedrive_store.cpp
     src/core/models/list_diff.h
     src/core/models/conversation_model.h
     src/core/models/conversation_model.cpp
@@ -899,6 +911,15 @@ if(NOT "${ZALOS_UPDATE_PUBLIC_KEY}${ZALOS_UPDATE_MANIFEST_URL}" STREQUAL "")
 endif()
 target_compile_definitions(zalos_app PRIVATE ZALOS_UPDATE_PUBLIC_KEY="${ZALOS_UPDATE_PUBLIC_KEY}"
     ZALOS_UPDATE_MANIFEST_URL="${ZALOS_UPDATE_MANIFEST_URL}")
+set(ZALOS_GOOGLE_CLIENT_ID "$ENV{ZALOS_GOOGLE_CLIENT_ID}" CACHE STRING
+    "Google desktop client id for signing in to Drive backups (empty: Drive through its synced folder only)")
+set(ZALOS_GOOGLE_CLIENT_SECRET "$ENV{ZALOS_GOOGLE_CLIENT_SECRET}" CACHE STRING
+    "Secret of that Google desktop client, which Google does not treat as confidential")
+set(ZALOS_MICROSOFT_CLIENT_ID "$ENV{ZALOS_MICROSOFT_CLIENT_ID}" CACHE STRING
+    "Microsoft application id for signing in to OneDrive backups (empty: OneDrive through its synced folder only)")
+target_compile_definitions(zalos_app PRIVATE ZALOS_GOOGLE_CLIENT_ID="${ZALOS_GOOGLE_CLIENT_ID}"
+    ZALOS_GOOGLE_CLIENT_SECRET="${ZALOS_GOOGLE_CLIENT_SECRET}"
+    ZALOS_MICROSOFT_CLIENT_ID="${ZALOS_MICROSOFT_CLIENT_ID}")
 if(BUILD_TESTING AND ZALOS_WITH_CALLS)
     target_compile_definitions(zalos_app PUBLIC ZALOS_CALL_BUILD_PATH="$<TARGET_FILE:zalos-call>")
 endif()
@@ -1119,6 +1140,7 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_ws_codec NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)
     zalos_add_unit_test(test_realtime_socket NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)
     zalos_add_unit_test(test_s3_store NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network)
+    zalos_add_unit_test(test_cloud_store NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network)
     zalos_add_unit_test(test_s3_minio NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network)
     add_executable(test_sqlite_db tests/test_sqlite_db.cpp)
     target_link_libraries(test_sqlite_db PRIVATE zalos_core_common Qt6::Core Qt6::Test)
