@@ -252,6 +252,7 @@ void ZaloClient::viewProfile(const QString& userId) {
             m_myProfile.phoneNumber = m_userPhone;
         }
         m_activeProfile = m_myProfile;
+        m_activeProfileFullAvatar.clear();
         m_profileLoading = false;
         emit currentProfileChanged();
         m_ui->setShowUserProfileModal(true);

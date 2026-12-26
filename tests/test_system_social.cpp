@@ -2215,6 +2215,25 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(visibleItem(QStringLiteral("infoCreateGroupAction")) == nullptr, 2000);
     }
 
+    void testOwnProfileDropsThePictureOfTheLastPerson() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/social/profile/avatar")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"full_avatar", "https://example.com/fixture-peer.jpg"}});
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+
+        client.viewProfile(QStringLiteral("u-peer"));
+        QTRY_COMPARE_WITH_TIMEOUT(client.profileFullAvatar(), QStringLiteral("https://example.com/fixture-peer.jpg"), 5000);
+
+        client.viewProfile(QStringLiteral("u-me"));
+        QVERIFY(client.profileIsSelf());
+        QCOMPARE(client.profileFullAvatar(), QString());
+    }
+
     void testMutualGroupsFitAtScales() {
         ZaloClient client;
         ThemeManager themeMgr;
