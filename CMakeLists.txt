@@ -337,6 +337,12 @@ elseif(WIN32)
         src/core/platform/win/vulkan_probe.cpp
         src/core/network/secret_store.h
         src/core/platform/win/secret_store.cpp
+        src/core/platform/win/record_media.h
+        src/core/platform/win/record_media.cpp
+        src/core/platform/win/record_capture.h
+        src/core/platform/win/record_capture.cpp
+        src/core/platform/win/record_helper.h
+        src/core/platform/win/record_helper.cpp
     )
     set(ZALOS_PLATFORM_APP_SOURCES
         src/core/platform/win/theme_system.cpp
@@ -456,7 +462,7 @@ endif()
 if(ZALOS_LINUX)
     target_link_libraries(zalos_core_common PUBLIC Qt6::DBus)
 elseif(WIN32)
-    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32 shell32 ole32 uuid dwmapi gdi32 comdlg32 winspool mfuuid)
+    target_link_libraries(zalos_core_common PUBLIC advapi32 crypt32 user32 shell32 ole32 uuid dwmapi gdi32 comdlg32 winspool mfuuid d3d11 runtimeobject strmiids)
     target_include_directories(zalos_core_common BEFORE PRIVATE src/core/platform/win/include)
     get_filename_component(ZALOS_TOOLCHAIN_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
     add_custom_command(OUTPUT libcurl-4.dll
@@ -1040,6 +1046,9 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_errors APP_DEFINES)
     zalos_add_unit_test(test_media_slim APP_DEFINES LIBS zalos_app)
     zalos_add_unit_test(test_helper_process LIBS zalos_app)
+    if(WIN32)
+        zalos_add_unit_test(test_screen_recorder LIBS zalos_app mfplat mfreadwrite)
+    endif()
     if(NOT APPLE)
         zalos_add_unit_test(test_update APP_DEFINES INCLUDE_DIRS tests LIBS zalos_app)
     endif()

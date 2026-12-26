@@ -28,6 +28,7 @@ public:
     ~HelperProcess() override;
 
     void send(const QCborMap& message);
+    void closeInput();
     void stop();
 
     static void setProgramForTesting(const QString& program);

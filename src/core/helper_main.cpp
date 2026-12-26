@@ -2,6 +2,10 @@
 
 #include "platform/helper_process.h"
 
+#ifdef Q_OS_WIN
+#include "platform/win/record_helper.h"
+#endif
+
 #include <cstdlib>
 #include <string_view>
 
@@ -23,6 +27,9 @@ int echo(int, char*[], Platform::HelperChannel& channel) {
 
 constexpr Helper kHelpers[] = {
     {"echo", echo},
+#ifdef Q_OS_WIN
+    {"record", Platform::Record::recordHelper},
+#endif
 };
 
 }
