@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://chocodev11.github.io/nola/"><img src="docs/images/banner.png" alt="Nola, an unofficial Zalo client" width="820"></a>
+  <a href="https://chocodev11.github.io/nola/"><img src="docs/images/banner.png" alt="Nola, an unofficial Zalo client" width="100%"></a>
 </p>
 
 <p align="center">

@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://chocodev11.github.io/nola/"><img src="docs/images/banner.png" alt="Nola: nhắn Zalo, nhẹ tênh" width="820"></a>
+  <a href="https://chocodev11.github.io/nola/"><img src="docs/images/banner.png" alt="Nola: nhắn Zalo, nhẹ tênh" width="100%"></a>
 </p>
 
 <p align="center">
