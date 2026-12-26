@@ -35,6 +35,7 @@
 #include <fstream>
 #include <string>
 #include "app_identity.h"
+#include "core/helper_main.h"
 
 #include "core/network/zalo_client.h"
 #include "core/network/update_controller.h"
@@ -741,6 +742,7 @@ int main(int argc, char* argv[]) {
     configureBundledQtEnv();
     keepPrecompiledQml();
     Zalos::Core::applyAppIdentity();
+    if (Zalos::Core::isHelperRun(argc, argv)) return Zalos::Core::helperMain(argc, argv);
     if (qEnvironmentVariableIsSet("ZALOS_OWN_SCALE_FACTOR")) {
         qunsetenv("QT_SCALE_FACTOR");
         qunsetenv("ZALOS_OWN_SCALE_FACTOR");

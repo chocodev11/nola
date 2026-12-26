@@ -139,6 +139,10 @@ set(ZALOS_COMMON_SOURCES
     src/core/call/peer_video.cpp
     src/core/platform/single_instance.h
     src/core/platform/single_instance.cpp
+    src/core/platform/helper_process.h
+    src/core/platform/helper_process.cpp
+    src/core/helper_main.h
+    src/core/helper_main.cpp
     src/core/platform/memory_tuning.h
     src/core/platform/memory_tuning.cpp
     src/core/network/message_scheduler.h
@@ -1035,6 +1039,7 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_protocol APP_DEFINES LIBS OpenSSL::Crypto ZLIB::ZLIB)
     zalos_add_unit_test(test_errors APP_DEFINES)
     zalos_add_unit_test(test_media_slim APP_DEFINES LIBS zalos_app)
+    zalos_add_unit_test(test_helper_process LIBS zalos_app)
     if(NOT APPLE)
         zalos_add_unit_test(test_update APP_DEFINES INCLUDE_DIRS tests LIBS zalos_app)
     endif()
