@@ -38,6 +38,8 @@ T.ApplicationWindow {
                                       || ZaloClient.ui.showBankAccountsModal
                                       || ZaloClient.showSyncPrompt
                                       || ZaloClient.screenshot.previewOpen
+                                      || ScreenRecorder.chooserOpen
+                                      || ScreenRecorder.reviewOpen
     onAnyModalOpenChanged: if (mainWindow.anyModalOpen) UiWindow.dismissMenusRequested()
     Connections {
         target: ImageViewerState
@@ -55,6 +57,39 @@ T.ApplicationWindow {
         }
         return false;
     }
+    function hideForCapture(): void {
+        if (mainWindow.visibility === Window.FullScreen
+                || mainWindow.visibility === Window.Maximized
+                || mainWindow.visibility === Window.Windowed) {
+            mainWindow.preScreenshotVisibility = mainWindow.visibility;
+        } else {
+            mainWindow.preScreenshotVisibility = mainWindow.lastShownVisibility;
+        }
+        mainWindow.hide();
+    }
+    function restoreAfterCapture(): void {
+        let target = mainWindow.preScreenshotVisibility;
+        mainWindow.preScreenshotVisibility = Window.AutomaticVisibility;
+        if (target === Window.AutomaticVisibility) {
+            if (!mainWindow.visible
+                    || mainWindow.visibility === Window.Hidden
+                    || mainWindow.visibility === Window.Minimized) {
+                target = mainWindow.lastShownVisibility;
+            }
+        }
+        if (target === Window.FullScreen) {
+            if (!mainWindow.visible || mainWindow.visibility !== Window.FullScreen)
+                mainWindow.showFullScreen();
+        } else if (target === Window.Maximized) {
+            if (!mainWindow.visible || mainWindow.visibility !== Window.Maximized)
+                mainWindow.showMaximized();
+        } else if (target !== Window.AutomaticVisibility) {
+            if (!mainWindow.visible || mainWindow.visibility !== Window.Windowed)
+                mainWindow.showNormal();
+        }
+        mainWindow.raise();
+        mainWindow.requestActivate();
+    }
     function cyclePane(): void {
         const chat = chatAreaLoader.item as ChatArea;
         if (!chat) return;
@@ -63,6 +98,7 @@ T.ApplicationWindow {
     }
     function closeTopModal(): void {
         if (ZaloClient.screenshot.previewOpen) ZaloClient.screenshot.closePreview();
+        else if (ScreenRecorder.chooserOpen) ScreenRecorder.cancel();
         else if (ZaloClient.showSyncPrompt) ZaloClient.dismissSyncPrompt(false);
         else if (mainWindow.shortcutsHelpOpen) mainWindow.shortcutsHelpOpen = false;
         else if (ZaloClient.ui.showUserProfileModal) {
@@ -199,42 +235,16 @@ T.ApplicationWindow {
         function onAppLanguageChanged(): void {
             if (I18n.currentLanguage !== ZaloClient.appLanguage) I18n.setLanguage(ZaloClient.appLanguage);
         }
-        function onRequestHideForScreenshot(): void {
-            if (mainWindow.visibility === Window.FullScreen
-                    || mainWindow.visibility === Window.Maximized
-                    || mainWindow.visibility === Window.Windowed) {
-                mainWindow.preScreenshotVisibility = mainWindow.visibility;
-            } else {
-                mainWindow.preScreenshotVisibility = mainWindow.lastShownVisibility;
-            }
-            mainWindow.hide();
-        }
+        function onRequestHideForScreenshot(): void { mainWindow.hideForCapture(); }
         function onHideWindowRequested(): void {
             mainWindow.minimizeOrHideForCall();
         }
-        function onRequestRestoreAfterScreenshot(): void {
-            var target = mainWindow.preScreenshotVisibility;
-            mainWindow.preScreenshotVisibility = Window.AutomaticVisibility;
-            if (target === Window.AutomaticVisibility) {
-                if (!mainWindow.visible
-                        || mainWindow.visibility === Window.Hidden
-                        || mainWindow.visibility === Window.Minimized) {
-                    target = mainWindow.lastShownVisibility;
-                }
-            }
-            if (target === Window.FullScreen) {
-                if (!mainWindow.visible || mainWindow.visibility !== Window.FullScreen)
-                    mainWindow.showFullScreen();
-            } else if (target === Window.Maximized) {
-                if (!mainWindow.visible || mainWindow.visibility !== Window.Maximized)
-                    mainWindow.showMaximized();
-            } else if (target !== Window.AutomaticVisibility) {
-                if (!mainWindow.visible || mainWindow.visibility !== Window.Windowed)
-                    mainWindow.showNormal();
-            }
-            mainWindow.raise();
-            mainWindow.requestActivate();
-        }
+        function onRequestRestoreAfterScreenshot(): void { mainWindow.restoreAfterCapture(); }
+    }
+    Connections {
+        target: ScreenRecorder
+        function onHideWindowRequested(): void { mainWindow.hideForCapture(); }
+        function onRestoreWindowRequested(): void { mainWindow.restoreAfterCapture(); }
     }
     Connections {
         target: I18n
@@ -877,6 +887,24 @@ T.ApplicationWindow {
         active: ZaloClient.screenshot.previewOpen
         source: active ? Qt.resolvedUrl("modals/ScreenshotPreviewModal.qml") : ""
         onActiveChanged: if (!active) ZaloClient.requestMemoryTrim()
+    }
+
+    LazyOverlay {
+        z: 1540
+        active: ScreenRecorder.chooserOpen
+        source: active ? Qt.resolvedUrl("modals/ScreenRecordChooser.qml") : ""
+    }
+
+    LazyOverlay {
+        z: 1540
+        active: ScreenRecorder.reviewOpen && !ZaloClient.appLock.locked
+        source: active ? Qt.resolvedUrl("modals/ScreenRecordReview.qml") : ""
+        onActiveChanged: if (!active) ZaloClient.requestMemoryTrim()
+    }
+
+    Instantiator {
+        active: ScreenRecorder.barOpen
+        delegate: ScreenRecordBar {}
     }
 
     LazyOverlay {

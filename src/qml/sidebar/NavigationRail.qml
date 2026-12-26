@@ -727,6 +727,17 @@ Rectangle {
                     }
                 }
 
+                ZMenuRow {
+                    objectName: "snipRecordRow"
+                    visible: ScreenRecorder.supported
+                    icon: "record"
+                    label: I18n.t("Quay màn hình", "Record the screen")
+                    onTriggered: {
+                        snipMenu.close();
+                        ScreenRecorder.open();
+                    }
+                }
+
                 ZMenuDivider {}
 
                 ZMenuRow {

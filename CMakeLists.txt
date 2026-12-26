@@ -349,6 +349,8 @@ elseif(WIN32)
         src/core/platform/win/file_picker.cpp
         src/core/platform/win/region_selector.h
         src/core/platform/win/region_selector.cpp
+        src/core/platform/win/record_desktop.h
+        src/core/platform/win/record_desktop.cpp
     )
 elseif(APPLE)
     set(ZALOS_PLATFORM_APP_SOURCES)
@@ -499,6 +501,8 @@ set(ZALOS_APP_SOURCES
     src/core/platform/ui_state.cpp
     src/core/platform/screenshot_service.h
     src/core/platform/screenshot_service.cpp
+    src/core/platform/screen_recorder.h
+    src/core/platform/screen_recorder.cpp
     src/core/platform/screenshot_annotations.h
     src/core/platform/screenshot_annotations.cpp
     src/core/network/sticker_store.h
@@ -743,6 +747,9 @@ qt_add_qml_module(zalos_app
         src/qml/modals/CreateGroupModal.qml
         src/qml/modals/GroupCallPickerModal.qml
         src/qml/modals/ScreenshotPreviewModal.qml
+        src/qml/modals/ScreenRecordChooser.qml
+        src/qml/modals/ScreenRecordBar.qml
+        src/qml/modals/ScreenRecordReview.qml
         src/qml/chat/ConversationInfoPanel.qml
         src/qml/chat/ConversationInfoDetailView.qml
         src/qml/chat/EmojiPickerPopup.qml

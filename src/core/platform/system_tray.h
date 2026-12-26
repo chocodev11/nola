@@ -94,6 +94,7 @@ public:
     void setHideStrangers(bool on);
     void setNotificationsEnabled(bool on);
     void setLocked(bool locked);
+    void setRecording(bool recording);
     void setLanguage(const QString& lang);
     void setWindowVisible(bool visible);
     void setCallState(const QString& phase, const QString& peerName, bool isVideo,
@@ -146,6 +147,7 @@ signals:
     void toggleCallCameraRequested();
     void toggleCallScreenShareRequested();
     void messageClicked();
+    void stopRecordingRequested();
 
 public slots:
     void showMessage(const QString& title, const QString& message);
@@ -198,6 +200,8 @@ private:
     QTimer m_offlineDelay;
     bool m_notificationsEnabled{true};
     bool m_locked{false};
+    bool m_recording{false};
+    QAction* m_stopRecordingAction{nullptr};
     QString m_callPhase;
     QString m_callPeerName;
     bool m_callIsVideo{false};

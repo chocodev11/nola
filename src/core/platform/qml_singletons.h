@@ -6,6 +6,7 @@
 
 #include "network/zalo_client.h"
 #include "platform/system_tray.h"
+#include "platform/screen_recorder.h"
 #include "media/voice_playback.h"
 #include "media/voice_recorder.h"
 #include "models/cloud_items_model.h"
@@ -167,6 +168,17 @@ struct CloudBackupSingleton {
 public:
     static Zalos::Core::Backup::BackupEngine* create(QQmlEngine*, QJSEngine*) {
         return existingInstance<Zalos::Core::Backup::BackupEngine>();
+    }
+};
+
+struct ScreenRecorderSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::ScreenRecorder)
+    QML_NAMED_ELEMENT(ScreenRecorder)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::ScreenRecorder* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::ScreenRecorder>();
     }
 };
 

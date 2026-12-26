@@ -21,6 +21,7 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 | `src/core/network/update_*` | Signed update manifest, downloads and the endpoint list. See [UPDATES.md](UPDATES.md). |
 | `src/core/sync/` | Synchronisation of read state and history between this computer and the account. |
 | `src/core/platform/` | Desktop integration: tray icon (StatusNotifierItem), notifications, XDG portals for file dialogs, screen capture and background mode, theme and font detection, printing, and the media-controls bus. |
+| `src/core/platform/screen_recorder.*` | Screen recording (Windows only). The interface state lives here; capture and MP4 writing run in `nola --helper record` (`platform/win/record_*`), which finishes the file when the app goes away. |
 | `src/core/views/` | View-model objects that QML binds to, including typed per-row views (`map_views.h`) that read one list row each. |
 | `src/qml/` | Interface: `auth`, `call`, `chat`, `sidebar`, `settings`, `modals`, and `common` (shared controls and the `I18n` helper). |
 | `engines/zcall-cpp/` | Call engine programs `nola-call` (signalling and media transport) and `nola-call-audio` (audio), their tests, and vendored Opus. |
