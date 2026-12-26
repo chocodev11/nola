@@ -48,6 +48,9 @@
 #include "platform/popup_placement.h"
 #include "platform/variant_roles.h"
 #include "platform/theme_manager.h"
+#include "pdf/pdf_document.h"
+#include "pdf/pdf_opener.h"
+#include "pdf/pdf_view.h"
 
 class QQmlEngine;
 
@@ -894,6 +897,27 @@ struct ChatSearchHitModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ChatSearchHitModel)
     QML_NAMED_ELEMENT(ChatSearchHitModel)
+};
+
+struct PdfDocumentForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Pdf::PdfDocument)
+    QML_NAMED_ELEMENT(PdfDocument)
+};
+
+struct PdfViewForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Pdf::PdfView)
+    QML_NAMED_ELEMENT(PdfView)
+};
+
+struct PdfOpenerSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Pdf::PdfOpener)
+    QML_NAMED_ELEMENT(PdfOpener)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Pdf::PdfOpener* create(QQmlEngine*, QJSEngine*) { return new Zalos::Core::Pdf::PdfOpener; }
 };
 
 }

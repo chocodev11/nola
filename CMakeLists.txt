@@ -143,6 +143,9 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/helper_process.cpp
     src/core/helper_main.h
     src/core/helper_main.cpp
+    src/core/pdf/pdf_text.h
+    src/core/pdf/pdf_helper.h
+    src/core/pdf/pdf_helper.cpp
     src/core/platform/memory_tuning.h
     src/core/platform/memory_tuning.cpp
     src/core/network/message_scheduler.h
@@ -428,7 +431,7 @@ target_include_directories(zalos_core_common PUBLIC
     third_party/unordered_dense
     ${LZMA_INCLUDE_DIRS}
 )
-target_include_directories(zalos_core_common PRIVATE third_party/mimalloc/include)
+target_include_directories(zalos_core_common PRIVATE third_party/mimalloc/include third_party/pdfium)
 target_compile_definitions(zalos_core_common PRIVATE ZALOS_APP_VERSION="${PROJECT_VERSION}")
 target_precompile_headers(zalos_core_common PRIVATE src/core/pch.h)
 qt_extract_metatypes(zalos_core_common)
@@ -571,6 +574,12 @@ set(ZALOS_APP_SOURCES
     src/core/platform/busy_arc_item.cpp
     src/core/platform/annotation_canvas_item.h
     src/core/platform/annotation_canvas_item.cpp
+    src/core/pdf/pdf_document.h
+    src/core/pdf/pdf_document.cpp
+    src/core/pdf/pdf_view.h
+    src/core/pdf/pdf_view.cpp
+    src/core/pdf/pdf_opener.h
+    src/core/pdf/pdf_opener.cpp
     src/core/platform/qml_singletons.h
 )
 
@@ -805,6 +814,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZKeyList.qml
         src/qml/common/ZMultiPickList.qml
         src/qml/chat/ImageViewer.qml
+        src/qml/chat/PdfViewer.qml
         src/qml/common/ImageViewerState.qml
         src/qml/common/ZSwitch.qml
         src/qml/common/ZCheckBox.qml
