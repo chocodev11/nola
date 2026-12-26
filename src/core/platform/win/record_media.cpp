@@ -21,7 +21,6 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-constexpr GUID kMoovFirst{0xf672e3ac, 0xe1e6, 0x4f10, {0xb5, 0xec, 0x5f, 0x3b, 0x30, 0x82, 0x88, 0x16}};
 constexpr DWORD kVideoStream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
 constexpr DWORD kAudioStream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
 
@@ -205,7 +204,6 @@ bool Mp4Writer::open(const QString& path, QSize size, int fps, int bitrate, bool
     ComPtr<IMFAttributes> options;
     if (FAILED(api->attributes(&options, 2))) return false;
     options->SetUINT32(MF_SINK_WRITER_DISABLE_THROTTLING, TRUE);
-    options->SetUINT32(kMoovFirst, TRUE);
     if (FAILED(api->sinkWriter(wide(QDir::toNativeSeparators(path)), nullptr, options.Get(), &state->writer))) return false;
 
     const ComPtr<IMFMediaType> h264 = videoType(MFVideoFormat_H264, size, fps);
