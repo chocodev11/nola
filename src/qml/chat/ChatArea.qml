@@ -266,6 +266,8 @@ Rectangle {
     property string translateText: ""
     property ZPopup quickMsgPopupItem: null
     property ZPopup reminderPopupItem: null
+    property ChatScheduleMenu scheduleMenuItem: null
+    property ScheduledListDialog scheduledListItem: null
     property ZConfirmDialog createNoteDialogItem: null
     property ZConfirmDialog deleteSelectedDialogItem: null
 
@@ -335,9 +337,33 @@ Rectangle {
         }
         ImageViewerState.openDrawing(blank);
     }
-    function openReminder(): void {
+    function reminderPopup(): ChatReminderPopup {
         if (!root.reminderPopupItem) root.reminderPopupItem = reminderPopupComponent.createObject(root, { parent: root }) as ZPopup;
-        root.reminderPopupItem.open();
+        return root.reminderPopupItem as ChatReminderPopup;
+    }
+    function openReminder(): void {
+        root.reminderPopup().openNew();
+    }
+    function openScheduledList(): void {
+        if (!root.scheduledListItem) root.scheduledListItem = scheduledListComponent.createObject(root) as ScheduledListDialog;
+        root.scheduledListItem.open();
+    }
+    function openScheduleMenu(anchor: Item): void {
+        if (!root.scheduleMenuItem) root.scheduleMenuItem = scheduleMenuComponent.createObject(root, { parent: root }) as ChatScheduleMenu;
+        const corner = anchor.mapToItem(root, anchor.width, 0);
+        root.scheduleMenuItem.anchorX = corner.x;
+        root.scheduleMenuItem.anchorY = corner.y;
+        root.scheduleMenuItem.hasText = !TextUtils.isBlank(msgInput.text);
+        root.scheduleMenuItem.open();
+    }
+    function scheduleDraft(atMs: real): void {
+        if (draftAttachments.count > 0) {
+            ZaloClient.showNotice(I18n.t("Chỉ hẹn giờ gửi được tin chữ. Hãy bỏ tệp đính kèm trước.",
+                                         "Only text can be scheduled. Remove the attachments first."));
+            return;
+        }
+        ZaloClient.composer.flushPreedit();
+        if (ZaloClient.scheduleMessage(msgInput.text, atMs)) msgInput.text = "";
     }
     function openCreateNote(): void {
         if (!root.createNoteDialogItem) root.createNoteDialogItem = createNoteDialogComponent.createObject(root, { parent: root }) as ZConfirmDialog;
@@ -1159,9 +1185,20 @@ Rectangle {
 
         }
 
+        ChatPendingSends {
+            Layout.fillWidth: true
+            visible: ZaloClient.chatController.delay.count > 0
+            onUndoRequested: function(batchId: int): void {
+                ZaloClient.chatController.delay.undo(batchId, msgInput.textDocument, root.suggestSource, draftAttachments.rows);
+                msgInput.cursorPosition = msgInput.length;
+                msgInput.forceActiveFocus();
+            }
+        }
+
         ChatScheduledStrip {
             Layout.fillWidth: true
             visible: ZaloClient.scheduledMessages.length > 0
+            onListRequested: root.openScheduledList()
         }
 
         ChatReplyBar {
@@ -1635,6 +1672,7 @@ Rectangle {
                             Layout.rightMargin: Theme.dp(12)
                             hasDraft: root.hasComposerDraft
                             onSendRequested: root.sendComposer()
+                            onScheduleRequested: function(anchor: Item): void { root.openScheduleMenu(anchor); }
                         }
                     }
 
@@ -1652,6 +1690,7 @@ Rectangle {
                         inputEngaged: msgInput.activeFocus || msgInput.text !== "" || msgInput.preeditText !== ""
                         hasDraft: root.hasComposerDraft
                         onSendRequested: root.sendComposer()
+                        onScheduleRequested: function(anchor: Item): void { root.openScheduleMenu(anchor); }
                     }
             }
         }
@@ -2011,6 +2050,25 @@ Rectangle {
         ChatReminderPopup {
             host: root
             input: msgInput
+            onListRequested: root.openScheduledList()
+        }
+    }
+
+    Component {
+        id: scheduleMenuComponent
+        ChatScheduleMenu {
+            onTimeChosen: function(atMs: real): void { root.scheduleDraft(atMs); }
+            onCustomRequested: root.openReminder()
+            onListRequested: root.openScheduledList()
+        }
+    }
+
+    Component {
+        id: scheduledListComponent
+        ScheduledListDialog {
+            onEditRequested: function(entryId: string, body: string, sendAt: real): void {
+                root.reminderPopup().openEdit(entryId, body, sendAt);
+            }
         }
     }
 

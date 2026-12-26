@@ -908,7 +908,8 @@ public:
     Q_INVOKABLE void sendFile(const QString& fileUrlOrPath, const QString& caption = QString());
     Q_INVOKABLE void sendPhotoAlbum(const QStringList& fileUrls);
     void sendFileWithAlbum(const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album);
-    void sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album);
+    void sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album,
+                             std::function<void(bool ok, int code)> done = {});
     Q_INVOKABLE void sendFileToConversation(const QString& convId, const QString& fileUrlOrPath);
     Q_INVOKABLE bool copyMyQrImage();
     Q_INVOKABLE bool canModerateCurrent() const;
@@ -1256,6 +1257,7 @@ private Q_SLOTS:
 
 private:
     friend class Views::NotificationCenterModel;
+    friend class SendDelay;
 
     struct Profile {
         QString name;

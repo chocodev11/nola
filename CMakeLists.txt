@@ -147,6 +147,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/memory_tuning.cpp
     src/core/network/message_scheduler.h
     src/core/network/message_scheduler.cpp
+    src/core/network/send_delay.h
+    src/core/network/send_delay.cpp
     src/core/media/voice_recorder.h
     src/core/media/voice_recorder.cpp
     src/core/media/voice_playback.h
@@ -663,6 +665,9 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatReactionStrip.qml
         src/qml/chat/ChatReplyBar.qml
         src/qml/chat/ChatScheduledStrip.qml
+        src/qml/chat/ChatPendingSends.qml
+        src/qml/chat/ChatScheduleMenu.qml
+        src/qml/chat/ScheduledListDialog.qml
         src/qml/chat/ChatSelectionBar.qml
         src/qml/chat/ChatTypingPill.qml
         src/qml/chat/ComposerBankChips.qml
@@ -1050,6 +1055,7 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_errors APP_DEFINES)
     zalos_add_unit_test(test_media_slim APP_DEFINES LIBS zalos_app)
     zalos_add_unit_test(test_helper_process LIBS zalos_app)
+    zalos_add_unit_test(test_office APP_DEFINES LIBS zalos_app)
     if(NOT APPLE)
         zalos_add_unit_test(test_update APP_DEFINES INCLUDE_DIRS tests LIBS zalos_app)
     endif()

@@ -9,6 +9,7 @@
 #include <QTimer>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <memory>
 
 namespace Zalos::Core::Network {
@@ -17,6 +18,7 @@ namespace {
 
 constexpr int kCheckIntervalMs = 15000;
 constexpr qint64 kMinLeadMs = 30000;
+constexpr qint64 kLateLimitMs = 10 * 60 * 1000;
 
 QString settingsKey(const QString& uid) { return QStringLiteral("scheduler/") + uid; }
 
@@ -107,7 +109,7 @@ bool MessageScheduler::schedule(const QString& convId, bool isGroup, const QStri
 void MessageScheduler::cancel(const QString& id) {
     for (qsizetype i = 0; i < m_entries.size(); ++i) {
         const Entry& e = m_entries.at(i);
-        if (e.id == id && (e.state == "pending" || e.state == "failed")) {
+        if (e.id == id && e.state != "sending") {
             m_entries.removeAt(i);
             save();
             updateTimer();
@@ -115,6 +117,69 @@ void MessageScheduler::cancel(const QString& id) {
             return;
         }
     }
+}
+
+bool MessageScheduler::update(const QString& id, const QString& text, qint64 sendAtMs) {
+    const QString clean = text.trimmed();
+    if (clean.isEmpty() || sendAtMs <= QDateTime::currentMSecsSinceEpoch() + kMinLeadMs) return false;
+    for (Entry& e : m_entries) {
+        if (e.id != id || e.state == QLatin1String("sending")) continue;
+        e.text = clean;
+        e.sendAt = sendAtMs;
+        e.state = QStringLiteral("pending");
+        save();
+        updateTimer();
+        emit changed();
+        return true;
+    }
+    return false;
+}
+
+bool MessageScheduler::sendNow(const QString& id) {
+    if (m_ready && !m_ready()) return false;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (Entry& e : m_entries) {
+        if (e.id != id || e.state == QLatin1String("sending")) continue;
+        e.sendAt = now;
+        e.state = QStringLiteral("pending");
+        runDue(now);
+        return true;
+    }
+    return false;
+}
+
+QDateTime MessageScheduler::presetAt(const QString& preset, const QDateTime& now) {
+    QDate day = now.date();
+    QTime time(8, 0);
+    if (preset == QLatin1String("tonight")) time = QTime(20, 0);
+    else if (preset == QLatin1String("tomorrow")) day = day.addDays(1);
+    else if (preset == QLatin1String("monday")) day = day.addDays(8 - day.dayOfWeek());
+    else return {};
+    const QDateTime at(day, time, now.timeZone());
+    return at > now.addMSecs(kMinLeadMs) ? at : QDateTime();
+}
+
+double MessageScheduler::presetMs(const QString& preset) {
+    const QDateTime at = presetAt(preset, QDateTime::currentDateTime());
+    return at.isValid() ? double(at.toMSecsSinceEpoch()) : 0;
+}
+
+double MessageScheduler::parseMs(const QString& date, const QString& time) {
+    const QDate day = QDate::fromString(date.trimmed(), QStringLiteral("d/M/yyyy"));
+    const QTime clock = QTime::fromString(time.trimmed(), QStringLiteral("H:mm"));
+    if (!day.isValid() || !clock.isValid()) return 0;
+    return double(QDateTime(day, clock).toMSecsSinceEpoch());
+}
+
+QVariantList MessageScheduler::entries() const {
+    QVector<Entry> sorted = m_entries;
+    std::ranges::stable_sort(sorted, {}, &Entry::sendAt);
+    QVariantList out;
+    for (const Entry& e : std::as_const(sorted)) {
+        out.append(QVariantMap{{"id", e.id}, {"name", m_name ? m_name(e.convId) : e.convId}, {"text", e.text},
+                               {"sendAt", e.sendAt}, {"state", e.state}});
+    }
+    return out;
 }
 
 QVariantList MessageScheduler::entriesFor(const QString& convId) const {
@@ -135,16 +200,23 @@ void MessageScheduler::runDue(qint64 nowMs) {
         QString text;
     };
     QVector<DueItem> due;
+    int late = 0;
     for (auto& e : m_entries) {
         if (e.state != "pending" || e.sendAt > nowMs) continue;
+        if (nowMs - e.sendAt > kLateLimitMs) {
+            e.state = QStringLiteral("missed");
+            ++late;
+            continue;
+        }
         e.state = QStringLiteral("sending");
         due.append({e.id, e.convId, e.isGroup, e.text});
     }
-    if (due.isEmpty()) {
+    if (due.isEmpty() && late == 0) {
         updateTimer();
         return;
     }
     save();
+    if (late > 0) emit missed(late);
     QPointer<MessageScheduler> self(this);
     const quint64 gen = m_gen;
     auto remaining = std::make_shared<qsizetype>(due.size());

@@ -1,5 +1,10 @@
 #include "test_system_chat_support.h"
+#include "core/network/message_scheduler.h"
 #include "core/network/message_translator.h"
+#include "core/network/send_delay.h"
+#include "core/platform/notification_rules.h"
+#include "core/platform/policy.h"
+#include "core/views/chat_controller_views.h"
 
 class MentionRosterStub : public QObject {
     Q_OBJECT
@@ -11,6 +16,38 @@ public:
 
 class TestSystemChatComposer : public QObject {
     Q_OBJECT
+
+    static void openOfficeChat(ZaloClient& client, QQmlApplicationEngine& engine, QQuickWindow*& window) {
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-office"), QStringLiteral("Bạn Test"), QString());
+        client.setUserForTesting(QStringLiteral("u-other"), QStringLiteral("Người Khác"), QString());
+        selectConversationSettled(client, QStringLiteral("u-office"), QStringLiteral("Bạn Test"), QString());
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        TestSupport::waitForUiSettled(window, 200);
+    }
+
+    static QList<QQuickItem*> shownItems(QQuickWindow* window, const QString& name) {
+        QList<QQuickItem*> found;
+        findVisual(window->contentItem(), name, found);
+        found.removeIf([](QQuickItem* item) { return !item->isVisible(); });
+        return found;
+    }
+
+    static void click(QQuickWindow* window, QQuickItem* item) {
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+    }
 
 private slots:
     void initTestCase() { systemTestSetup(); }
@@ -959,6 +996,162 @@ private slots:
             QVERIFY(html.contains(QStringLiteral("color:#db342e;")));
             reloaded.offlineStore()->clearCache();
         }
+    }
+    void testUndoSendKeepsAndRestoresTheMessage() {
+        ZaloClient client;
+        QQmlApplicationEngine engine;
+        QQuickWindow* window = nullptr;
+        openOfficeChat(client, engine, window);
+        QVERIFY(window != nullptr);
+        auto* delay = client.chatController()->delay();
+        const auto restore = qScopeGuard([delay]() {
+            delay->keepAsDrafts();
+            delay->setSeconds(0);
+        });
+        delay->setSeconds(30);
+        auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
+        auto* input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"));
+        QVERIFY(chatArea != nullptr && input != nullptr);
+        const int before = client.messageModel()->rowCount();
+
+        input->setProperty("text", QStringLiteral("Chờ một chút"));
+        QVERIFY(QMetaObject::invokeMethod(chatArea, "sendComposer"));
+        QCOMPARE(delay->count(), 1);
+        QCOMPARE(client.messageModel()->rowCount(), before);
+        QCOMPARE(input->property("text").toString(), QString());
+
+        QTRY_COMPARE(shownItems(window, "pendingSendUndo").size(), 1);
+        QQuickItem* undo = shownItems(window, "pendingSendUndo").first();
+        QTRY_VERIFY(undo->width() > 0 && undo->height() > 0);
+        click(window, undo);
+        QCOMPARE(delay->count(), 0);
+        QTRY_COMPARE(input->property("text").toString(), QStringLiteral("Chờ một chút"));
+        QCOMPARE(client.messageModel()->rowCount(), before);
+
+        QVERIFY(QMetaObject::invokeMethod(chatArea, "sendComposer"));
+        input->setProperty("text", QStringLiteral("Tin thứ hai"));
+        QVERIFY(QMetaObject::invokeMethod(chatArea, "sendComposer"));
+        QCOMPARE(delay->count(), 2);
+
+        selectConversationSettled(client, QStringLiteral("u-other"), QStringLiteral("Người Khác"), QString());
+        QTRY_COMPARE(shownItems(window, "pendingSendRow").size(), 0);
+        QCOMPARE(delay->count(), 2);
+        selectConversationSettled(client, QStringLiteral("u-office"), QStringLiteral("Bạn Test"), QString());
+        QTRY_COMPARE(shownItems(window, "pendingSendRow").size(), 2);
+
+        const int reopened = client.messageModel()->rowCount();
+        delay->setSeconds(0);
+        QCOMPARE(delay->count(), 0);
+        QTRY_COMPARE(client.messageModel()->rowCount(), reopened + 2);
+        auto textAt = [&client](int row) {
+            return client.messageModel()->data(client.messageModel()->index(row), MessageModel::TextRole).toString();
+        };
+        QCOMPARE(textAt(reopened), QStringLiteral("Chờ một chút"));
+        QCOMPARE(textAt(reopened + 1), QStringLiteral("Tin thứ hai"));
+    }
+
+    void testScheduledListShowsEveryChat() {
+        ZaloClient client;
+        QQmlApplicationEngine engine;
+        QQuickWindow* window = nullptr;
+        openOfficeChat(client, engine, window);
+        QVERIFY(window != nullptr);
+        auto* scheduler = client.chatController()->scheduler();
+        const auto restore = qScopeGuard([scheduler]() {
+            for (const QVariant& entry : scheduler->entries()) scheduler->cancel(entry.toMap().value("id").toString());
+        });
+        const qint64 later = QDateTime::currentMSecsSinceEpoch() + 3600000;
+        QVERIFY(client.scheduleMessage(QStringLiteral("Hẹn một"), later));
+        selectConversationSettled(client, QStringLiteral("u-other"), QStringLiteral("Người Khác"), QString());
+        QVERIFY(client.scheduleMessage(QStringLiteral("Hẹn hai"), later + 60000));
+
+        auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
+        QVERIFY(chatArea != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(chatArea, "openScheduledList"));
+        QTRY_COMPARE(shownItems(window, "scheduledEntry").size(), 2);
+
+        QTRY_COMPARE(shownItems(window, "scheduledEdit").size(), 2);
+        QVERIFY(QMetaObject::invokeMethod(shownItems(window, "scheduledEdit").first(), "triggered"));
+        QTRY_COMPARE(shownItems(window, "scheduleContent").size(), 1);
+        QQuickItem* content = shownItems(window, "scheduleContent").first();
+        QCOMPARE(content->property("text").toString(), QStringLiteral("Hẹn một"));
+        content->setProperty("text", QStringLiteral("Hẹn một đã sửa"));
+        QVERIFY(QMetaObject::invokeMethod(shownItems(window, "scheduleConfirm").first(), "clicked"));
+        QTRY_COMPARE(scheduler->entries().first().toMap().value("text").toString(), QStringLiteral("Hẹn một đã sửa"));
+
+        QTRY_COMPARE(shownItems(window, "scheduledDelete").size(), 2);
+        QVERIFY(QMetaObject::invokeMethod(shownItems(window, "scheduledDelete").first(), "triggered"));
+        QTRY_COMPARE(scheduler->entries().size(), 1);
+        QCOMPARE(scheduler->entries().first().toMap().value("text").toString(), QStringLiteral("Hẹn hai"));
+    }
+
+    void testSendLaterMenuSchedulesTheDraft() {
+        ZaloClient client;
+        QQmlApplicationEngine engine;
+        QQuickWindow* window = nullptr;
+        openOfficeChat(client, engine, window);
+        QVERIFY(window != nullptr);
+        auto* scheduler = client.chatController()->scheduler();
+        const auto restore = qScopeGuard([scheduler]() {
+            for (const QVariant& entry : scheduler->entries()) scheduler->cancel(entry.toMap().value("id").toString());
+        });
+        auto* input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"));
+        QVERIFY(input != nullptr);
+        input->setProperty("text", QStringLiteral("Gửi sáng mai"));
+
+        QTRY_COMPARE(shownItems(window, "sendLaterButton").size(), 1);
+        click(window, shownItems(window, "sendLaterButton").first());
+        QTRY_COMPARE(shownItems(window, "scheduleTomorrow").size(), 1);
+        QVERIFY(QMetaObject::invokeMethod(shownItems(window, "scheduleTomorrow").first(), "triggered"));
+        QTRY_COMPARE(scheduler->entries().size(), 1);
+        const QVariantMap entry = scheduler->entries().first().toMap();
+        QCOMPARE(entry.value("text").toString(), QStringLiteral("Gửi sáng mai"));
+        QCOMPARE(QDateTime::fromMSecsSinceEpoch(entry.value("sendAt").toLongLong()).time(), QTime(8, 0));
+        QTRY_COMPARE(input->property("text").toString(), QString());
+    }
+
+    void testOfficeSettingsRows() {
+        QTemporaryDir dir;
+        QFile file(dir.filePath(QStringLiteral("policy.json")));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"NotificationPreview":false})");
+        file.close();
+        Policy::load({file.fileName()});
+        QSettings().remove(QStringLiteral("quiet"));
+        NotificationRules::instance()->reload();
+        const auto restore = qScopeGuard([]() {
+            Policy::load({});
+            QSettings().remove(QStringLiteral("quiet"));
+            NotificationRules::instance()->reload();
+        });
+
+        ZaloClient client;
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+        QQmlComponent comp(&engine);
+        comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("SettingsNotificationsTab"));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+        std::unique_ptr<QObject> obj(comp.create());
+        auto* tab = qobject_cast<QQuickItem*>(obj.get());
+        QVERIFY(tab != nullptr);
+
+        auto* preview = tab->findChild<QQuickItem*>(QStringLiteral("notifyPreviewToggle"));
+        QVERIFY(preview != nullptr);
+        QCOMPARE(preview->property("locked").toBool(), true);
+        QCOMPARE(preview->property("checked").toBool(), false);
+
+        auto* timeRow = tab->findChild<QQuickItem*>(QStringLiteral("quietTimeRow"));
+        QVERIFY(timeRow != nullptr);
+        QCOMPARE(timeRow->isVisible(), false);
+        NotificationRules::instance()->setEnabled(true);
+        QTRY_COMPARE(timeRow->isVisible(), true);
+        auto* fromBox = tab->findChild<QObject*>(QStringLiteral("quietFromBox"));
+        QVERIFY(fromBox != nullptr);
+        QCOMPARE(fromBox->property("currentIndex").toInt(), 44);
     }
 };
 

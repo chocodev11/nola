@@ -6,7 +6,8 @@
 
 namespace Zalos::Core::Views {
 
-ChatController::ChatController(Network::ZaloClient* client) : QObject(client), m_client(client) {}
+ChatController::ChatController(Network::ZaloClient* client, Network::MessageScheduler* scheduler)
+    : QObject(client), m_client(client), m_delay(new Network::SendDelay(client, this)), m_scheduler(scheduler) {}
 
 bool ChatController::submitComposer(const QString& text, const QVariantList& mentions, const QStringList& attachmentUrls) {
     if (m_client->messageModel()->currentConversationId() != m_client->currentConversationId()) return false;
@@ -15,9 +16,8 @@ bool ChatController::submitComposer(const QString& text, const QVariantList& men
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty() && attachmentUrls.isEmpty()) return false;
     const QVariantList styles = composer->styles();
-    if (attachmentUrls.isEmpty()) {
-        if (!m_client->sendComposedMessage(text, mentions, styles)) return false;
-    } else {
+    const bool sent = m_delay->collect([&]() {
+        if (attachmentUrls.isEmpty()) return m_client->sendComposedMessage(text, mentions, styles);
         const bool singleImage = attachmentUrls.size() == 1 && !trimmed.isEmpty()
                                  && m_client->fileInfoForUrl(attachmentUrls.first()).value(QStringLiteral("isImage")).toBool();
         if (singleImage && m_client->textFitsOneMessage(trimmed, styles)) {
@@ -26,7 +26,9 @@ bool ChatController::submitComposer(const QString& text, const QVariantList& men
             if (!trimmed.isEmpty() && !m_client->sendComposedMessage(text, mentions, styles)) return false;
             m_client->sendPhotoAlbum(attachmentUrls);
         }
-    }
+        return true;
+    });
+    if (!sent) return false;
     composer->resetPreedit();
     composer->clearFormatting(0, 0);
     return true;

@@ -10,6 +10,7 @@
 #include "platform/desktop_notifications.h"
 #include "platform/notification_rules.h"
 #include "platform/sound_engine.h"
+#include "views/chat_controller_views.h"
 #include <QGuiApplication>
 #include "zalo_client_internal.h"
 #include "network/bank_directory.h"
@@ -717,6 +718,9 @@ bool ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
     if (urgency < 0) {
         urgency = m_composerUrgency;
         if (m_composerUrgency > 0) setComposerUrgency(0);
+    }
+    if (m_chatController->delay()->holdText(convId, isGroup, cleanText, mentions, quoted, styles, quoteInfo, urgency)) {
+        return true;
     }
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     QVector<Models::MessageItem> locals;

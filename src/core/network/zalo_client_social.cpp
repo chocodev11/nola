@@ -42,6 +42,7 @@
 #include "platform/app_settings.h"
 #include "bank_catalog.h"
 #include "vietqr.h"
+#include "views/chat_controller_views.h"
 #include "../offline/search_query.h"
 #include "app_identity.h"
 
@@ -95,15 +96,21 @@ void ZaloClient::sendFileToConversation(const QString& convId, const QString& fi
     sendFileToWithAlbum(convId, isGroupThread(convId), fileUrlOrPath, QString(), QJsonObject());
 }
 
-void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album) {
-    if (convId.isEmpty() || !m_isLoggedIn) return;
+void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption,
+                                     const QJsonObject& album, SendResult done) {
+    if (convId.isEmpty() || !m_isLoggedIn) {
+        if (done) done(false, 0);
+        return;
+    }
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
     const QFileInfo info(path);
     if (!info.isFile()) {
         emit notice(L("Không đọc được tệp đã chọn.", "Couldn't read the selected file."));
+        if (done) done(false, 0);
         return;
     }
+    if (m_chatController->delay()->holdFile(convId, isGroup, fileUrlOrPath, caption, album)) return;
 
     const QString ext = info.suffix().toLower();
     const bool isGif = ext == "gif";
@@ -128,7 +135,8 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
     if (!album.isEmpty()) m_apiClient->session()->setPhotoSendExtras(cliMsgId, album);
     m_apiClient->session()->sendAttachment(convId, isGroup, path, isImage ? caption.trimmed() : QString(),
-        [this, convId, localId](bool ok, const QJsonValue& data, const QString& error, int code) {
+        [this, convId, localId, done](bool ok, const QJsonValue& data, const QString& error, int code) {
+            if (done) done(ok, code);
             if (!ok) {
                 m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
                 QString reason = friendlyError(error, code);

@@ -818,6 +818,18 @@ struct ChatControllerForeign {
     QML_ANONYMOUS
 };
 
+struct MessageSchedulerForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Network::MessageScheduler)
+    QML_ANONYMOUS
+};
+
+struct SendDelayForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Network::SendDelay)
+    QML_ANONYMOUS
+};
+
 struct AppLockForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Platform::AppLock)
