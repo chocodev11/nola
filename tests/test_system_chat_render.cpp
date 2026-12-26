@@ -816,6 +816,58 @@ private slots:
         }
     }
 
+    void testModelResetWhileStickingToBottomStaysAtEnd() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const qint64 base = QDateTime::currentMSecsSinceEpoch() - 200LL * 60000;
+        QJsonArray msgs;
+        for (int i = 0; i < 60; ++i) {
+            const QString id = QString::number(80000 + i);
+            msgs.append(QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-reset"}, {"idTo", "u-me"},
+                                    {"msgType", "webchat"}, {"content", QStringLiteral("Fixture reset line %1").arg(i)},
+                                    {"ts", QString::number(base + qint64(i) * 60000)}});
+        }
+        client.setUserForTesting(QStringLiteral("u-reset"), QStringLiteral("Fixture Reset"), QString());
+        emit client.apiClient()->session()->messagesReceived(msgs, false, true);
+        client.conversationModel()->clearUnread(QStringLiteral("u-reset"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("ready"), new Zalos::Core::Platform::ReadyImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        client.selectConversation(QStringLiteral("u-reset"), QStringLiteral("Fixture Reset"), QString());
+        QQuickItem* list = nullptr;
+        QTRY_VERIFY((list = window->findChild<QQuickItem*>(QStringLiteral("messageList"))) != nullptr);
+        TestSupport::waitForUiSettled(window, 600);
+        QVERIFY(list->property("stickToBottom").toBool());
+        QTRY_VERIFY(list->property("distanceToEnd").toReal() < 1.0);
+
+        QVector<MessageItem> burst;
+        for (int i = 0; i < 20; ++i) {
+            MessageItem m;
+            m.id = QString::number(79000 + i);
+            m.senderId = QStringLiteral("u-reset");
+            m.messageType = QStringLiteral("text");
+            m.text = QStringLiteral("burst %1").arg(i);
+            m.ts = base + qint64(i * 3 - 10) * 60000 + 30000;
+            burst.append(m);
+        }
+        client.messageModel()->mergeMessages(QStringLiteral("u-reset"), burst);
+        TestSupport::waitForUiSettled(window, 500);
+        QVERIFY(list->property("stickToBottom").toBool());
+        QTRY_VERIFY(list->property("distanceToEnd").toReal() < 1.0);
+    }
+
     void testChatScrollbarDragIsNotPulledBack() {
         ZaloClient client;
         ThemeManager themeMgr;

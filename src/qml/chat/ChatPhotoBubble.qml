@@ -5,6 +5,7 @@ import Zalos
 
 Item {
     id: mediaBox
+    required property string msgId
     required property MessageExtraView extra
     required property string messageType
     required property string href
@@ -19,7 +20,11 @@ Item {
     signal menuRequested(Item item, real mx, real my)
     signal viewerRequested()
 
-    readonly property bool hasVideoSource: mediaBox.messageType === "video" && mediaBox.href !== ""
+    readonly property bool isVideo: mediaBox.messageType === "video"
+    readonly property bool hasVideoSource: mediaBox.isVideo && mediaBox.href !== ""
+    readonly property bool canPlayInline: mediaBox.isVideo && mediaBox.hasVideoSource && ZaloClient.multimediaAvailable
+    readonly property bool inlinePlaying: mediaBox.canPlayInline && ImageViewerState.activeInlineVideoMsgId === mediaBox.msgId
+    readonly property ChatInlineVideoPlayer inlinePlayer: inlineVideoLoader.item as ChatInlineVideoPlayer
     readonly property real declW: mediaBox.extra.mediaWidth
     readonly property real declH: mediaBox.extra.mediaHeight
     property real imgW: 0
@@ -99,10 +104,10 @@ Item {
         anchors.fill: parent
         radius: Theme.corner(8)
         color: Theme.mediaHover
-        visible: mediaMouse.containsMouse
+        visible: mediaMouse.containsMouse && !mediaBox.inlinePlaying
     }
     Rectangle {
-        visible: mediaBox.messageType === "video" && (mediaBox.hasVideoSource || mediaImg.status !== Image.Error)
+        visible: !mediaBox.inlinePlaying && mediaBox.messageType === "video" && (mediaBox.hasVideoSource || mediaImg.status !== Image.Error)
         anchors.centerIn: parent
         width: Theme.dp(44)
         height: Theme.dp(44)
@@ -123,15 +128,85 @@ Item {
             } else if (mediaImg.status === Image.Error && !mediaBox.hasVideoSource
                        && !mediaBox.mediaTooLarge) {
                 mediaImg.retry();
+            } else if (mediaBox.canPlayInline) {
+                ImageViewerState.activeInlineVideoMsgId = mediaBox.msgId;
             } else {
                 mediaBox.viewerRequested();
             }
         }
         ZLazyTip {
             host: mediaMouse
-            shown: mediaMouse.containsMouse && mediaBox.messageType === "video"
+            shown: mediaMouse.containsMouse && !mediaBox.inlinePlaying && mediaBox.messageType === "video"
             openDelay: 600
             text: I18n.t("Xem video", "Watch video")
+        }
+    }
+    Rectangle {
+        objectName: "inlineVideoExpandBtn"
+        visible: mediaBox.canPlayInline && !mediaBox.inlinePlaying && (mediaMouse.containsMouse || expandBtnMouse.containsMouse)
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: Theme.dp(8)
+        width: Theme.dp(28)
+        height: Theme.dp(28)
+        radius: width / 2
+        color: expandBtnMouse.containsMouse ? "#CC000000" : "#8C000000"
+        ZIcon { anchors.centerIn: parent; name: "open_in_full"; size: 15; color: "#FFFFFF" }
+        MouseArea {
+            id: expandBtnMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mediaBox.viewerRequested()
+            ZLazyTip {
+                host: expandBtnMouse
+                shown: expandBtnMouse.containsMouse
+                openDelay: 400
+                text: I18n.t("Mở toàn màn hình", "Open fullscreen")
+            }
+        }
+    }
+    Loader {
+        id: inlineVideoLoader
+        anchors.fill: parent
+        active: mediaBox.inlinePlaying
+        visible: active
+        source: active ? Qt.resolvedUrl("ChatInlineVideoPlayer.qml") : ""
+    }
+    Binding {
+        target: mediaBox.inlinePlayer
+        property: "videoUrl"
+        value: mediaBox.href
+        when: mediaBox.inlinePlayer !== null
+    }
+    Binding {
+        target: mediaBox.inlinePlayer
+        property: "thumbUrl"
+        value: mediaBox.mediaUrl
+        when: mediaBox.inlinePlayer !== null
+    }
+    Binding {
+        target: mediaBox.inlinePlayer
+        property: "inViewport"
+        value: mediaBox.inViewport
+        when: mediaBox.inlinePlayer !== null
+    }
+    Binding {
+        target: mediaBox.inlinePlayer
+        property: "bubbleless"
+        value: mediaBox.bubbleless
+        when: mediaBox.inlinePlayer !== null
+    }
+    Connections {
+        target: mediaBox.inlinePlayer
+        ignoreUnknownSignals: true
+        function onExpandRequested(): void { mediaBox.viewerRequested(); }
+        function onMenuRequested(item: Item, mx: real, my: real): void { mediaBox.menuRequested(item, mx, my); }
+        function onVideoSizeKnown(vw: real, vh: real): void {
+            if (!mediaBox.declared && mediaBox.imgW <= 0 && vw > 0 && vh > 0) {
+                mediaBox.imgW = vw;
+                mediaBox.imgH = vh;
+            }
         }
     }
 }

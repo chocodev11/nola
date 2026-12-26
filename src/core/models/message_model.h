@@ -302,6 +302,7 @@ private:
     int m_lastMineRow{-1};
     qreal m_uiScale{1.0};
     struct RichTextEntry {
+        quint64 revision{0};
         QString html;
         int textSize{0};
         int jumboPx{0};

@@ -112,10 +112,16 @@ Rectangle {
     readonly property bool videoFailed: (root.isVideo && !ZaloClient.multimediaAvailable)
                                         || root.videoFetchError
                                         || (!!videoPlayer && videoPlayer.error !== MediaPlayer.NoError)
-    readonly property bool videoMuted: !videoPlayer || (videoPlayer.audioOutput as AudioOutput).muted
+    readonly property bool videoMuted: ImageViewerState.videoMuted || ImageViewerState.videoVolume <= 0.001
     readonly property real videoPosition: videoPlayer ? videoPlayer.position : 0
     readonly property real videoDuration: videoPlayer ? videoPlayer.duration : 0
     readonly property bool videoSeekable: !!videoPlayer && videoPlayer.seekable
+    readonly property ZVideoView videoView: videoOut.item as ZVideoView
+    readonly property bool videoHasRect: root.videoView !== null && root.videoView.hasVideoRect
+    readonly property real videoRectX: root.videoHasRect ? Math.max(0, Math.min(videoOut.width, root.videoView.contentX)) : 0
+    readonly property real videoRectY: root.videoHasRect ? Math.max(0, Math.min(videoOut.height, root.videoView.contentY)) : 0
+    readonly property real videoRectW: root.videoHasRect ? Math.max(0, Math.min(videoOut.width - root.videoRectX, root.videoView.contentWidth)) : 0
+    readonly property real videoRectH: root.videoHasRect ? Math.max(0, Math.min(videoOut.height - root.videoRectY, root.videoView.contentHeight)) : 0
 
     function fitView(): void {
         zoom = 1.0;
@@ -177,6 +183,12 @@ Rectangle {
         const s = totalSec % 60;
         return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
     }
+    function applyPendingResume(player: MediaPlayer): void {
+        if (!player || !player.seekable) return;
+        if (ImageViewerState.resumeVideoUrl !== root.currentUrl || ImageViewerState.resumeVideoPosition <= 0) return;
+        player.position = ImageViewerState.resumeVideoPosition;
+        ImageViewerState.clearPendingVideoResume();
+    }
     function toggleVideoPlayback(): void {
         if (!root.isVideo || !videoPlayer) return;
         if (videoPlayer.playbackState === MediaPlayer.PlayingState) videoPlayer.pause();
@@ -227,6 +239,9 @@ Rectangle {
         annotationCanvas.cancelPendingExports();
         root.stopVideo();
         root.fullResDecode = false;
+        if (ImageViewerState.resumeVideoUrl !== "" && ImageViewerState.resumeVideoUrl !== root.currentUrl) {
+            ImageViewerState.clearPendingVideoResume();
+        }
         if (root.isVideo && root.currentUrl !== "") {
             root.loadVideo(root.currentUrl);
         } else if (videoPlayer) {
@@ -246,6 +261,9 @@ Rectangle {
     Keys.onRightPressed: go(1)
     Keys.onPressed: function(event: KeyEvent): void {
         if (event.key === Qt.Key_Space && root.isVideo) { root.toggleVideoPlayback(); event.accepted = true; }
+        else if (event.key === Qt.Key_M && root.isVideo) { ImageViewerState.toggleVideoMute(); event.accepted = true; }
+        else if (event.key === Qt.Key_Up && root.isVideo) { ImageViewerState.setVideoVolume(ImageViewerState.videoVolume + 0.1); event.accepted = true; }
+        else if (event.key === Qt.Key_Down && root.isVideo) { ImageViewerState.setVideoVolume(ImageViewerState.videoVolume - 0.1); event.accepted = true; }
         else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) { zoomBy(1.25); event.accepted = true; }
         else if (event.key === Qt.Key_Minus) { zoomBy(0.8); event.accepted = true; }
         else if (event.key === Qt.Key_0) { fitView(); event.accepted = true; }
@@ -264,8 +282,14 @@ Rectangle {
     Component {
         id: videoPlayerComponent
         MediaPlayer {
-            audioOutput: AudioOutput { muted: false }
+            id: createdPlayer
+            audioOutput: AudioOutput {
+                muted: ImageViewerState.videoMuted || ImageViewerState.videoVolume <= 0.001
+                volume: ImageViewerState.videoVolume * ImageViewerState.videoVolume
+            }
             videoOutput: videoOut.item ? (videoOut.item as ZVideoView).output : null
+            onSeekableChanged: root.applyPendingResume(createdPlayer)
+            onMediaStatusChanged: root.applyPendingResume(createdPlayer)
         }
     }
 
@@ -435,6 +459,16 @@ Rectangle {
             }
         }
 
+        Image {
+            visible: root.isVideo && !root.videoHasRect && !root.videoFailed && ImageViewerState.currentThumb !== ""
+            anchors.fill: parent
+            source: visible ? MediaSource.toSource(ImageViewerState.currentThumb) : ""
+            asynchronous: true
+            cache: false
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+        }
+
         Loader {
             id: videoOut
             visible: root.isVideo
@@ -444,17 +478,25 @@ Rectangle {
         }
 
         Item {
-            visible: root.isVideo && ZaloClient.multimediaAvailable
-            anchors.fill: videoOut
+            id: videoHitArea
+            objectName: "imageViewerVideoHitArea"
+            visible: root.isVideo && ZaloClient.multimediaAvailable && root.videoHasRect && !root.videoFailed
+            x: videoOut.x + root.videoRectX
+            y: videoOut.y + root.videoRectY
+            width: root.videoRectW
+            height: root.videoRectH
 
             MouseArea {
+                id: videoHitMouse
+                objectName: "imageViewerVideoMouse"
                 anchors.fill: parent
+                acceptedButtons: Qt.LeftButton
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.toggleVideoPlayback()
             }
 
             Rectangle {
-                visible: root.isVideo && !root.videoPlaying && !root.videoFailed
+                visible: !root.videoPlaying && !root.videoLoading
                 anchors.centerIn: parent
                 width: Theme.dp(64)
                 height: Theme.dp(64)
@@ -572,7 +614,7 @@ Rectangle {
         anchors.bottom: strip.visible ? strip.top : root.bottom
         anchors.bottomMargin: strip.visible ? Theme.dp(8) : Theme.dp(16)
         anchors.horizontalCenter: root.horizontalCenter
-        width: Math.min(root.width - Theme.dp(48), Theme.dp(640))
+        width: Math.min(root.width - Theme.dp(48), Theme.dp(720))
         height: Theme.dp(44)
         radius: height / 2
         color: "#A6000000"
@@ -659,15 +701,53 @@ Rectangle {
                 }
                 MouseArea {
                     id: muteBtnMouse
+                    objectName: "imageViewerMuteButton"
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (root.videoPlayer) {
-                            const out = root.videoPlayer.audioOutput as AudioOutput;
-                            out.muted = !out.muted;
-                        }
+                    onClicked: ImageViewerState.toggleVideoMute()
+                    ZTip {
+                        shown: muteBtnMouse.containsMouse
+                        openDelay: 400
+                        text: root.videoMuted ? I18n.t("Bật tiếng (M)", "Unmute (M)")
+                                              : I18n.t("Tắt tiếng (M)", "Mute (M)")
                     }
+                }
+            }
+
+            ZSlider {
+                id: volumeSlider
+                objectName: "imageViewerVolumeSlider"
+                Layout.preferredWidth: Theme.dp(88)
+                from: 0.0
+                to: 1.0
+                stepSize: 0.05
+                value: root.videoMuted ? 0.0 : ImageViewerState.videoVolume
+                onMoved: ImageViewerState.setVideoVolume(value)
+                background: Rectangle {
+                    id: volTrack
+                    x: volumeSlider.leftPadding
+                    y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
+                    implicitWidth: Theme.dp(88)
+                    implicitHeight: Theme.dp(4)
+                    width: volumeSlider.availableWidth
+                    height: implicitHeight
+                    radius: height / 2
+                    color: "#40FFFFFF"
+                    Rectangle {
+                        width: volumeSlider.visualPosition * volTrack.width
+                        height: volTrack.height
+                        color: Theme.zaloBlue
+                        radius: height / 2
+                    }
+                }
+                handle: Rectangle {
+                    x: volumeSlider.leftPadding + volumeSlider.visualPosition * (volumeSlider.availableWidth - width)
+                    y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
+                    implicitWidth: Theme.dp(12)
+                    implicitHeight: Theme.dp(12)
+                    radius: width / 2
+                    color: "#FFFFFF"
                 }
             }
         }

@@ -100,6 +100,7 @@ Rectangle {
             stickyFollowTimer.restart();
             return;
         }
+        stickyFollowTimer.stop();
         messageList.positionViewAtIndex(row, ListView.Beginning);
         convScrollTimer.row = row;
         convScrollTimer.restart();
@@ -591,11 +592,7 @@ Rectangle {
         if (ZaloClient.currentConversationId !== "") {
             switchSource.source = ZaloClient.chatController.switchConversation("", "");
             root.swapDraft();
-            switchSettleTimer.restart();
-            scrollPolicy.beginConversation(switchSource.stickToBottom);
-            convScrollTimer.row = switchSource.scrollRow;
-            if (switchSource.stickToBottom) stickyFollowTimer.restart();
-            else convScrollTimer.restart();
+            root.placeConversation();
         }
         draftAttachments.drainPending();
     }
@@ -605,6 +602,7 @@ Rectangle {
     }
 
     Component.onDestruction: {
+        ImageViewerState.stopInlineVideo();
         ZaloClient.screenshot.registerChatItem(null);
         if (draftSaveTimer.running && root.draftConvId !== "") ZaloClient.setDraft(root.draftConvId, msgInput.text);
     }
@@ -771,6 +769,7 @@ Rectangle {
         function onCurrentConversationChanged(): void {
             root.foundMsgId = "";
             if (ZaloClient.currentConversationId !== "" && ZaloClient.currentConversationId === root.draftConvId) return;
+            ImageViewerState.stopInlineVideo();
             root.closeSearch();
             selection.exit();
             root.suggestSource.clearMentionPicks();
@@ -1100,6 +1099,13 @@ Rectangle {
                     }
                     function onModelReset(): void {
                         resettingClearTimer.restart();
+                        if (scrollPolicy.stickToBottom) {
+                            if (messageList.count > 0) {
+                                messageList.scrollToEnd();
+                                stickyFollowTimer.restart();
+                            }
+                            return;
+                        }
                         const added = scrollPolicy.rowAfterReset();
                         if (added < 0) return;
                         resetScrollTimer.row = added;
@@ -1121,6 +1127,8 @@ Rectangle {
 
                 delegate: ChatMessageRow {
                     listWidth: messageList.width
+                    listCount: messageList.count
+                    settling: switchSettleTimer.running || ZaloClient.isLoadingHistory
                     viewportY: messageList.viewportY
                     viewportHeight: messageList.height
                     scrolling: messageList.moving || messageList.flicking

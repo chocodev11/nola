@@ -12,6 +12,7 @@ class BusyArcItem : public QQuickItem {
     QML_NAMED_ELEMENT(BusyArcItem)
     Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged FINAL)
     Q_PROPERTY(qreal strokeWidth READ strokeWidth WRITE setStrokeWidth NOTIFY strokeWidthChanged FINAL)
+    Q_PROPERTY(qreal phase READ phase WRITE setPhase NOTIFY phaseChanged FINAL)
 
 public:
     explicit BusyArcItem(QQuickItem* parent = nullptr);
@@ -23,9 +24,15 @@ public:
     qreal strokeWidth() const { return m_strokeWidth; }
     void setStrokeWidth(qreal strokeWidth);
 
+    qreal phase() const { return m_phase; }
+    void setPhase(qreal phase);
+
+    static void sweepForPhase(qreal phase, qreal* startDeg, qreal* spanDeg);
+
 signals:
     void colorChanged();
     void strokeWidthChanged();
+    void phaseChanged();
 
 protected:
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
@@ -35,6 +42,7 @@ protected:
 private:
     QColor m_color{QColor(0x00, 0x68, 0xFF)};
     qreal m_strokeWidth{2.0};
+    qreal m_phase{0.0};
     QSizeF m_renderedSize;
     qreal m_renderedDpr{0.0};
     bool m_dirty{true};

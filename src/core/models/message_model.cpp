@@ -261,7 +261,7 @@ MessageModel::RichTextEntry MessageModel::buildRichTextEntry(const MessageItem& 
     const QString text = displayText(item);
     const int baseJumboPx = itemJumboEmojiSize(item);
     if (const RichTextEntry* cached = item.id.isEmpty() ? nullptr : m_richTextLru.object(item.id);
-        cached && cached->textSize == text.size() && cached->jumboPx == baseJumboPx) {
+        cached && cached->revision == item.derivedRevision && cached->textSize == text.size() && cached->jumboPx == baseJumboPx) {
         return *cached;
     }
     QString html;
@@ -276,7 +276,7 @@ MessageModel::RichTextEntry MessageModel::buildRichTextEntry(const MessageItem& 
             ? styledHtml(text, item.mentions, styles, m_uiScale)
             : (item.mentions.isEmpty() ? linkify(text, m_uiScale) : linkify(text, item.mentions, m_uiScale));
     }
-    RichTextEntry entry{html, int(text.size()), baseJumboPx, htmlHasRichMarkup(html, text)};
+    RichTextEntry entry{item.derivedRevision, html, int(text.size()), baseJumboPx, htmlHasRichMarkup(html, text)};
     if (!item.id.isEmpty()) m_richTextLru.insert(item.id, new RichTextEntry(entry), richTextEntryCost(item.id, html));
     return entry;
 }
@@ -799,6 +799,69 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
         if (m_pendingUnread > 0) placeUnreadMarker();
         return;
     }
+    if (!pureAppend && needSort && !baseTsMoved && !appended.isEmpty()) {
+        struct InsertRun {
+            int origPos{0};
+            int start{0};
+            int count{0};
+        };
+        QVector<InsertRun> runs;
+        for (int i = 0; i < appended.size(); ++i) {
+            const auto posIt = std::upper_bound(m_items.cbegin(), m_items.cend(), appended.at(i), byTs);
+            const int origPos = int(posIt - m_items.cbegin());
+            if (!runs.isEmpty() && runs.last().origPos == origPos) {
+                ++runs.last().count;
+            } else {
+                runs.append(InsertRun{origPos, i, 1});
+            }
+        }
+        if (runs.size() <= 16) {
+            const QString prevMineId = (m_lastMineRow >= 0 && m_lastMineRow < m_items.size())
+                                           ? m_items.at(m_lastMineRow).id
+                                           : QString();
+            int tailIncoming = 0;
+            if (runs.last().origPos == baseSize) {
+                const InsertRun& lastRun = runs.last();
+                for (int i = lastRun.start; i < lastRun.start + lastRun.count; ++i) {
+                    const MessageItem& added = appended.at(i);
+                    if (!added.isMine && added.messageType != QLatin1String("system")) ++tailIncoming;
+                }
+            }
+            m_items.reserve(baseSize + appended.size());
+            for (int r = int(runs.size()) - 1; r >= 0; --r) {
+                const InsertRun& run = runs.at(r);
+                beginInsertRows(QModelIndex(), run.origPos, run.origPos + run.count - 1);
+                const qsizetype oldSize = m_items.size();
+                m_items.resize(oldSize + run.count);
+                std::move_backward(m_items.begin() + run.origPos, m_items.begin() + oldSize, m_items.end());
+                std::move(appended.begin() + run.start, appended.begin() + run.start + run.count,
+                          m_items.begin() + run.origPos);
+                resetRunStarts(run.origPos);
+                recomputeLastMineRow();
+                rebuildActiveIndex();
+                endInsertRows();
+                if (run.origPos > 0) {
+                    emit dataChanged(index(run.origPos - 1), index(run.origPos - 1), {LastInGroupRole, ShowStatusRole});
+                    refreshRunsAround(run.origPos - 1);
+                }
+                const int afterRow = run.origPos + run.count;
+                if (afterRow < m_items.size()) {
+                    emit dataChanged(index(afterRow), index(afterRow),
+                                     {FirstInGroupRole, DateSeparatorRole, UnreadMarkerRole});
+                    refreshRunsAround(afterRow);
+                }
+            }
+            if (!prevMineId.isEmpty()) {
+                const int prevMineRow = denseValue(m_activeRowById, prevMineId, -1);
+                if (prevMineRow >= 0 && prevMineRow != m_lastMineRow && prevMineRow < m_items.size()) {
+                    emit dataChanged(index(prevMineRow), index(prevMineRow), {ShowStatusRole});
+                }
+            }
+            if (tailIncoming > 0) emit incomingAppended(tailIncoming);
+            if (m_pendingUnread > 0) placeUnreadMarker();
+            return;
+        }
+    }
     if (pureAppend) {
         if (appended.isEmpty()) return;
         const int before = m_items.size();
@@ -1315,8 +1378,6 @@ void MessageModel::loadConversation(const QString& conversationId) {
     resetRunStarts(0);
     m_unreadMarkerId.clear();
     m_pendingUnread = 0;
-    m_richTextLru.clear();
-    m_derivedLru.clear();
     if (conversationId != m_currentConvId) {
         if (!m_currentConvId.isEmpty()) {
             if (!m_items.isEmpty()) m_store.insert(m_currentConvId, std::move(m_items));

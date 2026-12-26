@@ -11,11 +11,11 @@ T.BusyIndicator {
     contentItem: BusyArcItem {
         id: arc
         color: ThemeManager.accentColor
-        strokeWidth: Theme.dp(2)
-        RotationAnimator on rotation {
-            from: 0
-            to: 360
-            duration: 900
+        strokeWidth: Math.max(Theme.dp(2), Math.round(Math.min(control.width, control.height) * 0.1))
+        NumberAnimation on phase {
+            from: 0.0
+            to: 4.0
+            duration: 5200
             loops: Animation.Infinite
             running: control.running && control.visible && UiWindow.showing
         }

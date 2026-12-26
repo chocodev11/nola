@@ -10,6 +10,7 @@ QtObject {
     property int index: 0
     property int count: 0
     property string currentUrl: ""
+    property string currentThumb: ""
     property string currentSenderName: ""
     property bool currentIsMine: false
     property real currentTs: 0
@@ -17,6 +18,12 @@ QtObject {
     property bool currentIsAnimated: false
     property bool selectionMode: false
     property bool composing: false
+    property real videoVolume: 1.0
+    property bool videoMuted: false
+    property real lastNonZeroVolume: 1.0
+    property string activeInlineVideoMsgId: ""
+    property string resumeVideoUrl: ""
+    property real resumeVideoPosition: 0
     signal drawingReady(string filePath)
     property list<int> selectedIndexes: []
     readonly property int selectedCount: root.selectedIndexes.length
@@ -48,6 +55,40 @@ QtObject {
         if (!on) root.clearSelection();
     }
 
+    function setVideoVolume(value: real): void {
+        const v = Math.max(0.0, Math.min(1.0, value));
+        root.videoVolume = v;
+        if (v > 0.001) {
+            root.lastNonZeroVolume = v;
+            root.videoMuted = false;
+        } else {
+            root.videoMuted = true;
+        }
+    }
+
+    function toggleVideoMute(): void {
+        if (root.videoMuted || root.videoVolume <= 0.001) {
+            root.videoMuted = false;
+            root.videoVolume = Math.max(0.1, root.lastNonZeroVolume);
+        } else {
+            root.videoMuted = true;
+        }
+    }
+
+    function setPendingVideoResume(url: string, positionMs: real): void {
+        root.resumeVideoUrl = url;
+        root.resumeVideoPosition = Math.max(0, positionMs);
+    }
+
+    function clearPendingVideoResume(): void {
+        root.resumeVideoUrl = "";
+        root.resumeVideoPosition = 0;
+    }
+
+    function stopInlineVideo(): void {
+        root.activeInlineVideoMsgId = "";
+    }
+
     function syncCurrent(): void {
         count = root.entries.count;
         if (count > 0 && index >= 0 && index < count) {
@@ -58,9 +99,11 @@ QtObject {
             currentSenderName = cur.senderName;
             currentIsMine = cur.isMine;
             currentTs = cur.ts;
+            currentThumb = cur.thumb;
             currentUrl = cur.url;
         } else {
             currentUrl = "";
+            currentThumb = "";
             currentSenderName = "";
             currentIsMine = false;
             currentTs = 0;
@@ -89,6 +132,7 @@ QtObject {
     }
 
     function showAt(start: int): void {
+        root.stopInlineVideo();
         index = Math.max(0, Math.min(start, root.entries.count - 1));
         root.selectionMode = false;
         root.clearSelection();
@@ -99,6 +143,7 @@ QtObject {
     function close(): void {
         open = false;
         root.composing = false;
+        root.clearPendingVideoResume();
         root.entries.clear();
         root.selectionMode = false;
         root.clearSelection();

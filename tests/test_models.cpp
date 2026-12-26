@@ -1605,6 +1605,81 @@ private slots:
         QCOMPARE(small.data(small.index(7), MessageModel::RichTextRole).toString(), before);
     }
 
+    void testRichTextCachePersistsAcrossConversationsWithoutCollision() {
+        MessageModel model;
+        MessageItem first;
+        first.id = QStringLiteral("dup-id-1");
+        first.ts = 1000;
+        first.senderId = QStringLiteral("u-a");
+        first.text = QStringLiteral("alpha text");
+        model.mergeMessages(QStringLiteral("c-rt-1"), {first});
+        model.loadConversation(QStringLiteral("c-rt-1"));
+        const QString html1 = model.data(model.index(0), MessageModel::RichTextRole).toString();
+        QVERIFY(model.richTextCachedForTesting(first.id));
+
+        MessageItem second;
+        second.id = QStringLiteral("dup-id-1");
+        second.ts = 2000;
+        second.senderId = QStringLiteral("u-b");
+        second.text = QStringLiteral("bravo text");
+        model.mergeMessages(QStringLiteral("c-rt-2"), {second});
+        model.loadConversation(QStringLiteral("c-rt-2"));
+        QVERIFY(model.richTextCachedForTesting(first.id));
+        const QString html2 = model.data(model.index(0), MessageModel::RichTextRole).toString();
+        QVERIFY(html2.contains(QStringLiteral("bravo text")));
+        QVERIFY(html1 != html2);
+
+        model.loadConversation(QStringLiteral("c-rt-1"));
+        const QString html1Again = model.data(model.index(0), MessageModel::RichTextRole).toString();
+        QVERIFY(html1Again.contains(QStringLiteral("alpha text")));
+        QCOMPARE(html1Again, html1);
+    }
+
+    void testMergeMessagesMixedBatchAvoidsReset() {
+        MessageModel model;
+        const QString convId = QStringLiteral("c-mixed");
+        model.loadConversation(convId);
+        auto makeMsg = [](const QString& id, qint64 ts, bool mine, const QString& text) {
+            MessageItem m;
+            m.id = id;
+            m.ts = ts;
+            m.isMine = mine;
+            m.senderId = mine ? QStringLiteral("me") : QStringLiteral("peer");
+            m.messageType = QStringLiteral("text");
+            m.text = text;
+            return m;
+        };
+        model.mergeMessages(convId, {
+            makeMsg(QStringLiteral("m200"), 2000, true, QStringLiteral("existing-1")),
+            makeMsg(QStringLiteral("m400"), 4000, true, QStringLiteral("existing-2")),
+            makeMsg(QStringLiteral("m600"), 6000, false, QStringLiteral("existing-3")),
+        });
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy inserts(&model, &QAbstractItemModel::rowsInserted);
+        QSignalSpy incoming(&model, &MessageModel::incomingAppended);
+        model.mergeMessages(convId, {
+            makeMsg(QStringLiteral("m100"), 1000, false, QStringLiteral("old")),
+            makeMsg(QStringLiteral("m300"), 3000, false, QStringLiteral("mid-1")),
+            makeMsg(QStringLiteral("m500"), 5000, true, QStringLiteral("mid-2")),
+            makeMsg(QStringLiteral("m700"), 7000, false, QStringLiteral("new-in")),
+            makeMsg(QStringLiteral("m800"), 8000, true, QStringLiteral("new-mine")),
+        });
+        QCOMPARE(resets.count(), 0);
+        QVERIFY(inserts.count() >= 1);
+        QCOMPARE(incoming.count(), 1);
+        QCOMPARE(incoming.first().first().toInt(), 1);
+        const QStringList expectedIds{
+            QStringLiteral("m100"), QStringLiteral("m200"), QStringLiteral("m300"), QStringLiteral("m400"),
+            QStringLiteral("m500"), QStringLiteral("m600"), QStringLiteral("m700"), QStringLiteral("m800"),
+        };
+        QCOMPARE(model.rowCount(), expectedIds.size());
+        for (int i = 0; i < expectedIds.size(); ++i) {
+            QCOMPARE(model.data(model.index(i), MessageModel::IdRole).toString(), expectedIds.at(i));
+        }
+        QCOMPARE(model.data(model.index(1), MessageModel::ShowStatusRole).toBool(), false);
+        QCOMPARE(model.data(model.index(7), MessageModel::ShowStatusRole).toBool(), true);
+    }
+
     void testMessageModelActiveIndexAndTargetedPollData() {
         MessageModel model;
         MessageItem p1; p1.id = "10"; p1.cliMsgId = "c10"; p1.messageType = "poll"; p1.text = QStringLiteral("Ăn gì?"); p1.ts = 100;

@@ -4,6 +4,7 @@
 #include "test_settle.h"
 #include "platform/text_utils.h"
 #include "platform/input_activity.h"
+#include "platform/busy_arc_item.h"
 
 static QQuickItem* findVisualChild(QQuickItem* item, const QString& name) {
     if (item->objectName() == name) return item;
@@ -1962,8 +1963,22 @@ private slots:
         auto* videoArea = findItems(QStringLiteral("mediaClickArea")).last();
         QTRY_VERIFY_WITH_TIMEOUT(videoArea->isVisible() && videoArea->height() > 0, 1000);
         const QPoint videoCenter = videoArea->mapToScene(QPointF(videoArea->width() / 2, videoArea->height() / 2)).toPoint();
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, videoCenter);
-        QTRY_VERIFY_WITH_TIMEOUT(!findItems(QStringLiteral("imageViewerRoot")).isEmpty(), 2000);
+        if (client.multimediaAvailable()) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, videoCenter);
+            QTRY_VERIFY_WITH_TIMEOUT(!findItems(QStringLiteral("inlineVideoPlayer")).isEmpty(), 2000);
+            QVERIFY(findItems(QStringLiteral("imageViewerRoot")).isEmpty());
+            const auto expandBtns = findItems(QStringLiteral("inlineVideoExpandBtn"));
+            QVERIFY(!expandBtns.isEmpty());
+            QQuickItem* expandBtn = expandBtns.last();
+            QTRY_VERIFY_WITH_TIMEOUT(expandBtn->isVisible() && expandBtn->width() > 0, 1000);
+            const QPoint expandCenter = expandBtn->mapToScene(QPointF(expandBtn->width() / 2, expandBtn->height() / 2)).toPoint();
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, expandCenter);
+            QTRY_VERIFY_WITH_TIMEOUT(!findItems(QStringLiteral("imageViewerRoot")).isEmpty(), 2000);
+            QTRY_VERIFY_WITH_TIMEOUT(findItems(QStringLiteral("inlineVideoPlayer")).isEmpty(), 1000);
+        } else {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, videoCenter);
+            QTRY_VERIFY_WITH_TIMEOUT(!findItems(QStringLiteral("imageViewerRoot")).isEmpty(), 2000);
+        }
         auto* videoViewer = findItems(QStringLiteral("imageViewerRoot")).first();
         QCOMPARE(videoViewer->property("currentUrl").toString(), video.href);
         QVERIFY(videoViewer->property("isVideo").toBool());
@@ -1973,6 +1988,156 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(findItems(QStringLiteral("imageViewerRoot")).isEmpty(), 1000);
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, videoCenter);
         QTRY_VERIFY_WITH_TIMEOUT(openMenus() > 0, 1500);
+    }
+
+    void testVideoViewerVolumeAndBackdropExit() {
+        using Zalos::Core::Media::SoftwareVideoItem;
+        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia unavailable");
+
+        {
+            QQuickWindow view;
+            view.resize(400, 200);
+            view.show();
+            SoftwareVideoItem item(view.contentItem());
+            item.setSize(QSizeF(400, 200));
+            QVERIFY(item.contentRect().isEmpty());
+
+            QVideoFrame portrait(QVideoFrameFormat(QSize(160, 320), QVideoFrameFormat::Format_BGRA8888));
+            QVERIFY(portrait.map(QVideoFrame::WriteOnly));
+            std::memset(portrait.bits(0), 0x40, size_t(portrait.mappedBytes(0)));
+            portrait.unmap();
+            item.videoSink()->setVideoFrame(portrait);
+            QCOMPARE(item.contentRect(), QRectF(150, 0, 100, 200));
+
+            QVideoFrame landscape(QVideoFrameFormat(QSize(320, 160), QVideoFrameFormat::Format_BGRA8888));
+            QVERIFY(landscape.map(QVideoFrame::WriteOnly));
+            std::memset(landscape.bits(0), 0x40, size_t(landscape.mappedBytes(0)));
+            landscape.unmap();
+            item.videoSink()->setVideoFrame(landscape);
+            QCOMPARE(item.contentRect(), QRectF(0, 0, 400, 200));
+
+            item.videoSink()->setVideoFrame(QVideoFrame());
+            QVERIFY(item.contentRect().isEmpty());
+        }
+
+        const QByteArray prevBackend = qgetenv("QT_QUICK_BACKEND");
+        const auto restoreBackend = qScopeGuard([&prevBackend]() {
+            if (prevBackend.isNull()) qunsetenv("QT_QUICK_BACKEND");
+            else qputenv("QT_QUICK_BACKEND", prevBackend);
+        });
+        qputenv("QT_QUICK_BACKEND", "software");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const QString videoUrl = QUrl::fromLocalFile(dir.filePath(QStringLiteral("fixture.mp4"))).toString();
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new Zalos::Core::Platform::AvatarImageProvider(true));
+        engine.addImageProvider(QStringLiteral("media"), new Zalos::Core::Platform::AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1000, 640);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        auto* viewerState = engine.singletonInstance<QObject*>(QStringLiteral("Zalos"), QStringLiteral("ImageViewerState"));
+        QVERIFY(viewerState != nullptr);
+        const QVariantList items{QVariantMap{
+            {QStringLiteral("msgId"), QStringLiteral("v-1")},
+            {QStringLiteral("url"), videoUrl},
+            {QStringLiteral("thumb"), QString()},
+            {QStringLiteral("senderName"), QStringLiteral("Fixture")},
+            {QStringLiteral("isMine"), false},
+            {QStringLiteral("ts"), 1700003000000.0},
+            {QStringLiteral("isVideo"), true},
+            {QStringLiteral("animated"), false},
+        }};
+        QMetaObject::invokeMethod(viewerState, "show", Q_ARG(QVariant, QVariant(items)), Q_ARG(int, 0));
+
+        QQuickItem* viewer = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((viewer = window->findChild<QQuickItem*>(QStringLiteral("imageViewerRoot"))) != nullptr, 2000);
+        QTRY_VERIFY_WITH_TIMEOUT(viewer->isVisible(), 1000);
+
+        auto* volSlider = viewer->findChild<QQuickItem*>(QStringLiteral("imageViewerVolumeSlider"));
+        auto* muteBtn = viewer->findChild<QQuickItem*>(QStringLiteral("imageViewerMuteButton"));
+        QVERIFY(volSlider != nullptr && muteBtn != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(volSlider->isVisible() && volSlider->width() >= 40, 1000);
+        const QPoint volPos = volSlider->mapToScene(QPointF(volSlider->width() * 0.25, volSlider->height() / 2)).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, volPos);
+        QTRY_VERIFY_WITH_TIMEOUT(viewerState->property("videoVolume").toReal() < 0.6, 1000);
+        const qreal savedVol = viewerState->property("videoVolume").toReal();
+        QVERIFY(savedVol > 0.05);
+
+        const QPoint mutePos = muteBtn->mapToScene(QPointF(muteBtn->width() / 2, muteBtn->height() / 2)).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, mutePos);
+        QTRY_VERIFY_WITH_TIMEOUT(viewerState->property("videoMuted").toBool(), 1000);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, mutePos);
+        QTRY_VERIFY_WITH_TIMEOUT(!viewerState->property("videoMuted").toBool(), 1000);
+        QVERIFY(qAbs(viewerState->property("videoVolume").toReal() - savedVol) < 0.05);
+
+        QMetaObject::invokeMethod(viewer, "releaseVideo");
+        SoftwareVideoItem* swItem = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((swItem = viewer->findChild<SoftwareVideoItem*>()) != nullptr, 2000);
+        QVideoFrame portrait(QVideoFrameFormat(QSize(180, 360), QVideoFrameFormat::Format_BGRA8888));
+        QVERIFY(portrait.map(QVideoFrame::WriteOnly));
+        std::memset(portrait.bits(0), 0x80, size_t(portrait.mappedBytes(0)));
+        portrait.unmap();
+        swItem->videoSink()->setVideoFrame(portrait);
+
+        QQuickItem* hitArea = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((hitArea = viewer->findChild<QQuickItem*>(QStringLiteral("imageViewerVideoHitArea"))) != nullptr
+                                 && hitArea->isVisible() && hitArea->width() > 10, 2000);
+        QVERIFY2(hitArea->width() < viewer->width() * 0.5,
+                 qPrintable(QStringLiteral("hitArea width %1 should match portrait video in %2").arg(hitArea->width()).arg(viewer->width())));
+
+        const QPoint insideVideo = hitArea->mapToScene(QPointF(hitArea->width() / 2, hitArea->height() / 2)).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, insideVideo);
+        QTest::qWait(100);
+        QVERIFY(window->findChild<QQuickItem*>(QStringLiteral("imageViewerRoot")) != nullptr);
+
+        const QPoint outsideVideo = hitArea->mapToScene(QPointF(hitArea->width() + 40, hitArea->height() / 2)).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, outsideVideo);
+        QTRY_VERIFY_WITH_TIMEOUT(window->findChild<QQuickItem*>(QStringLiteral("imageViewerRoot")) == nullptr, 1500);
+    }
+
+    void testBusyArcSweepContinuity() {
+        using Zalos::Core::Platform::BusyArcItem;
+        qreal s = 0.0;
+        qreal span = 0.0;
+        BusyArcItem::sweepForPhase(0.0, &s, &span);
+        QCOMPARE(s, 0.0);
+        QCOMPARE(span, 30.0);
+
+        BusyArcItem::sweepForPhase(0.5, &s, &span);
+        QCOMPARE(span, 260.0);
+
+        qreal sBefore = 0.0, spanBefore = 0.0, sAfter = 0.0, spanAfter = 0.0;
+        BusyArcItem::sweepForPhase(0.9999, &sBefore, &spanBefore);
+        BusyArcItem::sweepForPhase(1.0001, &sAfter, &spanAfter);
+        QVERIFY(qAbs(sAfter - sBefore) < 0.5);
+        QVERIFY(qAbs(spanAfter - spanBefore) < 0.5);
+
+        BusyArcItem::sweepForPhase(1.0, &s, &span);
+        QVERIFY(qAbs(std::fmod(s, 360.0) - 90.0) < 1e-6);
+        QCOMPARE(span, 30.0);
+
+        BusyArcItem::sweepForPhase(2.0, &s, &span);
+        QVERIFY(qAbs(std::fmod(s, 360.0) - 180.0) < 1e-6);
+        BusyArcItem::sweepForPhase(3.0, &s, &span);
+        QVERIFY(qAbs(std::fmod(s, 360.0) - 270.0) < 1e-6);
+
+        BusyArcItem::sweepForPhase(4.0, &s, &span);
+        QCOMPARE(s, 0.0);
+        QCOMPARE(span, 30.0);
     }
 
     void testRoundedImageReloadKeepsMaskChildrenStable() {

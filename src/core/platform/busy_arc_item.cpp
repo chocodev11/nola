@@ -7,16 +7,18 @@
 #include <QSGImageNode>
 #include <QSGTexture>
 #include <QtMath>
+#include <cmath>
 
 namespace Zalos::Core::Platform {
 
 namespace {
 
-QImage renderArcImage(const QSizeF& itemSize, qreal dpr, const QColor& color, qreal strokeWidth) {
+QImage renderArcImage(const QSizeF& itemSize, qreal dpr, const QColor& color, qreal strokeWidth, qreal phase) {
     const qreal w = itemSize.width();
     const qreal h = itemSize.height();
-    const int pw = qMax(1, qRound(w * dpr));
-    const int ph = qMax(1, qRound(h * dpr));
+    const qreal scale = qMax<qreal>(2.0, dpr);
+    const int pw = qMax(1, qRound(w * scale));
+    const int ph = qMax(1, qRound(h * scale));
     QImage img(pw, ph, QImage::Format_ARGB32_Premultiplied);
     img.fill(Qt::transparent);
 
@@ -27,14 +29,50 @@ QImage renderArcImage(const QSizeF& itemSize, qreal dpr, const QColor& color, qr
     const qreal stroke = qMax<qreal>(1.0, strokeWidth);
     const qreal radius = qMin(w, h) * 0.5 - stroke * 0.5;
     if (radius > 0.0) {
-        painter.setPen(QPen(color, stroke, Qt::SolidLine, Qt::RoundCap));
+        const QRectF arcRect(w * 0.5 - radius, h * 0.5 - radius, radius * 2.0, radius * 2.0);
         painter.setBrush(Qt::NoBrush);
-        painter.drawArc(QRectF(w * 0.5 - radius, h * 0.5 - radius, radius * 2.0, radius * 2.0), 0, -270 * 16);
+        QColor trackColor = color;
+        trackColor.setAlpha(qRound(color.alpha() * 0.14));
+        painter.setPen(QPen(trackColor, stroke, Qt::SolidLine, Qt::FlatCap));
+        painter.drawEllipse(arcRect);
+
+        qreal startDeg = 0.0;
+        qreal spanDeg = 0.0;
+        BusyArcItem::sweepForPhase(phase, &startDeg, &spanDeg);
+        const int qtStart = qRound((90.0 - startDeg) * 16.0);
+        const int qtSpan = -qRound(spanDeg * 16.0);
+        painter.setPen(QPen(color, stroke, Qt::SolidLine, Qt::RoundCap));
+        painter.drawArc(arcRect, qtStart, qtSpan);
     }
     painter.end();
     return img;
 }
 
+}
+
+void BusyArcItem::sweepForPhase(qreal phase, qreal* startDeg, qreal* spanDeg) {
+    constexpr qreal kMinSpan = 30.0;
+    constexpr qreal kDeltaSpan = 230.0;
+    constexpr qreal kBasePerBreath = 220.0;
+    qreal p = std::fmod(phase, 4.0);
+    if (p < 0.0) p += 4.0;
+    const int k = int(std::floor(p));
+    const qreal f = p - qreal(k);
+    const auto ease = [](qreal u) {
+        return u < 0.5 ? 4.0 * u * u * u : 1.0 - std::pow(-2.0 * u + 2.0, 3.0) * 0.5;
+    };
+    const qreal baseAngle = p * kBasePerBreath;
+    qreal tail = qreal(k) * kDeltaSpan;
+    qreal head = tail + kMinSpan;
+    if (f < 0.5) {
+        head += kDeltaSpan * ease(f * 2.0);
+    } else {
+        const qreal u = (f - 0.5) * 2.0;
+        tail += kDeltaSpan * ease(u);
+        head = qreal(k) * kDeltaSpan + kMinSpan + kDeltaSpan;
+    }
+    if (startDeg) *startDeg = baseAngle + tail;
+    if (spanDeg) *spanDeg = head - tail;
 }
 
 BusyArcItem::BusyArcItem(QQuickItem* parent) : QQuickItem(parent) {
@@ -55,6 +93,14 @@ void BusyArcItem::setStrokeWidth(qreal strokeWidth) {
     m_strokeWidth = strokeWidth;
     m_dirty = true;
     emit strokeWidthChanged();
+    update();
+}
+
+void BusyArcItem::setPhase(qreal phase) {
+    if (qFuzzyCompare(1.0 + m_phase, 1.0 + phase)) return;
+    m_phase = phase;
+    m_dirty = true;
+    emit phaseChanged();
     update();
 }
 
@@ -94,7 +140,7 @@ QSGNode* BusyArcItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
     const qreal dpr = qMax<qreal>(1.0, window()->effectiveDevicePixelRatio());
     const QSizeF curSize(w, h);
     if (m_dirty || !node->texture() || m_renderedSize != curSize || !qFuzzyCompare(m_renderedDpr, dpr)) {
-        const QImage img = renderArcImage(curSize, dpr, m_color, m_strokeWidth);
+        const QImage img = renderArcImage(curSize, dpr, m_color, m_strokeWidth, m_phase);
         QSGTexture* tex = window()->createTextureFromImage(img, QQuickWindow::TextureHasAlphaChannel);
         if (!tex) {
             delete node;

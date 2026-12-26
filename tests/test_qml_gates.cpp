@@ -124,6 +124,7 @@ void TestQmlGates::qmlStyle() {
             if (line.trimmed().startsWith(QStringLiteral("import QtMultimedia"))
                 && name != QLatin1String("call/CallOverlay.qml")
                 && name != QLatin1String("chat/ImageViewer.qml")
+                && name != QLatin1String("chat/ChatInlineVideoPlayer.qml")
                 && name != QLatin1String("common/ZVideoView.qml"))
                 errors << QStringLiteral("%1: R19 QtMultimedia import outside allowed files").arg(where);
             if (sourceCompEffectRe.match(line).hasMatch())

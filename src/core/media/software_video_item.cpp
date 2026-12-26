@@ -2,10 +2,12 @@
 
 #include "platform/multimedia_support.h"
 
+#include <QMetaMethod>
 #include <QMutexLocker>
 #include <QQuickWindow>
 #include <QSGImageNode>
 #include <QSGTexture>
+#include <QVariant>
 #include <QVideoFrame>
 
 namespace Zalos::Core::Media {
@@ -33,6 +35,7 @@ void SoftwareVideoItem::setFillMode(int mode) {
         m_fillMode = mode;
     }
     emit fillModeChanged();
+    updateContentRect();
     update();
 }
 
@@ -42,6 +45,26 @@ bool SoftwareVideoItem::hasFrame() const {
 
 QSize SoftwareVideoItem::frameSize() const {
     return m_frameSize;
+}
+
+QRectF SoftwareVideoItem::contentRect() const {
+    return m_contentRect;
+}
+
+void SoftwareVideoItem::updateContentRect() {
+    int mode = Qt::KeepAspectRatio;
+    {
+        QMutexLocker lock(&m_mutex);
+        mode = m_fillMode;
+    }
+    QRectF next;
+    if (m_hasFrame && !m_frameSize.isEmpty() && width() > 0.0 && height() > 0.0) {
+        QRectF src;
+        computeRects(size(), m_frameSize, mode, &next, &src);
+    }
+    if (next == m_contentRect) return;
+    m_contentRect = next;
+    emit contentRectChanged();
 }
 
 void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
@@ -59,6 +82,7 @@ void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
         m_frameSize = QSize();
         if (hadFrame) emit hasFrameChanged();
         if (hadSize) emit frameSizeChanged();
+        updateContentRect();
         update();
         return;
     }
@@ -74,6 +98,7 @@ void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
     m_frameSize = frame.size();
     if (!hadFrame) emit hasFrameChanged();
     if (prevSize != m_frameSize) emit frameSizeChanged();
+    updateContentRect();
     if (isVisible()) {
         convertPendingFrame();
     } else {
@@ -99,12 +124,14 @@ void SoftwareVideoItem::convertPendingFrame() {
     if (m_frameSize != img.size()) {
         m_frameSize = img.size();
         emit frameSizeChanged();
+        updateContentRect();
     }
     update();
 }
 
 void SoftwareVideoItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
     QQuickItem::geometryChange(newGeometry, oldGeometry);
+    updateContentRect();
     update();
 }
 
@@ -178,6 +205,43 @@ QSGNode* SoftwareVideoItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeDat
     node->setRect(targetRect);
     node->setSourceRect(sourceRect);
     return node;
+}
+
+VideoOutputMetrics::VideoOutputMetrics(QObject* parent) : QObject(parent) {}
+
+void VideoOutputMetrics::setTarget(QObject* target) {
+    if (m_target == target) return;
+    if (m_target) disconnect(m_target, nullptr, this, nullptr);
+    m_target = target;
+    emit targetChanged();
+    if (auto* sw = qobject_cast<SoftwareVideoItem*>(target)) {
+        connect(sw, &SoftwareVideoItem::contentRectChanged, this, &VideoOutputMetrics::refresh);
+        connect(sw, &SoftwareVideoItem::frameSizeChanged, this, &VideoOutputMetrics::refresh);
+    } else if (target) {
+        const QMetaMethod refreshMethod = metaObject()->method(metaObject()->indexOfSlot("refresh()"));
+        const QMetaObject* meta = target->metaObject();
+        for (const char* sig : {"contentRectChanged()", "sourceRectChanged()"}) {
+            const int idx = meta->indexOfSignal(sig);
+            if (idx >= 0) QObject::connect(target, meta->method(idx), this, refreshMethod);
+        }
+    }
+    refresh();
+}
+
+void VideoOutputMetrics::refresh() {
+    QRectF nextContent;
+    QSizeF nextSource;
+    if (auto* sw = qobject_cast<SoftwareVideoItem*>(m_target.data())) {
+        nextContent = sw->contentRect();
+        nextSource = QSizeF(sw->frameSize());
+    } else if (m_target) {
+        nextContent = m_target->property("contentRect").toRectF();
+        nextSource = m_target->property("sourceRect").toRectF().size();
+    }
+    if (nextContent == m_contentRect && nextSource == m_sourceSize) return;
+    m_contentRect = nextContent;
+    m_sourceSize = nextSource;
+    emit changed();
 }
 
 }

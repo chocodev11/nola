@@ -11,6 +11,18 @@ Item {
     readonly property VideoOutput hardwareOutput: viewLoader.item as VideoOutput
     readonly property ZSoftwareVideoItem softwareOutput: viewLoader.item as ZSoftwareVideoItem
     readonly property QtObject videoSink: root.hardwareOutput ? root.hardwareOutput.videoSink : root.softwareOutput ? root.softwareOutput.videoSink : null
+    readonly property real contentX: metrics.contentX
+    readonly property real contentY: metrics.contentY
+    readonly property real contentWidth: metrics.contentWidth
+    readonly property real contentHeight: metrics.contentHeight
+    readonly property real videoWidth: metrics.videoWidth
+    readonly property real videoHeight: metrics.videoHeight
+    readonly property bool hasVideoRect: metrics.hasVideoRect
+
+    ZVideoMetrics {
+        id: metrics
+        target: viewLoader.item
+    }
 
     Loader {
         id: viewLoader

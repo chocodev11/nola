@@ -647,6 +647,7 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatMessageStatusRow.qml
         src/qml/chat/ChatMessageTime.qml
         src/qml/chat/ChatPhotoBubble.qml
+        src/qml/chat/ChatInlineVideoPlayer.qml
         src/qml/chat/ChatPinBar.qml
         src/qml/chat/ChatQuickReactButton.qml
         src/qml/chat/ChatReactionStrip.qml

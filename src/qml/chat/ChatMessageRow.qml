@@ -9,9 +9,12 @@ Item {
     enum CardKind { CardNone = 0, CardFile = 1, CardLink = 2, CardVoice = 3, CardCall = 4, CardContact = 5, CardLocation = 6, CardBank = 7 }
     enum LayoutFlag { FlagPhoto = 1, FlagSticker = 2, FlagBubbleless = 4, FlagJumbo = 8, FlagHasCard = 16 }
 
+    required property int index
     required property real listWidth
     required property string searchFocusId
     required property string flashMsgId
+    property int listCount: 0
+    property bool settling: false
 
     signal focusComposerRequested()
     signal openMessageMenuRequested(Item item, var msg, real mx, real my)
@@ -42,7 +45,7 @@ Item {
     property real viewportHeight: 0
     readonly property bool hasAnimatedMedia: extraView.hasAnimatedUrl
     readonly property bool inViewport: {
-        if (!msgRow.isSticker && !msgRow.runHead && !msgRow.hasAnimatedMedia
+        if (!msgRow.isSticker && !msgRow.runHead && !msgRow.hasAnimatedMedia && msgRow.messageType !== "video"
                 && !(msgRow.isMine && ZaloClient.currentUnreadReactionCount > 0)) return true;
         if (msgRow.viewportHeight > 0) {
             return msgRow.y + msgRow.height >= msgRow.viewportY - 120
@@ -129,7 +132,7 @@ Item {
     property bool swipeReturning: false
     property real sendRise: 0
     property real sendOpacity: 1
-    ListView.onAdd: appearing.start()
+    ListView.onAdd: if (!msgRow.settling && msgRow.index >= msgRow.listCount - 2) appearing.start()
     NumberAnimation {
         id: appearing
         target: msgRow
@@ -648,6 +651,7 @@ Item {
                                 Component {
                                     id: photoComponent
                                     ChatPhotoBubble {
+                                        msgId: msgRow.msgId
                                         extra: extraView
                                         messageType: msgRow.messageType
                                         href: msgRow.href
