@@ -19,6 +19,7 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 | `src/core/offline/` | Local database and backup/restore of message data. |
 | `src/core/backup/` | Encrypted cloud backup to S3-compatible storage. See [BACKUP.md](BACKUP.md). |
 | `src/core/network/update_*` | Signed update manifest, downloads and the endpoint list. See [UPDATES.md](UPDATES.md). |
+| `src/core/platform/policy.*` | Organisation policy read at start. See [DEPLOYMENT.md](DEPLOYMENT.md). |
 | `src/core/sync/` | Synchronisation of read state and history between this computer and the account. |
 | `src/core/platform/` | Desktop integration: tray icon (StatusNotifierItem), notifications, XDG portals for file dialogs, screen capture and background mode, theme and font detection, printing, and the media-controls bus. |
 | `src/core/views/` | View-model objects that QML binds to, including typed per-row views (`map_views.h`) that read one list row each. |
