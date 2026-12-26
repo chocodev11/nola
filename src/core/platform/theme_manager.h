@@ -43,7 +43,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(int scrollSpeed READ scrollSpeed WRITE setScrollSpeed NOTIFY personalizationChanged FINAL)
     Q_PROPERTY(QString accentPreset READ accentPreset WRITE setAccentPreset NOTIFY accentPresetChanged FINAL)
     Q_PROPERTY(QString customAccentHex READ customAccentHex NOTIFY accentPresetChanged FINAL)
-    Q_PROPERTY(bool customAccentAdjusted READ customAccentAdjusted NOTIFY accentPresetChanged FINAL)
+    Q_PROPERTY(bool customAccentAdjusted READ customAccentAdjusted NOTIFY customAccentAdjustedChanged FINAL)
     Q_PROPERTY(QString systemFontFamily READ systemFontFamily WRITE setSystemFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString appFontFamily READ appFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString fontChoice READ fontChoice WRITE setFontChoice NOTIFY fontChoiceChanged FINAL)
@@ -277,6 +277,7 @@ public:
     Q_INVOKABLE qreal saturationOfHex(const QString& hex) const;
     Q_INVOKABLE qreal valueOfHex(const QString& hex) const;
     QColor presetBaseColor() const;
+    QColor presetColorOn(const QColor& surface, bool dark) const;
     static QString normalizeAccentPreset(const QString& preset);
     static int normalizeVariant(int variant);
     static int normalizeLightVariant(int variant);
@@ -488,6 +489,7 @@ signals:
     void themeVariantChanged();
     void personalizationChanged();
     void accentPresetChanged();
+    void customAccentAdjustedChanged();
     void themeColorsChanged();
     void systemPreviewChanged();
     void previewColorsChanged();

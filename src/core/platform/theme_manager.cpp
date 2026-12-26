@@ -85,6 +85,8 @@ ThemeManager::ThemeManager(QObject* parent)
     connect(this, &ThemeManager::themeVariantChanged, this, &ThemeManager::refreshPreviewColors);
     connect(this, &ThemeManager::accentPresetChanged, this, &ThemeManager::refreshPreviewColors);
     connect(this, &ThemeManager::darkModeChanged, this, &ThemeManager::refreshPreviewColors);
+    connect(this, &ThemeManager::accentPresetChanged, this, &ThemeManager::customAccentAdjustedChanged);
+    connect(this, &ThemeManager::themeColorsChanged, this, &ThemeManager::customAccentAdjustedChanged);
 }
 
 ThemeManager::~ThemeManager() {
