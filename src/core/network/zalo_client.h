@@ -70,7 +70,7 @@ Q_MOC_INCLUDE("views/social_views.h")
 
 namespace Zalos::Core::Call { class CallBridge; }
 namespace Zalos::Core::Media { class VoiceRecorder; class VoicePlayback; }
-namespace Zalos::Core::Models { class PollView; class PollVoteDraft; class RichComposer; class MessageSearchModel; class CloudItemsModel; class EmojiCatalog; }
+namespace Zalos::Core::Models { class PollView; class PollVoteDraft; class RichComposer; class MessageSearchModel; class CloudItemsModel; class EmojiCatalog; struct MessagePiece; }
 namespace Zalos::Core::Offline { class MediaArchive; class DataTransfer; }
 namespace Zalos::Core::Platform {
 class DesktopNotifications; class SystemTrayController; class BackgroundPortal; class PrintPortal; class SoundEngine;
@@ -375,8 +375,8 @@ public:
     QString currentConversationAvatar() const { return m_currentConvAvatar; }
     QString currentConversationBackground() const;
     QString callBackgroundAvatar() const;
-    QString fullAvatarOf(const QString& userId) const;
-    void requestFullAvatar(const QString& userId);
+    Q_INVOKABLE QString fullAvatarOf(const QString& userId) const;
+    Q_INVOKABLE void requestFullAvatar(const QString& userId);
     bool currentConversationIsGroup() const;
     bool currentConversationIsCloud() const;
     bool currentConversationIsOfficial() const;
@@ -863,6 +863,7 @@ public:
     Q_INVOKABLE void selectConversation(const QString& id, const QString& name, const QString& avatar);
     Q_INVOKABLE void setDraft(const QString& convId, const QString& text);
     Q_INVOKABLE QString draftFor(const QString& convId) const;
+    Q_INVOKABLE void restoreDraftMentions(const QString& convId);
     Q_INVOKABLE void sendMessage(const QString& text);
     Q_INVOKABLE void resendFailedText(const QString& localId, const QString& text);
     Q_INVOKABLE void sendAttachment(const QString& type, const QString& name, const QString& url);
@@ -908,6 +909,8 @@ public:
     Q_INVOKABLE void sendFile(const QString& fileUrlOrPath, const QString& caption = QString());
     Q_INVOKABLE void sendPhotoAlbum(const QStringList& fileUrls);
     void sendFileWithAlbum(const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album);
+    bool canSendFiles(const QStringList& fileUrls);
+    void sendCaptionedPhoto(const QString& fileUrlOrPath, const QString& text, const QVariantList& mentions);
     void sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album,
                              std::function<void(bool ok, int code)> done = {});
     Q_INVOKABLE void sendFileToConversation(const QString& convId, const QString& fileUrlOrPath);
@@ -1217,6 +1220,7 @@ signals:
     void vulkanSupportChanged();
     void trayAvailableChanged();
     void restartRequested();
+    void removalFinished();
     void memoryTrimRequested();
     void privacySettingsChanged();
     void soundSettingsChanged();
@@ -1435,7 +1439,7 @@ private:
     void postSeen(const PendingSeen& pending);
     void sendSeenRows(const QString& convId, bool isGroup, const QVector<Models::MessageItem>& rows,
                       const QHash<QString, QJsonObject>& raws);
-    Models::MessageItem newLocalOutgoingItem(qint64 now);
+    Models::MessageItem newLocalOutgoingItem(const QString& convId, qint64 now);
     struct PendingText {
         QString localId;
         QString cliMsgId;
@@ -1449,7 +1453,7 @@ private:
                     const QJsonObject& quoted, const QJsonArray& styles = QJsonArray(),
                     const QVariantMap& quoteView = QVariantMap(), int urgency = -1, SendResult done = {});
     void sendTextChain(const QString& convId, bool isGroup, QVector<PendingText> queue, SendResult done = {});
-    void sendPlainChain(const QString& convId, bool isGroup, QStringList parts,
+    void sendPlainChain(const QString& convId, bool isGroup, QVector<Models::MessagePiece> parts,
                         std::function<void(bool, const QString&)> done);
     void sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                      const QJsonObject& quoted,
@@ -1472,6 +1476,7 @@ private:
     static bool isQuietMessageType(const QString& msgType);
     void ensureConversation(const QString& threadId, bool isGroup);
     void applyProfileToConversation(const QString& id);
+    void rememberFullGroupAvatar(const QString& groupId, const QString& url);
     QString resolvedSenderName(const Models::MessageItem& item) const;
     QString previewPrefixFor(const Models::MessageItem& item, bool isGroup) const;
     void refreshGroupSenderPrefixes(const QSet<QString>& uids);
@@ -1511,6 +1516,8 @@ private:
     void archiveConversationWithResult(const QString& id, bool archive, BulkStepDone done);
     void stageConversationDeletes(const QStringList& ids);
     void pumpDeleteQueue();
+    void finishQueuedDelete(const QString& id);
+    void finishPendingRemovals();
     void handleMobileSyncControl(const QJsonObject& content);
     void setMobileSyncState(int state, const QString& status, int progress = 0);
     void trimMessageCaches();
@@ -1747,6 +1754,8 @@ private:
     QTimer* m_pendingDeleteTimer{nullptr};
     QTimer* m_deleteQueueTimer{nullptr};
     QStringList m_deleteQueue;
+    QSet<QString> m_deletesOpen;
+    int m_recallsInFlight{0};
     QString m_pendingRecallId;
     QString m_pendingRecallConvId;
     QTimer* m_pendingRecallTimer{nullptr};

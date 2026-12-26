@@ -183,7 +183,12 @@ Rectangle {
         if (section !== "") root.detailSection = section;
     }
 
+    function prefetchAvatar(): void {
+        if (root.visible && ZaloClient.currentConversationAvatar !== "") ZaloClient.requestFullAvatar(ZaloClient.currentConversationId);
+    }
+
     Component.onCompleted: {
+        root.prefetchAvatar();
         if (root.reminderDetail.active) reminderDetailDialog.open();
         root.trackedConvId = ZaloClient.currentConversationId;
         root.refreshMembers();
@@ -197,6 +202,7 @@ Rectangle {
     }
     onVisibleChanged: {
         if (!root.visible) root.detailSection = "";
+        root.prefetchAvatar();
         root.refreshMembers();
         root.refreshShared();
         root.requestServerShared();
@@ -211,6 +217,7 @@ Rectangle {
             if (switched) {
                 root.detailSection = "";
             }
+            root.prefetchAvatar();
             root.refreshMembers();
             root.refreshShared();
             if (switched) {
@@ -1062,8 +1069,9 @@ Rectangle {
                                          ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onClicked: {
                                 if (ZaloClient.currentConversationAvatar !== "") {
+                                    const full = ZaloClient.fullAvatarOf(ZaloClient.currentConversationId);
                                     root.avatarViewerItems = [{
-                                        url: ZaloClient.currentConversationAvatar,
+                                        url: full !== "" ? full : ZaloClient.currentConversationAvatar,
                                         thumb: ZaloClient.currentConversationAvatar,
                                         senderName: ZaloClient.currentConversationName,
                                         isVideo: false

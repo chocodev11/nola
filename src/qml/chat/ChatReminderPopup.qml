@@ -29,6 +29,7 @@ ZPopup {
     function openNew(): void {
         reminderPopup.editingId = "";
         scheduleContentInput.text = reminderPopup.input.text;
+        ZaloClient.composer.beginMentionCopy(scheduleContentInput.text);
         dateInput.text = TextUtils.formatLocalTime(ZaloClient.chatController.scheduler.presetMs("tomorrow"), "dd/MM/yyyy");
         timeInput.text = "08:00";
         reminderPopup.present();
@@ -121,6 +122,7 @@ ZPopup {
                     padding: Theme.dp(8)
                     placeholderText: I18n.t("Nội dung tin nhắn...", "Message...")
                     font.pixelSize: Theme.fontSmall
+                    onTextChanged: ZaloClient.composer.followMentionCopy(scheduleContentInput.text, scheduleContentInput.cursorPosition)
                 }
             }
         }

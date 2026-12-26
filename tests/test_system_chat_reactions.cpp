@@ -1,5 +1,8 @@
 #include "test_system_chat_support.h"
 
+#include <QGlyphRun>
+#include <QTextLayout>
+
 class TestSystemChatReactions : public QObject {
     Q_OBJECT
 
@@ -200,6 +203,41 @@ private slots:
             }
         }
         QVERIFY2(colorEmojiPixels > 40, "Twemoji fallback should draw colored emoji pixels");
+    }
+
+    void testJoinedEmojiDrawAsOnePicture() {
+        const QString emojiFamily = Zalos::Core::Platform::ThemeManager::registerEmojiFallbackFont();
+        QVERIFY(!emojiFamily.isEmpty());
+        const auto glyphs = [&emojiFamily](const QString& text) {
+            QFont font(emojiFamily);
+            font.setPixelSize(19);
+            QTextLayout layout(text, font);
+            layout.beginLayout();
+            layout.createLine().setLineWidth(600);
+            layout.endLayout();
+            qsizetype count = 0;
+            for (const QGlyphRun& run : layout.glyphRuns()) count += run.glyphIndexes().size();
+            return count;
+        };
+        const QString kneeling = QStringLiteral("\U0001F9CE\u200D\u2640\uFE0F\u200D\u27A1\uFE0F");
+        const QStringList joined{
+            kneeling,
+            QStringLiteral("\U0001F9CE\u200D\u2640\uFE0F"),
+            QStringLiteral("\U0001F937\u200D\u2640\uFE0F"),
+            QStringLiteral("\U0001F937\U0001F3FD\u200D\u2642\uFE0F"),
+            QStringLiteral("\u2764\uFE0F\u200D\U0001F525"),
+            QStringLiteral("\U0001F3F3\uFE0F\u200D\U0001F308"),
+            QStringLiteral("\U0001F468\u200D\U0001F469\u200D\U0001F467"),
+            QStringLiteral("1\uFE0F\u20E3"),
+            QStringLiteral("\U0001F1FB\U0001F1F3"),
+        };
+        for (const QString& emoji : joined) {
+            QVERIFY2(glyphs(emoji) == 1, qPrintable(QStringLiteral("%1 drew %2 pictures").arg(emoji).arg(glyphs(emoji))));
+        }
+        QCOMPARE(glyphs(kneeling + kneeling + kneeling), qsizetype(3));
+
+        const QString html = Zalos::Core::Models::MessageModel::linkify(kneeling + QStringLiteral(" oke"), 1.0);
+        QVERIFY2(html.contains(kneeling), qPrintable(html));
     }
 
     void testDefaultReactionAndInterfaceScale() {

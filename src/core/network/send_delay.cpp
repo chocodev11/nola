@@ -8,6 +8,7 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QFileInfo>
+#include <QJsonDocument>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QUrl>
@@ -203,11 +204,10 @@ void SendDelay::keepAsDrafts() {
     emit countChanged();
 }
 
-void SendDelay::undo(int batchId, QQuickTextDocument* document, Views::ChatComposerView* composer,
-                     Views::DraftAttachmentModel* attachments) {
+void SendDelay::undo(int batchId, QQuickTextDocument* document, Views::DraftAttachmentModel* attachments) {
     int row = 0;
     while (row < m_batches.size() && m_batches.at(row).id != batchId) ++row;
-    if (row == m_batches.size() || !document || !composer || !attachments) return;
+    if (row == m_batches.size() || !document || !attachments) return;
     beginRemoveRows({}, row, row);
     const Batch batch = m_batches.takeAt(row);
     endRemoveRows();
@@ -227,12 +227,12 @@ void SendDelay::undo(int batchId, QQuickTextDocument* document, Views::ChatCompo
         QTextCursor cursor(target);
         cursor.insertText(hasDraft ? text + QLatin1Char('\n') : text);
         Models::RichComposer::applyStyles(target, first.styles.toVariantList());
-        for (const QJsonValue& value : first.mentions) {
-            const QJsonObject mention = value.toObject();
-            composer->addMentionPick(mention.value(QStringLiteral("uid")).toString(),
-                                     text.mid(mention.value(QStringLiteral("pos")).toInt(),
-                                              mention.value(QStringLiteral("len")).toInt()));
-        }
+        Models::RichComposer* rich = m_client->composer();
+        QVariantList tags = rich->mentionsFor(target->toPlainText());
+        const QJsonArray held = first.file.isEmpty() ? first.mentions
+            : QJsonDocument::fromJson(first.album.value(QStringLiteral("mentionInfo")).toString().toUtf8()).array();
+        for (const QJsonValue& value : held) tags.append(value.toObject().toVariantMap());
+        rich->setMentions(tags);
     }
     if (!first.quoteView.isEmpty()) m_client->setReplyTarget(first.quoteView.value(QStringLiteral("id")).toString());
     if (first.urgency > 0) m_client->setComposerUrgency(first.urgency);

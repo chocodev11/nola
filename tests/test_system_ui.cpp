@@ -2140,6 +2140,24 @@ private slots:
         QCOMPARE(span, 30.0);
     }
 
+    void testUnreachableHostIsATemporaryImageFailure() {
+        using Zalos::Core::Platform::AvatarImageProvider;
+        AvatarImageProvider provider(false);
+        const auto load = [&provider](const QString& url) {
+            std::unique_ptr<QQuickImageResponse> response(
+                provider.requestImageResponse(QString::fromLatin1(QUrl::toPercentEncoding(url)), QSize(40, 40)));
+            QSignalSpy finished(response.get(), &QQuickImageResponse::finished);
+            return finished.wait(25000);
+        };
+        const QString unresolved = QStringLiteral("https://nola-fixture.invalid/a.jpg");
+        const QString blocked = QStringLiteral("https://127.0.0.1/a.jpg");
+        QVERIFY(load(unresolved));
+        QVERIFY(AvatarImageProvider::isTransientFailure(unresolved));
+        QVERIFY(load(blocked));
+        QVERIFY(!AvatarImageProvider::isTransientFailure(blocked));
+        AvatarImageProvider::clearMemCache();
+    }
+
     void testRoundedImageReloadKeepsMaskChildrenStable() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -2884,6 +2902,38 @@ private slots:
         tm.setAccentPreset(QStringLiteral("blue"));
     }
 
+    void testAccentAdjustedNoteFollowsTheTheme() {
+        ThemeManager tm;
+        tm.setThemeMode(ThemeManager::ZaloLight);
+        QVERIFY(tm.setCustomAccent(QStringLiteral("#1B1B5E")));
+        QVERIFY(!tm.customAccentAdjusted());
+        QSignalSpy changed(&tm, &ThemeManager::customAccentAdjustedChanged);
+        tm.setThemeMode(ThemeManager::ZaloDark);
+        QVERIFY(tm.customAccentAdjusted());
+        QVERIFY(!changed.isEmpty());
+        tm.setAccentPreset(QStringLiteral("blue"));
+    }
+
+    void testThemePreviewsUseTheAccentOfTheirOwnTheme() {
+        ThemeManager tm;
+        const auto previews = [&tm]() {
+            return QList<QColor>{tm.lightPreviewSurfaceColor(), tm.lightPreviewRailColor(), tm.lightPreviewChatColor(),
+                                 tm.lightPreviewBubbleMineColor(), tm.darkPreviewSurfaceColor(), tm.darkPreviewRailColor(),
+                                 tm.darkPreviewChatColor(), tm.darkPreviewBubbleMineColor()};
+        };
+        for (const char* accent : {"#FFF700", "#1B1B5E"}) {
+            tm.setThemeMode(ThemeManager::ZaloLight);
+            QVERIFY(tm.setCustomAccent(QString::fromLatin1(accent)));
+            const QList<QColor> chosenInLight = previews();
+            QCOMPARE(tm.lightPreviewRailColor(), ThemeManager::liftLightness(tm.accentColor(), -0.05));
+            tm.setThemeMode(ThemeManager::ZaloDark);
+            QCOMPARE(previews(), chosenInLight);
+            QVERIFY(tm.setCustomAccent(QString::fromLatin1(accent)));
+            QCOMPARE(previews(), chosenInLight);
+        }
+        tm.setAccentPreset(QStringLiteral("blue"));
+    }
+
     void testDarkRailStatesFollowAccent() {
         ThemeManager tm;
         const QStringList presets{"blue", "sky", "indigo", "teal", "emerald", "amber", "orange",
@@ -2969,6 +3019,39 @@ private slots:
         QVERIFY(!ids.contains(QStringLiteral("u-b0")));
         QVERIFY(ids.contains(QStringLiteral("u-b1")));
         QCOMPARE(int(ids.size()), kMaxTrackedIds - 1);
+    }
+
+    void testActivatingTheWindowKeepsItsSize() {
+        QSettings().remove(QStringLiteral("window"));
+        auto cleanup = qScopeGuard([]() {
+            QSettings().remove(QStringLiteral("window"));
+        });
+
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+
+        for (const QWindow::Visibility shown : {QWindow::Maximized, QWindow::FullScreen, QWindow::Windowed}) {
+            window->setVisibility(shown);
+            QTRY_COMPARE_WITH_TIMEOUT(window->visibility(), shown, 1000);
+            QVERIFY(QMetaObject::invokeMethod(window, "showAndActivate"));
+            QCoreApplication::processEvents();
+            QCOMPARE(window->visibility(), shown);
+            QVERIFY(QMetaObject::invokeMethod(window, "hideToTray"));
+            QTRY_VERIFY_WITH_TIMEOUT(!window->isVisible(), 1000);
+            QVERIFY(QMetaObject::invokeMethod(window, "showAndActivate"));
+            QTRY_COMPARE_WITH_TIMEOUT(window->visibility(), shown, 1000);
+        }
     }
 
     void testScreenshotPreservesWindowVisibility() {

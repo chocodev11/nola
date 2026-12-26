@@ -12,6 +12,7 @@
 #include "guarded_network_access_manager.h"
 
 #include <QCoreApplication>
+#include <QEventLoop>
 #include <QFile>
 #include <QPointer>
 #include <QImage>
@@ -19,6 +20,7 @@
 #include <QThreadPool>
 #include <QUuid>
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -464,7 +466,7 @@ void ZaloClient::deleteConversation(const QString& id) {
         m_groupVersions.remove(id);
         m_groupRosters.remove(id);
         m_groupMembersCache.remove(id);
-        deleteLocalHistoryAsync(id, QString(), true, [](bool) {});
+        deleteLocalHistoryAsync(id, QString(), true, [this, id](bool) { finishQueuedDelete(id); });
         if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
         m_readOnlyThreads.remove(id);
         saveReadOnlyThreads();
@@ -474,6 +476,7 @@ void ZaloClient::deleteConversation(const QString& id) {
     }
     auto restore = [this, id]() {
         if (m_deleteRestore.contains(id)) m_conversationModel->upsertConversation(m_deleteRestore.take(id));
+        finishQueuedDelete(id);
     };
     if (!m_isLoggedIn) {
         restore();
@@ -510,7 +513,8 @@ void ZaloClient::deleteConversation(const QString& id) {
                 m_markedUnread.remove(id);
                 if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
             }
-            deleteLocalHistoryAsync(id, lastId, !partial, [this, undoFlow](bool localOk) {
+            deleteLocalHistoryAsync(id, lastId, !partial, [this, id, undoFlow](bool localOk) {
+                finishQueuedDelete(id);
                 if (!localOk) {
                     emit notice(L("Đã xóa trên Zalo nhưng chưa xóa được lịch sử trên máy.",
                                   "Deleted on Zalo, but its local history couldn't be cleared."));
@@ -581,8 +585,30 @@ void ZaloClient::commitPendingDelete() {
 
 void ZaloClient::pumpDeleteQueue() {
     if (m_deleteQueue.isEmpty() || m_deleteQueueTimer->isActive()) return;
-    deleteConversation(m_deleteQueue.takeFirst());
+    const QString id = m_deleteQueue.takeFirst();
+    m_deletesOpen.insert(id);
+    deleteConversation(id);
     m_deleteQueueTimer->start();
+}
+
+void ZaloClient::finishQueuedDelete(const QString& id) {
+    if (m_deletesOpen.remove(id)) emit removalFinished();
+}
+
+void ZaloClient::finishPendingRemovals() {
+    constexpr qsizetype kReplyWaitMs = 2000;
+    constexpr qsizetype kMaxWaitMs = 8000;
+    commitPendingRecall();
+    commitPendingDelete();
+    const auto open = [this]() { return m_recallsInFlight > 0 || !m_deleteQueue.isEmpty() || !m_deletesOpen.isEmpty(); };
+    if (!open()) return;
+    const qsizetype waitMs = std::min(kReplyWaitMs + m_deleteQueue.size() * m_deleteQueueTimer->interval(), kMaxWaitMs);
+    QEventLoop loop;
+    connect(this, &ZaloClient::removalFinished, &loop, [&loop, open]() {
+        if (!open()) loop.quit();
+    });
+    QTimer::singleShot(static_cast<int>(waitMs), &loop, &QEventLoop::quit);
+    loop.exec(QEventLoop::ExcludeUserInputEvents);
 }
 
 

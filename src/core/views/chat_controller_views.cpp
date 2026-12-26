@@ -15,13 +15,16 @@ bool ChatController::submitComposer(const QString& text, const QVariantList& men
     composer->flushPreedit();
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty() && attachmentUrls.isEmpty()) return false;
+    if (!attachmentUrls.isEmpty() && !m_client->canSendFiles(attachmentUrls)) return false;
     const QVariantList styles = composer->styles();
     const bool sent = m_delay->collect([&]() {
         if (attachmentUrls.isEmpty()) return m_client->sendComposedMessage(text, mentions, styles);
         const bool singleImage = attachmentUrls.size() == 1 && !trimmed.isEmpty()
                                  && m_client->fileInfoForUrl(attachmentUrls.first()).value(QStringLiteral("isImage")).toBool();
-        if (singleImage && m_client->textFitsOneMessage(trimmed, styles)) {
-            m_client->sendFile(attachmentUrls.first(), trimmed);
+        const bool mentionedGif = singleImage && !mentions.isEmpty() && m_client->currentConversationIsGroup()
+                                  && attachmentUrls.first().endsWith(QLatin1String(".gif"), Qt::CaseInsensitive);
+        if (singleImage && !mentionedGif && m_client->textFitsOneMessage(trimmed, styles)) {
+            m_client->sendCaptionedPhoto(attachmentUrls.first(), text, mentions);
         } else {
             if (!trimmed.isEmpty() && !m_client->sendComposedMessage(text, mentions, styles)) return false;
             m_client->sendPhotoAlbum(attachmentUrls);
@@ -29,6 +32,7 @@ bool ChatController::submitComposer(const QString& text, const QVariantList& men
         return true;
     });
     if (!sent) return false;
+    m_client->setDraft(m_client->currentConversationId(), QString());
     composer->resetPreedit();
     composer->clearFormatting(0, 0);
     return true;

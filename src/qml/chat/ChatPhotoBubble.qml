@@ -68,10 +68,15 @@ Item {
         sourceSize.height: Math.min(480, Math.max(180, Math.ceil(mediaBox.declH * mediaBox.declFit)))
         topOnly: !mediaBox.bubbleless
         onStatusChanged: {
-            mediaBox.captureSize();
+            measureTimer.restart();
             if (mediaImg.status === Image.Error) ZaloClient.noteMediaFailure(mediaBox.mediaUrl);
         }
         Component.onCompleted: mediaBox.captureSize()
+    }
+    Timer {
+        id: measureTimer
+        interval: 0
+        onTriggered: mediaBox.captureSize()
     }
     ColumnLayout {
         objectName: "mediaExpiredHint"

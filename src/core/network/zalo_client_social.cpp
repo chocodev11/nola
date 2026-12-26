@@ -34,6 +34,7 @@
 #include <QCryptographicHash>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QJsonDocument>
 #include <QDir>
 #include <QStandardPaths>
 #include "file_name_policy.h"
@@ -60,6 +61,23 @@ bool ZaloClient::isGroupThread(const QString& threadId) const {
 
 void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) {
     sendFileWithAlbum(fileUrlOrPath, caption, QJsonObject());
+}
+
+bool ZaloClient::canSendFiles(const QStringList& fileUrls) {
+    if (!m_isLoggedIn) {
+        emit notice(L("Chưa kết nối nên chưa gửi được. Tin và tệp vẫn còn trong ô soạn.",
+                      "Not connected, so nothing was sent. Your message and files are still in the message box."));
+        return false;
+    }
+    for (const QString& fileUrl : fileUrls) {
+        const QUrl url(fileUrl);
+        const QFileInfo info(url.isLocalFile() ? url.toLocalFile() : fileUrl);
+        if (info.isFile() && info.isReadable()) continue;
+        emit notice(L("Không đọc được tệp \"%1\" nên chưa gửi. Hãy bỏ tệp này rồi gửi lại.",
+                      "Couldn't read \"%1\", so nothing was sent. Remove that file and send again.").arg(info.fileName()));
+        return false;
+    }
+    return true;
 }
 
 void ZaloClient::sendPhotoAlbum(const QStringList& fileUrls) {
@@ -120,15 +138,19 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     if (!caption.trimmed().isEmpty() && !isImage) sendMessage(caption);
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    Models::MessageItem local = newLocalOutgoingItem(now);
+    Models::MessageItem local = newLocalOutgoingItem(convId, now);
     local.messageType = Zalos::Core::Network::FileNamePolicy::localAttachmentType(ext);
     local.mediaUrl = (isImage || isVideo) ? QUrl::fromLocalFile(path).toString() : QString();
     if (isGif) local.extra.insert(QStringLiteral("animatedUrl"), local.mediaUrl);
-    if (!album.isEmpty()) local.extra.insert(QStringLiteral("groupLayoutId"), album.value("groupLayoutId").toString());
+    if (album.contains("groupLayoutId")) local.extra.insert(QStringLiteral("groupLayoutId"), album.value("groupLayoutId").toString());
     local.text = isImage ? caption.trimmed() : info.fileName();
+    for (const QJsonValue& v : QJsonDocument::fromJson(album.value("mentionInfo").toString().toUtf8()).array()) {
+        const QJsonObject mention = v.toObject();
+        local.mentions.append({mention.value("uid").toString(), mention.value("pos").toInt(), mention.value("len").toInt()});
+    }
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, isImage ? L("[Hình ảnh]", "[Photo]") : (isVideo ? L("[Video] ", "[Video] ") + info.fileName() : L("[Tệp] ", "[File] ") + info.fileName()),
-                                       L("Bạn: ", "You: "), now, false);
+                                       L("Bạn: ", "You: "), local.ts, false);
 
     const QString localId = local.id;
     const QString cliMsgId = local.cliMsgId;
@@ -284,13 +306,13 @@ void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
     const QString convId = m_currentConvId;
     const bool isGroup = currentConversationIsGroup();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    Models::MessageItem local = newLocalOutgoingItem(now);
+    Models::MessageItem local = newLocalOutgoingItem(convId, now);
     const QString cliMsgId = local.cliMsgId;
     local.messageType = QStringLiteral("sticker");
     local.text = L("[Sticker]", "[Sticker]");
     local.mediaUrl = stickerThumb(QString::number(stickerId));
     m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, L("[Sticker]", "[Sticker]"), L("Bạn: ", "You: "), now, false);
+    m_conversationModel->recordMessage(convId, L("[Sticker]", "[Sticker]"), L("Bạn: ", "You: "), local.ts, false);
 
     const QString localId = local.id;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
@@ -1141,8 +1163,13 @@ void ZaloClient::commitPendingRecall() {
 void ZaloClient::sendRecall(const QString& convId, const QString& msgId) {
     const QJsonObject raw = rawMessage(msgId);
     if (raw.isEmpty() || !m_isLoggedIn) return;
+    ++m_recallsInFlight;
     m_apiClient->session()->undoMessage(convId, isGroupThread(convId), raw,
-        [this, convId, msgId](bool ok, const QJsonValue&, const QString& error, int code) {
+        [this, convId, msgId, gen = m_logoutGen](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (gen == m_logoutGen) {
+                --m_recallsInFlight;
+                emit removalFinished();
+            }
             if (failNoticeIf(ok, "Không thu hồi được tin nhắn: ", "Couldn't recall the message: ", error, code)) return;
             const QString placeholder = L("Tin nhắn đã được thu hồi", "Message recalled");
             m_messageModel->markRecalled(convId, msgId, placeholder);
@@ -2837,7 +2864,7 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
     const QString accHolder = nameAccBank.trimmed().toUpper();
     const QString bankName = m_bankDirectory->shortName(binBank);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    Models::MessageItem local = newLocalOutgoingItem(now);
+    Models::MessageItem local = newLocalOutgoingItem(convId, now);
     local.messageType = QStringLiteral("bankcard");
     local.text = !bankName.isEmpty() ? QStringLiteral("%1 · %2").arg(bankName, accNum) : accNum;
     local.extra = {{"binBank", binBank},
@@ -2846,7 +2873,7 @@ void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QStr
                    {"accountHolder", accHolder},
                    {"desc", accHolder}};
     m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, local.text, QString(), now, false);
+    m_conversationModel->recordMessage(convId, local.text, QString(), local.ts, false);
     const QString localId = local.id;
     const QString localCliMsgId = local.cliMsgId;
     QPointer<ZaloClient> self(this);

@@ -1,4 +1,5 @@
 #include "test_system_chat_support.h"
+#include "core/views/chat_controller_views.h"
 
 static QJsonObject incomingWebchat(const char* id, const char* from, int countUnread) {
     QJsonObject m{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
@@ -670,7 +671,9 @@ private slots:
         client.reloadDraftsForTesting();
         QCOMPARE(client.draftFor("u-d1"), QString::fromUtf8("viết dở"));
         client.selectConversation("u-d1", "D1", "");
-        client.sendMessage("gửi rồi");
+        client.sendMessage("gửi từ chỗ khác");
+        QCOMPARE(client.draftFor("u-d1"), QString::fromUtf8("viết dở"));
+        QVERIFY(client.chatController()->submitComposer(QString::fromUtf8("gửi rồi"), {}, {}));
         QCOMPARE(client.draftFor("u-d1"), QString());
         client.reloadDraftsForTesting();
         QCOMPARE(client.draftFor("u-d1"), QString());

@@ -171,7 +171,7 @@ QString ZaloClient::fullAvatarOf(const QString& userId) const {
 
 void ZaloClient::requestFullAvatar(const QString& userId) {
     if (userId.isEmpty() || userId == myCloudId() || !m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    if (m_fullAvatars.contains(userId) || m_fullAvatarPending.contains(userId)) return;
+    if (isGroupThread(userId) || m_fullAvatars.contains(userId) || m_fullAvatarPending.contains(userId)) return;
     m_fullAvatarPending.insert(userId);
     const quint64 gen = m_logoutGen;
     m_apiClient->session()->fetchFullAvatar(userId, [this, userId, gen](bool ok, const QJsonValue& data, const QString&, int) {
@@ -187,6 +187,12 @@ void ZaloClient::requestFullAvatar(const QString& userId) {
         emit currentConversationBackgroundChanged();
         emit callBackgroundAvatarChanged();
     });
+}
+
+void ZaloClient::rememberFullGroupAvatar(const QString& groupId, const QString& url) {
+    const QString full = UrlPolicy::sanitizeRemoteReference(url);
+    if (full.isEmpty()) m_fullAvatars.remove(groupId);
+    else m_fullAvatars.insert(groupId, full);
 }
 
 void ZaloClient::requestUserCover(const QString& userId) {
@@ -253,6 +259,7 @@ void ZaloClient::viewProfile(const QString& userId) {
             m_myProfile.phoneNumber = m_userPhone;
         }
         m_activeProfile = m_myProfile;
+        m_activeProfileFullAvatar.clear();
         m_profileLoading = false;
         emit currentProfileChanged();
         m_ui->setShowUserProfileModal(true);
@@ -456,7 +463,7 @@ void ZaloClient::fetchMyQrImage(const QString& url) {
                 else self->m_myQr->setImage(image);
             });
         },
-        [fail](const QString&) { fail(); });
+        [fail](const QString&, QNetworkReply::NetworkError) { fail(); });
 }
 
 QImage ZaloClient::myQrImage() {
@@ -1152,7 +1159,7 @@ void ZaloClient::startContactCard(const QString& targetThreadId, const QString& 
     if (contactId == m_myUid) name = m_userName;
     const QString avatar = contactId == m_myUid ? m_userAvatar : m_users.value(contactId).avatar;
 
-    Models::MessageItem local = newLocalOutgoingItem(now);
+    Models::MessageItem local = newLocalOutgoingItem(targetThreadId, now);
     local.text = name.isEmpty() ? L("Danh thiếp", "Contact card") : name;
     local.messageType = QStringLiteral("card");
     local.mediaUrl = avatar;
@@ -1160,7 +1167,7 @@ void ZaloClient::startContactCard(const QString& targetThreadId, const QString& 
     local.senderAvatar = m_userAvatar;
     m_messageModel->mergeMessages(targetThreadId, {local});
     m_conversationModel->recordMessage(targetThreadId, L("[Danh thiếp] ", "[Contact card] ") + local.text,
-                                       L("Bạn: ", "You: "), now, false);
+                                       L("Bạn: ", "You: "), local.ts, false);
 
     if (!m_isLoggedIn) {
         m_messageModel->setStatus(targetThreadId, local.id, QStringLiteral("failed"));
@@ -1270,7 +1277,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     }
     const bool isGroup = isGroupThread(targetThreadId);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    Models::MessageItem local = newLocalOutgoingItem(now);
+    Models::MessageItem local = newLocalOutgoingItem(targetThreadId, now);
     const QString cliId = local.cliMsgId;
     local.text = resolvedText;
     local.messageType = isMediaForward || isBankForward || isStickerForward ? msgType : QStringLiteral("text");
@@ -1288,7 +1295,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
 
     for (auto it = shareOrigin.cbegin(); it != shareOrigin.cend(); ++it) local.extra.insert(it.key(), it.value());
     m_messageModel->mergeMessages(targetThreadId, {local});
-    m_conversationModel->recordMessage(targetThreadId, text.isEmpty() ? L("[Tệp đính kèm]", "[Attachment]") : text, L("Bạn: ", "You: "), now, false);
+    m_conversationModel->recordMessage(targetThreadId, text.isEmpty() ? L("[Tệp đính kèm]", "[Attachment]") : text, L("Bạn: ", "You: "), local.ts, false);
 
     m_ui->closeForwardModal();
 

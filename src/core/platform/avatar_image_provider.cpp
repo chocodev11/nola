@@ -375,7 +375,15 @@ public:
             },
             req.url(), 0,
             [nam, req, cachePath, allowRetry](QNetworkReply* reply) { watchFetch(nam, req, reply, cachePath, allowRetry); },
-            [key](const QString& error) { fallBack(key, inflight().take(key), error); });
+            [nam, req, key, cachePath, allowRetry](const QString& error, QNetworkReply::NetworkError code) {
+                const bool transient = isTransientFetchError(code, 0);
+                if (transient && allowRetry) {
+                    QTimer::singleShot(kRetryDelayMs, nam, [nam, req, cachePath]() { fetch(nam, req, cachePath, false); });
+                    return;
+                }
+                AvatarImageProvider::markTransientFailure(key, transient);
+                fallBack(key, inflight().take(key), error);
+            });
     }
 
     static void fallBack(const QString& url, const QList<std::weak_ptr<State>>& waiters, const QString& reason) {

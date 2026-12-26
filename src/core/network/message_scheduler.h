@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDateTime>
+#include <QJsonArray>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
@@ -16,7 +17,7 @@ class MessageScheduler : public QObject {
     Q_PROPERTY(QVariantList entries READ entries NOTIFY changed FINAL)
 
 public:
-    using Sender = std::function<void(const QString& convId, bool isGroup, const QString& text,
+    using Sender = std::function<void(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                                       std::function<void(bool ok, const QString& error)> done)>;
 
     explicit MessageScheduler(QObject* parent = nullptr);
@@ -27,7 +28,8 @@ public:
     void setNameResolver(std::function<QString(const QString& convId)> name) { m_name = std::move(name); }
     void clear();
 
-    bool schedule(const QString& convId, bool isGroup, const QString& text, qint64 sendAtMs, QString* error = nullptr);
+    bool schedule(const QString& convId, bool isGroup, const QString& text, qint64 sendAtMs, QString* error = nullptr,
+                  const QJsonArray& mentions = QJsonArray());
     Q_INVOKABLE void cancel(const QString& id);
     Q_INVOKABLE bool update(const QString& id, const QString& text, qint64 sendAtMs);
     Q_INVOKABLE bool sendNow(const QString& id);
@@ -50,6 +52,7 @@ private:
         QString convId;
         bool isGroup{false};
         QString text;
+        QJsonArray mentions;
         qint64 sendAt{0};
         QString state;
     };

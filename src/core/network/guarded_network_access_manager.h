@@ -3,6 +3,7 @@
 #include "safe_network_access_manager.h"
 
 #include <QNetworkAccessManager>
+#include <QNetworkReply>
 #include <QUrl>
 #include <QtQml/qqmlnetworkaccessmanagerfactory.h>
 
@@ -28,6 +29,6 @@ using GuardedFetchFn = std::function<QNetworkReply*(const QUrl& url)>;
 
 void startGuardedGet(const GuardedFetchFn& fetch, const QUrl& url, int hop,
                      std::function<void(QNetworkReply* reply)> onReply,
-                     std::function<void(const QString& error)> onError);
+                     std::function<void(const QString& error, QNetworkReply::NetworkError code)> onError);
 
 }

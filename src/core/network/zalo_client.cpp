@@ -404,11 +404,10 @@ void ZaloClient::wireServices() {
 
     m_scheduler = new MessageScheduler(this);
     m_scheduler->setReadyCheck([this]() { return m_isLoggedIn; });
-    m_scheduler->setSender([this](const QString& convId, bool isGroup, const QString& text,
+    m_scheduler->setSender([this](const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                                   std::function<void(bool, const QString&)> done) {
-        QStringList parts;
-        for (const Models::MessagePiece& piece : Models::MessageSplitter::split(text.trimmed(), {}, {})) parts << piece.text;
-        sendPlainChain(convId, isGroup, parts, std::move(done));
+        sendPlainChain(convId, isGroup, Models::MessageSplitter::split(text, isGroup ? mentions : QJsonArray(), {}),
+                       std::move(done));
     });
     m_scheduler->setNameResolver([this](const QString& convId) { return m_conversationModel->conversation(convId).name; });
     connect(m_scheduler, &MessageScheduler::changed, this, &ZaloClient::scheduledMessagesChanged);
@@ -452,6 +451,8 @@ void ZaloClient::wireServices() {
     m_pendingRecallTimer->setSingleShot(true);
     m_pendingRecallTimer->setInterval(3000);
     connect(m_pendingRecallTimer, &QTimer::timeout, this, &ZaloClient::commitPendingRecall);
+    connect(this, &ZaloClient::restartRequested, this, &ZaloClient::finishPendingRemovals);
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &ZaloClient::finishPendingRemovals);
     m_storage = new Platform::StorageManager(this);
     m_mediaArchive = new Offline::MediaArchive(this);
     m_dataTransfer = new Offline::DataTransfer(m_offlineStore, m_mediaArchive, this);
@@ -792,10 +793,7 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
                                                      "Couldn't find the conversation to send the quick message to."));
                                        return false;
                                    }
-                                   const QString draft = draftFor(convId);
-                                   const bool sent = sendTextTo(convId, isGroupThread(convId), text.trimmed(), {}, {}, {}, {}, 0);
-                                   setDraft(convId, draft);
-                                   return sent;
+                                   return sendTextTo(convId, isGroupThread(convId), text.trimmed(), {}, {}, {}, {}, 0);
                                });
     connect(m_calls, &Call::CallBridge::quickReplyFailed, this, [this]() {
         emit notice(L("Chưa gửi được tin nhắn nhanh. Cuộc gọi vẫn đang đổ chuông.",
@@ -1531,6 +1529,8 @@ void ZaloClient::logout(bool clearMedia) {
     m_deleteQueueTimer->stop();
     m_deleteQueue.clear();
     m_deleteRestore.clear();
+    m_deletesOpen.clear();
+    m_recallsInFlight = 0;
     m_pendingDraftAttachments.clear();
     m_seenFriendRequestIds.clear();
     m_seenFriendRequestsLoaded = false;
@@ -1594,6 +1594,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_calls->shutdown();
     if (m_apiClient) m_apiClient->forgetSession();
     m_isLoggedIn = false;
+    m_isLoggingIn = false;
     m_restoringSession = false;
     emit restoringSessionChanged();
     m_isOfflineMode = false;
@@ -2000,6 +2001,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
         QString avatar = g.value("avt").toString();
         if (avatar.isEmpty()) avatar = g.value("fullAvt").toString();
         m_groups[it.key()] = {g.value("name").toString(), avatar, g.value("totalMember").toInt()};
+        rememberFullGroupAvatar(it.key(), g.value("fullAvt").toString());
         QString desc = g.value("desc").toString();
         if (desc.isEmpty()) desc = g.value("gdesc").toString();
         const QString pendingActor = m_pendingDescActors.take(it.key());
@@ -2081,6 +2083,7 @@ QSet<QString> ZaloClient::ingestProfiles(const QJsonObject& profiles, const Prof
         const QString avatar = p.value("avatar").toString();
         const auto previous = m_users.constFind(uid);
         const bool sameProfile = previous != m_users.cend() && previous->name == name && previous->avatar == avatar;
+        if (previous != m_users.cend() && previous->avatar != avatar) m_fullAvatars.remove(uid);
         const bool wasOfficial = m_officialIds.contains(uid);
         ingested.insert(uid);
         m_users[uid] = {name, avatar, 0};
@@ -2161,10 +2164,11 @@ QVariantList ZaloClient::groupMembers(const QString& groupId) {
     for (const QString& id : roster.members) {
         const bool isMe = !m_myUid.isEmpty() && id == m_myUid;
         const QString name = isMe ? m_userName : displayNameOf(id);
-        if (name.isEmpty() && !isMe) missing = true;
+        const QString realName = isMe ? m_userName : m_users.value(id).name;
+        if (realName.isEmpty() && !isMe) missing = true;
         const QString role = id == roster.creator ? QStringLiteral("owner")
                              : roster.admins.contains(id) ? QStringLiteral("admin") : QStringLiteral("member");
-        const QVariantMap entry{{"id", id}, {"name", name},
+        const QVariantMap entry{{"id", id}, {"name", name}, {"realName", realName},
                                 {"foldedName", Models::foldForSearch(name)},
                                 {"avatar", isMe ? m_userAvatar : m_users.value(id).avatar},
                                 {"role", role}, {"isMe", isMe}};
@@ -2188,7 +2192,7 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
     if (!m_isLoggedIn || m_memberLookupInFlight.contains(groupId)) return;
     QStringList unknown;
     for (const QString& id : m_groupRosters.value(groupId).members) {
-        if (id != m_myUid && displayNameOf(id).isEmpty() && !m_unresolvedMembers.contains(id)) unknown << id;
+        if (id != m_myUid && m_users.value(id).name.isEmpty() && !m_unresolvedMembers.contains(id)) unknown << id;
         if (unknown.size() >= 100) break;
     }
     if (unknown.isEmpty()) return;
@@ -2207,7 +2211,7 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
         m_groupMembersCache.clear();
         refreshGroupSenderPrefixes(resolved);
         for (const QString& id : unknown) {
-            if (displayNameOf(id).isEmpty()) {
+            if (m_users.value(id).name.isEmpty()) {
                 m_unresolvedMembers.insert(id);
             }
         }
@@ -2421,7 +2425,7 @@ void ZaloClient::resolveQrProfileLink(const QString& url) {
             }
             self->runDeepLink(next);
         },
-        [fail](const QString&) { fail(); });
+        [fail](const QString&, QNetworkReply::NetworkError) { fail(); });
 }
 
 void ZaloClient::openUserFromLookup(bool ok, const QJsonValue& data, int code, bool openChat, bool byPhone) {

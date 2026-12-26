@@ -119,6 +119,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             ++m_ingestDrops[QStringLiteral("no_thread_or_id")];
             continue;
         }
+        if (!m_phoneImporting && item.ts >= kMinPlausibleEpochMs) item.tsOrigin = Models::TsOrigin::Server;
         if (cacheUsable() && m_offlineStore) {
             if (!tombstonesByThread.contains(threadId)) {
                 tombstonesByThread.insert(threadId, m_offlineStore->tombstonesForConversation(threadId));
@@ -185,6 +186,10 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
 
         const QString senderDisplay = resolvedSenderName(item);
         const QString prefix = previewPrefixFor(item, isGroup);
+        if (item.isMine && item.tsOrigin == Models::TsOrigin::Server && m_conversationModel->lastTsOf(threadId) > item.ts) {
+            m_conversationModel->replaceLastTs(
+                threadId, m_messageModel->provisionalTsOf(threadId, item.id, item.cliMsgId), item.ts);
+        }
         const qint64 prevLastTs = m_conversationModel->lastTsOf(threadId);
         if (isGroup && item.ts >= prevLastTs) {
             if (!item.isMine && item.messageType != QLatin1String("system") && !item.senderId.isEmpty()) {
@@ -618,17 +623,8 @@ bool ZaloClient::sendComposedMessage(const QString& text, const QVariantList& me
         noticeTextTooLong();
         return false;
     }
-    int lead = 0;
-    while (lead < text.size() && text.at(lead).isSpace()) ++lead;
-    QJsonArray mentions;
-    for (const QVariant& v : mentionList) {
-        const QVariantMap m = v.toMap();
-        const QString uid = m.value("uid").toString();
-        const int pos = m.value("pos").toInt() - lead;
-        const int len = m.value("len").toInt();
-        if (uid.isEmpty() || pos < 0 || len <= 0 || pos + len > cleanText.size()) continue;
-        mentions.append(QJsonObject{{"uid", uid}, {"pos", pos}, {"len", len}});
-    }
+    const int lead = leadingSpaces(text);
+    const QJsonArray mentions = composerMentions(mentionList, lead, cleanText.size());
 
     QJsonArray styles;
     for (const QVariant& v : styleList) {
@@ -645,6 +641,21 @@ bool ZaloClient::sendComposedMessage(const QString& text, const QVariantList& me
     const QJsonObject quoted = m_replyTarget.isEmpty() ? QJsonObject()
                                                        : rawMessage(m_replyTarget.value("id").toString());
     return sendTextTo(m_currentConvId, currentConversationIsGroup(), cleanText, mentions, quoted, styles);
+}
+
+void ZaloClient::sendCaptionedPhoto(const QString& fileUrlOrPath, const QString& text, const QVariantList& mentionList) {
+    if (m_currentConvId.isEmpty()) return;
+    const QString caption = text.trimmed();
+    QJsonArray mentions = currentConversationIsGroup() ? composerMentions(mentionList, leadingSpaces(text), caption.size())
+                                                       : QJsonArray();
+    for (qsizetype i = 0; i < mentions.size(); ++i) {
+        QJsonObject mention = mentions.at(i).toObject();
+        mention.insert("type", mention.value("uid").toString() == QLatin1String("-1") ? 1 : 0);
+        mentions.replace(i, mention);
+    }
+    QJsonObject extras;
+    if (!mentions.isEmpty()) extras.insert("mentionInfo", QString::fromUtf8(QJsonDocument(mentions).toJson(QJsonDocument::Compact)));
+    sendFileToWithAlbum(m_currentConvId, currentConversationIsGroup(), fileUrlOrPath, caption, extras);
 }
 
 bool ZaloClient::textFitsOneMessage(const QString& text, const QVariantList& styles) const {
@@ -689,13 +700,14 @@ void ZaloClient::resendFailedText(const QString& localId, const QString& text) {
     sendTextTo(convId, isGroupThread(convId), cleanText, mentions, quoted, styles, quoteView, urgency);
 }
 
-Models::MessageItem ZaloClient::newLocalOutgoingItem(qint64 now) {
+Models::MessageItem ZaloClient::newLocalOutgoingItem(const QString& convId, qint64 now) {
     Models::MessageItem local;
     local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
     m_lastClientId = qMax(now, m_lastClientId + 1);
     local.cliMsgId = QString::number(m_lastClientId);
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
+    local.ts = qMax(now, qMax(m_messageModel->latestTimestamp(convId), m_conversationModel->lastTsOf(convId)) + 1);
+    local.tsOrigin = Models::TsOrigin::Provisional;
+    local.timeStr = QDateTime::fromMSecsSinceEpoch(local.ts).toString("HH:mm");
     local.isMine = true;
     local.senderId = m_myUid;
     local.senderName = m_userName;
@@ -728,7 +740,7 @@ bool ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
     for (int i = 0; i < pieces.size(); ++i) {
         const Models::MessagePiece& piece = pieces.at(i);
         const bool first = i == 0;
-        Models::MessageItem local = newLocalOutgoingItem(now + i);
+        Models::MessageItem local = newLocalOutgoingItem(convId, now + i);
         local.text = piece.text;
         local.senderAvatar = m_userAvatar;
         if (isGroup) {
@@ -755,7 +767,6 @@ bool ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
     m_conversationModel->recordMessage(convId, pieces.constLast().text, L("Bạn: ", "You: "), locals.constLast().ts, false);
     if (m_offlineStore && m_conversationModel->contains(convId)) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
     if (!done) {
-        setDraft(convId, QString());
         if (convId == m_currentConvId) m_messageModel->clearUnreadMarker();
         if (!quoted.isEmpty() && fromComposer) clearReplyTarget();
         emit messageSent(cleanText);
@@ -791,24 +802,29 @@ void ZaloClient::sendTextChain(const QString& convId, bool isGroup, QVector<Pend
                 });
 }
 
-void ZaloClient::sendPlainChain(const QString& convId, bool isGroup, QStringList parts,
+void ZaloClient::sendPlainChain(const QString& convId, bool isGroup, QVector<Models::MessagePiece> parts,
                                 std::function<void(bool, const QString&)> done) {
     if (parts.isEmpty()) {
         if (done) done(true, QString());
         return;
     }
-    const QString head = parts.takeFirst();
+    const Models::MessagePiece head = parts.takeFirst();
     m_lastClientId = qMax(QDateTime::currentMSecsSinceEpoch(), m_lastClientId + 1);
     QPointer<ZaloClient> self(this);
-    m_apiClient->session()->sendText(convId, isGroup, head,
-        [self, convId, isGroup, parts, done](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (!self) return;
-            if (!ok) {
-                if (done) done(false, self->friendlyError(error, code));
-                return;
-            }
-            self->sendPlainChain(convId, isGroup, parts, done);
-        }, QString::number(m_lastClientId));
+    const auto next = [self, convId, isGroup, parts, done](bool ok, const QJsonValue&, const QString& error, int code) {
+        if (!self) return;
+        if (!ok) {
+            if (done) done(false, self->friendlyError(error, code));
+            return;
+        }
+        self->sendPlainChain(convId, isGroup, parts, done);
+    };
+    const QString cliMsgId = QString::number(m_lastClientId);
+    if (isGroup && !head.mentions.isEmpty()) {
+        m_apiClient->session()->sendMention(convId, head.text, head.mentions, next, cliMsgId);
+        return;
+    }
+    m_apiClient->session()->sendText(convId, isGroup, head.text, next, cliMsgId);
 }
 
 void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,

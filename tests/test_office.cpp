@@ -270,7 +270,7 @@ private slots:
             scheduler.setAccount(account);
             scheduler.setReadyCheck([]() { return true; });
             scheduler.setNameResolver([](const QString& convId) { return "name " + convId; });
-            scheduler.setSender([&sent](const QString&, bool, const QString& text,
+            scheduler.setSender([&sent](const QString&, bool, const QString& text, const QJsonArray&,
                                         const std::function<void(bool, const QString&)>& done) {
                 sent << text;
                 done(true, QString());

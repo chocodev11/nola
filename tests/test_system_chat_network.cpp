@@ -96,7 +96,7 @@ private slots:
         QStringList sent;
         std::function<void(bool, const QString&)> pendingDone;
         scheduler.setReadyCheck([&ready]() { return ready; });
-        scheduler.setSender([&](const QString& convId, bool, const QString& text, std::function<void(bool, const QString&)> done) {
+        scheduler.setSender([&](const QString& convId, bool, const QString& text, const QJsonArray&, std::function<void(bool, const QString&)> done) {
             sent << convId + ":" + text;
             pendingDone = done;
         });
@@ -125,7 +125,7 @@ private slots:
             MessageScheduler s1;
             s1.setAccount(QStringLiteral("u-sched-crash"));
             s1.setReadyCheck([]() { return true; });
-            s1.setSender([](const QString&, bool, const QString&, std::function<void(bool, const QString&)>) {});
+            s1.setSender([](const QString&, bool, const QString&, const QJsonArray&, std::function<void(bool, const QString&)>) {});
             QVERIFY(s1.schedule("c1", false, "in-flight", at));
             s1.runDue(at + 1);
         }
@@ -134,7 +134,7 @@ private slots:
             s2.setAccount(QStringLiteral("u-sched-crash"));
             int resent = 0;
             s2.setReadyCheck([]() { return true; });
-            s2.setSender([&](const QString&, bool, const QString&, std::function<void(bool, const QString&)>) { ++resent; });
+            s2.setSender([&](const QString&, bool, const QString&, const QJsonArray&, std::function<void(bool, const QString&)>) { ++resent; });
             const QVariantList recovered = s2.entriesFor("c1");
             QCOMPARE(recovered.size(), 1);
             QCOMPARE(recovered.first().toMap().value("state").toString(), QString("failed"));
@@ -151,7 +151,7 @@ private slots:
             s3.setAccount(QStringLiteral("u-sched-logout"));
             std::function<void(bool, const QString&)> inFlight;
             s3.setReadyCheck([]() { return true; });
-            s3.setSender([&](const QString&, bool, const QString&, std::function<void(bool, const QString&)> done) { inFlight = done; });
+            s3.setSender([&](const QString&, bool, const QString&, const QJsonArray&, std::function<void(bool, const QString&)> done) { inFlight = done; });
             QVERIFY(s3.schedule("c1", false, "dang-gui", at));
             QVERIFY(s3.schedule("c2", false, "cho-sau", at + 7200000));
             s3.runDue(at + 1);

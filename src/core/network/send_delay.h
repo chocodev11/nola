@@ -41,8 +41,7 @@ public:
     bool holdFile(const QString& convId, bool isGroup, const QString& file, const QString& caption, const QJsonObject& album);
     void keepAsDrafts();
 
-    Q_INVOKABLE void undo(int batchId, QQuickTextDocument* document, Zalos::Core::Views::ChatComposerView* composer,
-                          Zalos::Core::Views::DraftAttachmentModel* attachments);
+    Q_INVOKABLE void undo(int batchId, QQuickTextDocument* document, Zalos::Core::Views::DraftAttachmentModel* attachments);
 
     bool eventFilter(QObject* watched, QEvent* event) override;
 

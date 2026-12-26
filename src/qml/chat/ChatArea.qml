@@ -363,6 +363,7 @@ Rectangle {
             return;
         }
         ZaloClient.composer.flushPreedit();
+        ZaloClient.composer.beginMentionCopy(msgInput.text);
         if (ZaloClient.scheduleMessage(msgInput.text, atMs)) msgInput.text = "";
     }
     function openCreateNote(): void {
@@ -488,6 +489,7 @@ Rectangle {
         msgInput.text = root.draftConvId !== "" ? ZaloClient.draftFor(root.draftConvId) : "";
         msgInput.cursorPosition = msgInput.text.length;
         ZaloClient.composer.clearFormatting(0, 0);
+        ZaloClient.restoreDraftMentions(root.draftConvId);
         root.loadingDraft = false;
     }
 
@@ -685,13 +687,12 @@ Rectangle {
     property list<var> composeMentions: []
     function sendComposer(): void {
         ZaloClient.composer.flushPreedit();
-        if (ZaloClient.currentConversationIsGroup) root.composeMentions = root.suggestSource.collectMentions(msgInput.text);
+        if (ZaloClient.currentConversationIsGroup) root.composeMentions = ZaloClient.composer.mentionsFor(msgInput.text);
         else root.composeMentions = root.emptyMentions;
         const attachmentUrls = draftAttachments.rows.urls();
         if (!ZaloClient.chatController.submitComposer(msgInput.text, root.composeMentions, attachmentUrls)) return;
         if (draftAttachments.count > 0) draftAttachments.clear();
         msgInput.text = "";
-        root.suggestSource.clearMentionPicks();
         suggest.close();
     }
 
@@ -798,7 +799,6 @@ Rectangle {
             ImageViewerState.stopInlineVideo();
             root.closeSearch();
             selection.exit();
-            root.suggestSource.clearMentionPicks();
             suggest.close();
             draftAttachments.clear();
             switchSource.source = ZaloClient.chatController.switchConversation(root.draftConvId, msgInput.text);
@@ -817,6 +817,7 @@ Rectangle {
                 root.loadingDraft = true;
                 msgInput.text = d;
                 msgInput.cursorPosition = msgInput.text.length;
+                ZaloClient.restoreDraftMentions(root.draftConvId);
                 root.loadingDraft = false;
             }
         }
@@ -1039,6 +1040,7 @@ Rectangle {
                 }
                 model: ZaloClient.messageModel
                 reuseItems: false
+                highlightFollowsCurrentItem: false
                 cacheBuffer: Math.round(Math.max(Theme.dp(600), height * 0.75))
                 readonly property real viewportY: Math.floor(contentY / 120) * 120
                 spacing: 0
@@ -1189,7 +1191,7 @@ Rectangle {
             Layout.fillWidth: true
             visible: ZaloClient.chatController.delay.count > 0
             onUndoRequested: function(batchId: int): void {
-                ZaloClient.chatController.delay.undo(batchId, msgInput.textDocument, root.suggestSource, draftAttachments.rows);
+                ZaloClient.chatController.delay.undo(batchId, msgInput.textDocument, draftAttachments.rows);
                 msgInput.cursorPosition = msgInput.length;
                 msgInput.forceActiveFocus();
             }

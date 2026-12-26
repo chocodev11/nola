@@ -619,6 +619,76 @@ private slots:
         QCOMPARE(msgModel->data(lastIdx, MessageModel::TextRole).toString(), QString("Xin chào bạn!"));
     }
 
+    void testOwnMessagesStayLastWhenClockIsBehind() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-order-me"));
+        auto* session = client.apiClient()->session();
+        auto wire = [](const QString& id, const QString& cliMsgId, const QString& from, const QString& to, qint64 ts) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", cliMsgId}, {"uidFrom", from}, {"idTo", to}, {"msgType", "webchat"},
+                               {"content", QString(QStringLiteral("fixture ") + id)}, {"ts", QString::number(ts)}};
+        };
+        const qint64 serverNow = QDateTime::currentMSecsSinceEpoch() + 600000;
+        emit session->messagesReceived(QJsonArray{wire("9301", "9301", "u-late", "u-order-me", serverNow),
+                                                  wire("9302", "9302", "u-idle", "u-order-me", serverNow)}, false, true);
+        client.selectConversation(QStringLiteral("u-late"), QStringLiteral("Fixture Late"), QString());
+        auto* model = client.messageModel();
+        QCOMPARE(model->threadSize(QStringLiteral("u-late")), 1);
+
+        client.sendMessage(QStringLiteral("fixture one"));
+        client.sendMessage(QStringLiteral("fixture two"));
+        client.sendContactCard(QStringLiteral("u-late"), QStringLiteral("u-card"), QStringLiteral("Fixture Card"), QString());
+        client.sendContactCard(QStringLiteral("u-idle"), QStringLiteral("u-card"), QStringLiteral("Fixture Card"), QString());
+        const QVector<MessageItem> sent = model->threadOf(QStringLiteral("u-late"));
+        QCOMPARE(sent.size(), 4);
+        QCOMPARE(sent.at(0).id, QStringLiteral("9301"));
+        QCOMPARE(sent.at(1).text, QStringLiteral("fixture one"));
+        QCOMPARE(sent.at(2).text, QStringLiteral("fixture two"));
+        QCOMPARE(sent.at(3).messageType, QStringLiteral("card"));
+        QVERIFY(sent.at(1).ts > serverNow);
+        QVERIFY(sent.at(1).cliMsgId.toLongLong() < serverNow);
+        QCOMPARE(model->threadOf(QStringLiteral("u-idle")).constLast().messageType, QStringLiteral("card"));
+        QCOMPARE(client.conversationModel()->conversation(QStringLiteral("u-late")).lastMessage.contains(QStringLiteral("Fixture Card")), true);
+
+        model->confirmMessage(QStringLiteral("u-late"), sent.at(1).id, QStringLiteral("9303"));
+        emit session->messagesReceived(QJsonArray{wire("9303", sent.at(1).cliMsgId, "0", "u-late", serverNow + 2000)}, false, false);
+        emit session->messagesReceived(QJsonArray{wire("9304", sent.at(2).cliMsgId, "0", "u-late", serverNow + 3000)}, false, false);
+        const QVector<MessageItem> settled = model->threadOf(QStringLiteral("u-late"));
+        QCOMPARE(settled.size(), 4);
+        QCOMPARE(settled.at(1).id, QStringLiteral("9303"));
+        QCOMPARE(settled.at(1).ts, serverNow + 2000);
+        QCOMPARE(settled.at(2).id, QStringLiteral("9304"));
+        QCOMPARE(settled.at(2).ts, serverNow + 3000);
+        QCOMPARE(settled.at(3).messageType, QStringLiteral("card"));
+    }
+
+    void testOwnMessageAheadOfServerClockSettles() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-order-me"));
+        auto* session = client.apiClient()->session();
+        auto wire = [](const QString& id, const QString& cliMsgId, const QString& from, const QString& to, qint64 ts) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", cliMsgId}, {"uidFrom", from}, {"idTo", to}, {"msgType", "webchat"},
+                               {"content", QString(QStringLiteral("fixture ") + id)}, {"ts", QString::number(ts)}};
+        };
+        const qint64 serverNow = QDateTime::currentMSecsSinceEpoch() - 600000;
+        const QString conv = QStringLiteral("u-early");
+        emit session->messagesReceived(QJsonArray{wire("9401", "9401", conv, "u-order-me", serverNow)}, false, true);
+        client.selectConversation(conv, QStringLiteral("Fixture Early"), QString());
+        client.sendMessage(QStringLiteral("fixture ahead"));
+        auto* model = client.messageModel();
+        QCOMPARE(model->threadSize(conv), 2);
+        const MessageItem local = model->threadOf(conv).constLast();
+        QVERIFY(client.conversationModel()->lastTsOf(conv) > serverNow + 500000);
+        model->confirmMessage(conv, local.id, QStringLiteral("9402"));
+        emit session->messagesReceived(QJsonArray{wire("9402", local.cliMsgId, "0", conv, serverNow + 1000)}, false, false);
+        QCOMPARE(model->message(conv, QStringLiteral("9402")).ts, serverNow + 1000);
+        QCOMPARE(client.conversationModel()->lastTsOf(conv), serverNow + 1000);
+
+        emit session->messagesReceived(QJsonArray{wire("9403", "9403", conv, "u-order-me", serverNow + 2000)}, false, false);
+        QCOMPARE(model->threadOf(conv).constLast().id, QStringLiteral("9403"));
+        QCOMPARE(client.conversationModel()->lastTsOf(conv), serverNow + 2000);
+        QCOMPARE(client.conversationModel()->conversation(conv).lastMessage, QStringLiteral("fixture 9403"));
+    }
+
     void testWebcontentSystemMessagesAndAppOnlyLinks() {
         ZaloClient client;
         client.setAppLanguage("vi");
@@ -955,6 +1025,46 @@ private slots:
         const auto receipts = client.deliveredCandidatesForTesting(QJsonArray{base("webchat", QString("y")), own, deleted}, false);
         QCOMPARE(receipts.size(), 1);
         QCOMPARE(receipts.value("u-peer").size(), 1);
+    }
+
+    void testWaitingRemovalsFinishWhenTheAppRestarts() {
+        const QString owner = QStringLiteral("u-rq-owner");
+        const QString peer = QStringLiteral("u-rq-peer");
+        const QString other = QStringLiteral("u-rq-other");
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+        }
+        const QString undoPath = QStringLiteral("/api/message/undo");
+        const QString deletePath = QStringLiteral("/api/message/deleteconver");
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(undoPath) || r.target.contains(deletePath)) return TestSupport::jsonEnvelope(0);
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.openOfflineCacheForTesting(owner);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(owner));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto own = [now](const char* id, const QString& to) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "0"}, {"idTo", to}, {"msgType", "webchat"},
+                               {"content", "fixture own words"}, {"ts", QString::number(now - 5000)}};
+        };
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{own("9971", peer), own("9972", other)}, false, false);
+        client.selectConversation(peer, QString(), QString());
+
+        client.recallMessage(QStringLiteral("9971"));
+        client.deleteConversationWithUndo(other);
+        QCOMPARE(api.count(undoPath), 0);
+        QCOMPARE(api.count(deletePath), 0);
+
+        emit client.restartRequested();
+        QCOMPARE(api.count(undoPath), 1);
+        QCOMPARE(api.count(deletePath), 1);
+        QVERIFY(client.messageModel()->message(peer, QStringLiteral("9971")).isRecalled);
+        QCOMPARE(client.messageModel()->threadSize(other), 0);
     }
 
     void testSharedItemsPerKind() {

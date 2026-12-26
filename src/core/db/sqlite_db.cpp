@@ -278,6 +278,24 @@ void Database::releaseMemory()
     if (isOpen()) sqlite3_db_release_memory(m_shared->handle);
 }
 
+void Database::giveUpWhen(const std::atomic<bool>* stop)
+{
+    Q_ASSERT(!m_shared || ownedByCurrentThread(m_shared->owner));
+    if (!isOpen() || !stop) return;
+    void* flag = const_cast<std::atomic<bool>*>(stop);
+    sqlite3_progress_handler(
+        m_shared->handle, 20000,
+        [](void* wanted) -> int { return static_cast<const std::atomic<bool>*>(wanted)->load() ? 1 : 0; }, flag);
+    sqlite3_busy_handler(
+        m_shared->handle,
+        [](void* wanted, int tries) -> int {
+            if (static_cast<const std::atomic<bool>*>(wanted)->load() || tries >= 200) return 0;
+            sqlite3_sleep(25);
+            return 1;
+        },
+        flag);
+}
+
 QString Database::pragma(QStringView name) const
 {
     Query query(*this);
