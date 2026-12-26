@@ -18,6 +18,8 @@ QtObject {
     property bool currentIsAnimated: false
     property bool selectionMode: false
     property bool composing: false
+    property bool readingText: false
+    readonly property PictureText pictureText: PictureText {}
     property real videoVolume: 1.0
     property bool videoMuted: false
     property real lastNonZeroVolume: 1.0
@@ -136,6 +138,7 @@ QtObject {
         index = Math.max(0, Math.min(start, root.entries.count - 1));
         root.selectionMode = false;
         root.clearSelection();
+        root.readingText = false;
         syncCurrent();
         open = root.entries.count > 0;
     }
@@ -143,6 +146,7 @@ QtObject {
     function close(): void {
         open = false;
         root.composing = false;
+        root.readingText = false;
         root.clearPendingVideoResume();
         root.entries.clear();
         root.selectionMode = false;

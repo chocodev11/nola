@@ -593,6 +593,8 @@ set(ZALOS_APP_SOURCES
     src/core/platform/busy_arc_item.cpp
     src/core/platform/annotation_canvas_item.h
     src/core/platform/annotation_canvas_item.cpp
+    src/core/ocr/picture_text.h
+    src/core/ocr/picture_text.cpp
     src/core/platform/qml_singletons.h
 )
 
@@ -827,6 +829,8 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZKeyList.qml
         src/qml/common/ZMultiPickList.qml
         src/qml/chat/ImageViewer.qml
+        src/qml/chat/ImageTextLayer.qml
+        src/qml/chat/ImageTableSheet.qml
         src/qml/common/ImageViewerState.qml
         src/qml/common/ZSwitch.qml
         src/qml/common/ZCheckBox.qml
@@ -1066,6 +1070,7 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_errors APP_DEFINES)
     zalos_add_unit_test(test_media_slim APP_DEFINES LIBS zalos_app)
     zalos_add_unit_test(test_helper_process LIBS zalos_app)
+    zalos_add_unit_test(test_ocr APP_DEFINES LIBS zalos_app)
     if(NOT APPLE)
         zalos_add_unit_test(test_update APP_DEFINES INCLUDE_DIRS tests LIBS zalos_app)
     endif()

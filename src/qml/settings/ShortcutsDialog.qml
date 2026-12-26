@@ -56,6 +56,7 @@ Item {
         case "app.lock": return I18n.t("Khóa Nola", "Lock Nola");
         case "app.screenshot": return I18n.t("Chụp màn hình", "Take a screenshot");
         case "app.screenshotWindow": return I18n.t("Chụp cửa sổ Nola", "Capture Nola window");
+        case "image.readText": return I18n.t("Chép chữ trong ảnh", "Copy text from a picture");
         case "app.hide": return I18n.t("Ẩn cửa sổ", "Hide window");
         case "app.quit": return I18n.t("Thoát Nola", "Quit Nola");
         case "app.shortcuts": return I18n.t("Xem phím tắt", "Show keyboard shortcuts");

@@ -1973,6 +1973,10 @@ Rectangle {
             messageType: root.menuMessageType
             messageUrl: root.menuMessageUrl
             onViewerRequested: function(msgId: string): void { root.openViewer(msgId); }
+            onReadTextRequested: function(msgId: string): void {
+                root.openViewer(msgId);
+                ImageViewerState.readingText = true;
+            }
             onSelectionRequested: function(msgId: string): void { selection.enter(msgId); }
             onQuickMessageRequested: function(text: string): void { root.openQuickMessageWithText(text); }
             onTranslateRequested: function(msgId: string, text: string): void { root.requestTranslation(msgId, text); }
