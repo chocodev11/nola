@@ -1,10 +1,9 @@
 #include "update_controller.h"
 
-#include "app_identity.h"
-
 #include "endpoint_switch.h"
 #include "safe_network_access_manager.h"
 #include "fs/file_utils.h"
+#include "platform/account_profiles.h"
 #include "platform/app_settings.h"
 #include "platform/risk_notice.h"
 #include "models/text_fold.h"
@@ -100,7 +99,6 @@ UpdateController::UpdateController(std::function<QString(const QString&, const Q
     m_timer = new QTimer(this);
     m_timer->setInterval(30 * 60 * 1000);
     connect(m_timer, &QTimer::timeout, this, [this]() { maybeAutoCheckUpdates(false); });
-    if (!profileId().isEmpty()) return;
     Platform::RiskNotice::instance()->whenAccepted(this, [this]() {
         m_timer->start();
         QTimer::singleShot(20000, this, [this]() { maybeAutoCheckUpdates(true); });
@@ -391,6 +389,7 @@ bool UpdateController::updateCheckDue(qint64 nowSec, qint64 lastSec, int hours, 
 }
 
 void UpdateController::maybeAutoCheckUpdates(bool atStartup) {
+    if (auto* accounts = Platform::AccountProfiles::s_instance; accounts && !accounts->leadsUpdates()) return;
     const Platform::AppSettings::Scope settings;
     const bool sameVersion = settings.value(QStringLiteral("updates/checkedVersion")).toString() == m_config.currentVersion;
     const qint64 last = sameVersion ? settings.value(QStringLiteral("settings/updateLastCheck"), 0).toLongLong() : 0;

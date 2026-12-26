@@ -124,7 +124,9 @@ QByteArray readSecret(const QDBusConnection& bus, const QDBusObjectPath& item, c
 }
 
 QMap<QString, QString> attributes(const QString& name) {
-    return {{QStringLiteral("application"), QStringLiteral(ZALOS_APP_SLUG)}, {QStringLiteral("purpose"), name}};
+    const QString profile = profileId();
+    const QString application = profile.isEmpty() ? QStringLiteral(ZALOS_APP_SLUG) : QStringLiteral(ZALOS_APP_SLUG "-") + profile;
+    return {{QStringLiteral("application"), application}, {QStringLiteral("purpose"), name}};
 }
 
 Status load(const QString& name, int size, QByteArray* secret) {

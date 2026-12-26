@@ -464,6 +464,10 @@ void SystemTrayController::setupMenu() {
 
     m_quitAction = addAct();
     connect(m_quitAction, &QAction::triggered, this, &SystemTrayController::quitRequested);
+
+    m_quitAllAction = addAct();
+    m_quitAllAction->setVisible(false);
+    connect(m_quitAllAction, &QAction::triggered, this, &SystemTrayController::quitAllRequested);
 }
 
 SniPixmapList SystemTrayController::sniPixmaps() const {
@@ -714,7 +718,14 @@ void SystemTrayController::retranslate() {
     if (m_notificationsAction) m_notificationsAction->setText(L(QStringLiteral("Thông báo"), QStringLiteral("Notifications")));
     if (m_antiPeekAction) m_antiPeekAction->setText(L(QStringLiteral("Chống nhìn lén"), QStringLiteral("Anti-peeking")));
     if (m_hideStrangersAction) m_hideStrangersAction->setText(L(QStringLiteral("Ẩn người lạ"), QStringLiteral("Hide strangers")));
-    if (m_quitAction) m_quitAction->setText(L(QStringLiteral("Thoát hoàn toàn"), QStringLiteral("Quit")));
+    if (m_quitAction) {
+        m_quitAction->setText(m_accountName.isEmpty() ? L(QStringLiteral("Thoát hoàn toàn"), QStringLiteral("Quit"))
+                                                      : L(QStringLiteral("Thoát tài khoản này"), QStringLiteral("Quit this account")));
+    }
+    if (m_quitAllAction) {
+        m_quitAllAction->setVisible(!m_accountName.isEmpty());
+        m_quitAllAction->setText(L(QStringLiteral("Thoát mọi tài khoản"), QStringLiteral("Quit all accounts")));
+    }
     notifyMenuChanged();
     refreshIconAndTooltip();
 }
@@ -860,10 +871,12 @@ void SystemTrayController::setNotificationsEnabled(bool on) {
     m_notificationsEnabled = on;
 }
 
-void SystemTrayController::setAccountName(const QString& name) {
-    if (m_accountName == name) return;
+void SystemTrayController::setAccount(const QString& name, const QImage& picture) {
     m_accountName = name;
-    refreshIconAndTooltip();
+    m_accountPicture = picture;
+    m_baseImage = QImage();
+    m_lastBadgeCount = -1;
+    retranslate();
 }
 
 void SystemTrayController::setLocked(bool locked) {
@@ -955,6 +968,9 @@ void SystemTrayController::showMessage(const QString& title, const QString& mess
 QImage SystemTrayController::createBadgeImage(int count, bool hasMentions, bool mutedOnly, bool overlayOnly) {
     if (m_baseImage.isNull() && m_monochromeIcon) {
         m_baseImage = symbolicIconImage(m_panelDark ? QColor(QStringLiteral("#FFFFFF")) : QColor(QStringLiteral("#2E3436")));
+    }
+    if (m_baseImage.isNull() && !m_accountPicture.isNull()) {
+        m_baseImage = m_accountPicture.scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_ARGB32);
     }
     if (m_baseImage.isNull()) {
         QIcon baseIcon(QStringLiteral(":/Zalos/assets/icons/" ZALOS_APP_SLUG ".svg"));

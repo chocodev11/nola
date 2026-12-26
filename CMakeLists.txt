@@ -141,6 +141,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/single_instance.cpp
     src/core/platform/account_profiles.h
     src/core/platform/account_profiles.cpp
+    src/core/platform/account_desktop.h
+    src/core/platform/account_desktop.cpp
     src/core/platform/helper_process.h
     src/core/platform/helper_process.cpp
     src/core/helper_main.h
@@ -603,6 +605,10 @@ qt_add_qml_module(zalos_app
         src/qml/Main.qml
         src/qml/sidebar/NavigationRail.qml
         src/qml/sidebar/AccountSwitcher.qml
+        src/qml/accounts/AccountPicture.qml
+        src/qml/accounts/AccountCard.qml
+        src/qml/accounts/AccountPicker.qml
+        src/qml/accounts/AccountManager.qml
         src/qml/sidebar/Sidebar.qml
         src/qml/sidebar/ConversationContextMenus.qml
         src/qml/sidebar/ConversationSelection.qml

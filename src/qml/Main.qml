@@ -11,7 +11,7 @@ T.ApplicationWindow {
     height: 720
     minimumWidth: Theme.dp(360)
     minimumHeight: Theme.dp(420)
-    title: Accounts.several && ZaloClient.currentUserName !== "" ? ZaloClient.currentUserName + " - Nola" : "Nola"
+    title: Accounts.title !== "" ? Accounts.title + " - Nola" : "Nola"
     color: ThemeManager.backgroundColor
     font.family: Theme.fontFamily
 
@@ -19,7 +19,9 @@ T.ApplicationWindow {
     readonly property bool isChatFocused: isCompactMode && ZaloClient.currentNavigationTab === "messages"
                                           && ZaloClient.currentConversationId !== ""
     property bool shortcutsHelpOpen: false
+    property bool accountManagerOpen: false
     readonly property bool anyModalOpen: mainWindow.shortcutsHelpOpen
+                                      || mainWindow.accountManagerOpen
                                       || ZaloClient.ui.showUserProfileModal
                                       || ZaloClient.ui.showMyDocsProfileModal
                                       || ZaloClient.pollDialogId > 0
@@ -65,6 +67,7 @@ T.ApplicationWindow {
         if (ZaloClient.screenshot.previewOpen) ZaloClient.screenshot.closePreview();
         else if (ZaloClient.showSyncPrompt) ZaloClient.dismissSyncPrompt(false);
         else if (mainWindow.shortcutsHelpOpen) mainWindow.shortcutsHelpOpen = false;
+        else if (mainWindow.accountManagerOpen) mainWindow.accountManagerOpen = false;
         else if (ZaloClient.ui.showUserProfileModal) {
             if (!(profileOverlay.item && (profileOverlay.item as UserProfileModal).cancelEditing())) ZaloClient.closeUserProfile();
         }
@@ -274,7 +277,7 @@ T.ApplicationWindow {
     onClosing: function(close: CloseEvent) {
         if (mainWindow.forceQuit) return;
         mainWindow.recordGeometry();
-        if (Accounts.secondary && !ZaloClient.isLoggedIn && !ZaloClient.isLoggingIn && !mainWindow.inActiveCall) return;
+        if (Accounts.several && !ZaloClient.isLoggedIn && !ZaloClient.isLoggingIn && !mainWindow.inActiveCall) return;
         if (mainWindow.inActiveCall) {
             close.accepted = false;
             mainWindow.minimizeOrHideForCall();
@@ -411,6 +414,7 @@ T.ApplicationWindow {
             objectName: "navigationRail"
             portraitWindow: mainWindow.height > mainWindow.width
             onShortcutsRequested: mainWindow.shortcutsHelpOpen = true
+            onAccountsRequested: mainWindow.accountManagerOpen = true
             onLogoutRequested: {
                 clearMediaOnLogoutCheck.checked = false;
                 logoutConfirmDialog.open();
@@ -570,6 +574,7 @@ T.ApplicationWindow {
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("app.quit")
         onActivated: {
+            Accounts.setOpen(false);
             mainWindow.forceQuit = true;
             Qt.quit();
         }
@@ -819,6 +824,16 @@ T.ApplicationWindow {
     LazyOverlay { active: ZaloClient.ui.showBusinessToolsModal; source: active ? Qt.resolvedUrl("modals/BusinessToolsModal.qml") : "" }
     LazyOverlay { active: ZaloClient.ui.showBankAccountsModal; source: active ? Qt.resolvedUrl("modals/BankAccountsModal.qml") : "" }
     LazyOverlay {
+        id: accountManagerLoader
+        active: mainWindow.accountManagerOpen
+        source: active ? Qt.resolvedUrl("accounts/AccountManager.qml") : ""
+    }
+    Connections {
+        target: accountManagerLoader.item
+        ignoreUnknownSignals: true
+        function onCloseRequested(): void { mainWindow.accountManagerOpen = false; }
+    }
+    LazyOverlay {
         id: shortcutsHelpLoader
         z: 930
         active: mainWindow.shortcutsHelpOpen
@@ -897,6 +912,7 @@ T.ApplicationWindow {
         target: ZaloClient.appLock
         function onLockedChanged(): void {
             if (!ZaloClient.appLock.locked) return;
+            mainWindow.accountManagerOpen = false;
             if (appLinkPopupLoader.item) (appLinkPopupLoader.item as AppLinkPopup).close();
             if (hiddenPinPopupLoader.item) (hiddenPinPopupLoader.item as HiddenPinPopup).close();
             ZaloClient.screenshot.closePreview();
@@ -907,6 +923,28 @@ T.ApplicationWindow {
         z: 3000
         active: ZaloClient.appLock.locked
         source: active ? Qt.resolvedUrl("auth/LockScreen.qml") : ""
+    }
+
+    ZPopup {
+        objectName: "closingOthersPopup"
+        parent: T.Overlay.overlay
+        anchors.centerIn: T.Overlay.overlay
+        visible: Accounts.closingOthers
+        modal: true
+        focus: true
+        closePolicy: T.Popup.NoAutoClose
+        padding: Theme.spacingLarge
+
+        contentItem: RowLayout {
+            spacing: Theme.spacingMedium
+            ZBusyIndicator {}
+            ZText {
+                Layout.maximumWidth: Theme.dp(280)
+                wrapMode: Text.Wrap
+                text: I18n.t("Đang chờ các tài khoản khác đóng để cập nhật…",
+                             "Waiting for the other accounts to close before updating…")
+            }
+        }
     }
 
     ZConfirmDialog {

@@ -6,6 +6,7 @@ import Zalos
 ColumnLayout {
     id: root
     signal picked()
+    signal manageRequested()
     spacing: Theme.dp(2)
 
     Repeater {
@@ -15,7 +16,8 @@ ColumnLayout {
             id: account
             required property string profile
             required property string name
-            required property string avatar
+            required property string picture
+            required property string ringColor
             required property int unread
             required property bool running
             objectName: "accountRow_" + (account.profile === "" ? "main" : account.profile)
@@ -41,10 +43,11 @@ ColumnLayout {
                 anchors.rightMargin: Theme.dp(10)
                 spacing: Theme.dp(10)
 
-                ZAvatar {
-                    size: 32
-                    avatarUrl: account.avatar
+                AccountPicture {
+                    size: Theme.dp(32)
+                    picture: account.picture
                     name: account.name
+                    ringColor: account.ringColor
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -98,6 +101,17 @@ ColumnLayout {
         onTriggered: {
             root.picked();
             Accounts.add();
+        }
+    }
+
+    ZMenuRow {
+        objectName: "accountMenuManage"
+        visible: Accounts.several
+        icon: "group"
+        label: I18n.t("Quản lý tài khoản", "Manage accounts")
+        onTriggered: {
+            root.picked();
+            root.manageRequested();
         }
     }
 }

@@ -514,6 +514,7 @@ private slots:
         TestSupport::waitForUiSettled(window, 300);
         QCOMPARE(window->title(), QStringLiteral("Nola"));
         QVERIFY(!findVisible(window->contentItem(), QStringLiteral("otherAccountsUnread")));
+        QVERIFY(!findVisible(window->contentItem(), QStringLiteral("accountRing")));
 
         AccountProfiles second(directory.path(), QStringLiteral("2"));
         AccountProfiles::s_instance = &accounts;
@@ -521,6 +522,9 @@ private slots:
         second.setUnread(7);
         QTRY_COMPARE(accounts.unreadElsewhere(), 7);
         QTRY_VERIFY(findVisible(window->contentItem(), QStringLiteral("otherAccountsUnread")));
+        QVERIFY(findVisible(window->contentItem(), QStringLiteral("accountRing")));
+        accounts.signedIn(QStringLiteral("u-first"), QStringLiteral("Fixture First"), {});
+        QTRY_COMPARE(window->title(), QStringLiteral("Fixture First - Nola"));
 
         auto* menu = window->findChild<QObject*>("accountMenu");
         QVERIFY(menu != nullptr);
@@ -539,6 +543,150 @@ private slots:
         QVERIFY(add != nullptr);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, add->mapToScene(QPointF(add->width() / 2, add->height() / 2)).toPoint());
         QTRY_COMPARE(started.last(), (QStringList{"--profile", "3"}));
+
+        QTRY_VERIFY(!menu->property("opened").toBool());
+        QMetaObject::invokeMethod(menu, "open");
+        TestSupport::waitForUiSettled(window, 200);
+        auto* manage = findVisible(window->contentItem(), QStringLiteral("accountMenuManage"));
+        QVERIFY(manage != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, manage->mapToScene(QPointF(manage->width() / 2, manage->height() / 2)).toPoint());
+        QTRY_VERIFY(findVisible(window->contentItem(), QStringLiteral("accountManagerCard")));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!findVisible(window->contentItem(), QStringLiteral("accountManagerCard")));
+    }
+
+    void testAccountManagerRenamesAndRemovesAnAccount() {
+        QTemporaryDir directory;
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        AccountProfiles second(directory.path(), QStringLiteral("2"));
+        second.signedIn(QStringLiteral("u-second"), QStringLiteral("Fixture Second"), {});
+        AccountProfiles accounts(directory.path(), QString());
+        accounts.signedIn(QStringLiteral("u-first"), QStringLiteral("Fixture First"), {});
+        client.setLoggedInForTesting(true);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        TestSupport::waitForUiSettled(window, 300);
+        const auto shown = [window](const QString& name) { return findVisible(window->contentItem(), name); };
+        const auto click = [window](QQuickItem* item) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+        };
+        const auto openActions = [&shown, &click, window](const QString& action) {
+            TestSupport::waitForUiSettled(window, 300);
+            QQuickItem* card = shown(QStringLiteral("accountCard_2"));
+            QVERIFY(card != nullptr);
+            click(findVisible(card, QStringLiteral("accountCardMenu")));
+            QTRY_VERIFY(shown(action));
+            TestSupport::waitForUiSettled(window, 200);
+            click(shown(action));
+        };
+
+        QVERIFY(window->setProperty("accountManagerOpen", true));
+        QTRY_VERIFY(shown(QStringLiteral("accountCard_2")));
+        QVERIFY(shown(QStringLiteral("accountCard_main")));
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_account_manager.png");
+
+        openActions(QStringLiteral("accountActionEdit"));
+        if (QTest::currentTestFailed()) return;
+        auto* editor = window->findChild<QObject*>("accountEditDialog");
+        QVERIFY(editor != nullptr);
+        QTRY_VERIFY(editor->property("opened").toBool());
+        TestSupport::waitForUiSettled(window, 200);
+        QVERIFY(shown(QStringLiteral("accountLabelField")));
+        shown(QStringLiteral("accountLabelField"))->setProperty("text", QStringLiteral("Công việc"));
+        click(shown(QStringLiteral("accountColor_#12A594")));
+        QVERIFY(QMetaObject::invokeMethod(editor, "accept"));
+        const auto other = [&accounts](const char* key) {
+            return accounts.others().value(0).toMap().value(QLatin1String(key)).toString();
+        };
+        QCOMPARE(other("name"), QStringLiteral("Công việc"));
+        QCOMPARE(other("ringColor"), QStringLiteral("#12A594"));
+        QTRY_VERIFY(!editor->property("visible").toBool());
+
+        openActions(QStringLiteral("accountActionRemove"));
+        if (QTest::currentTestFailed()) return;
+        auto* confirm = window->findChild<QObject*>("accountRemoveDialog");
+        QVERIFY(confirm != nullptr);
+        QTRY_VERIFY(confirm->property("opened").toBool());
+        QCOMPARE(accounts.removing(), QString());
+
+        const QString temporary = QDir::cleanPath(QDir::tempPath()) + QLatin1Char('/');
+        for (const auto location : {QStandardPaths::AppDataLocation, QStandardPaths::AppLocalDataLocation, QStandardPaths::CacheLocation}) {
+            const QString path = QDir::cleanPath(QStandardPaths::writableLocation(location));
+            QVERIFY2(path.startsWith(temporary, Qt::CaseInsensitive), qPrintable(path));
+        }
+        const QString profiles = QFileInfo(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).path();
+        const QString removed = profiles + QStringLiteral("/Nola-2");
+        QVERIFY(QDir().mkpath(removed));
+        QVERIFY(QMetaObject::invokeMethod(confirm, "accept"));
+        QCOMPARE(accounts.removing(), QStringLiteral("2"));
+        QTRY_VERIFY(!accounts.several());
+        QTRY_VERIFY(shown(QStringLiteral("accountManagerNotice")));
+        QVERIFY(!QDir(removed).exists());
+        QTRY_VERIFY(!shown(QStringLiteral("accountCard_2")));
+
+        SingleInstance running(profiles + QStringLiteral("/Nola-3"));
+        QVERIFY(running.start());
+        auto* waiting = window->findChild<QObject*>("closingOthersPopup");
+        QVERIFY(waiting != nullptr);
+        QVERIFY(!waiting->property("visible").toBool());
+        accounts.closeOthers(30000);
+        QTRY_VERIFY(waiting->property("opened").toBool());
+    }
+
+    void testAccountPickerOpensAnAccountWithoutTheChatClient() {
+        QTemporaryDir directory;
+        AccountProfiles first(directory.path(), QString());
+        first.signedIn(QStringLiteral("u-first"), QStringLiteral("Fixture First"), {});
+        AccountProfiles second(directory.path(), QStringLiteral("2"));
+        second.signedIn(QStringLiteral("u-second"), QStringLiteral("Fixture Second"), {});
+        ThemeManager themeMgr;
+        AccountProfiles picker(directory.path(), QStringLiteral("picker"));
+        QList<QStringList> started;
+        picker.setLauncher([&started](const QStringList& arguments) {
+            started << arguments;
+            return true;
+        });
+        ZaloClient* const previous = std::exchange(ZaloClient::s_instance, nullptr);
+        const auto restore = qScopeGuard([previous] { ZaloClient::s_instance = previous; });
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        engine.setInitialProperties({{QStringLiteral("language"), QStringLiteral("en")}});
+        QObject::disconnect(&engine, &QQmlEngine::quit, nullptr, nullptr);
+        QSignalSpy quit(&engine, &QQmlEngine::quit);
+        engine.loadFromModule("Zalos", "AccountPicker");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_account_picker.png");
+        const auto click = [window](const QString& name) {
+            QQuickItem* item = findVisible(window->contentItem(), name);
+            QVERIFY2(item != nullptr, qPrintable(name));
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+        };
+
+        click(QStringLiteral("pickerAskAtStart"));
+        QVERIFY(picker.pickAtStart());
+        click(QStringLiteral("pickerCard_2"));
+        QCOMPARE(started, (QList<QStringList>{{"--profile", "2"}}));
+        QCOMPARE(quit.size(), 1);
+        QVERIFY(ZaloClient::s_instance == nullptr);
     }
 
     void testSidebarTagPillAndBadgesKeepTheirSize() {

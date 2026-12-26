@@ -9,6 +9,7 @@ Rectangle {
 
     signal shortcutsRequested()
     signal logoutRequested()
+    signal accountsRequested()
     color: ThemeManager.railBackgroundColor
 
     readonly property string currentTab: ZaloClient.currentNavigationTab
@@ -262,6 +263,17 @@ Rectangle {
             Layout.preferredWidth: root.buttonSize
             Layout.preferredHeight: root.buttonSize
             Layout.bottomMargin: Theme.dp(16)
+
+            Rectangle {
+                objectName: "accountRing"
+                visible: Accounts.several
+                anchors.fill: parent
+                anchors.margins: -Theme.dp(1)
+                radius: Theme.avatarCorner(width)
+                color: Accounts.color
+                border.color: Theme.textOnColor
+                border.width: 1
+            }
 
             ZAvatar {
                 anchors.centerIn: parent
@@ -647,6 +659,7 @@ Rectangle {
                 AccountSwitcher {
                     Layout.fillWidth: true
                     onPicked: accountMenu.close()
+                    onManageRequested: root.accountsRequested()
                 }
 
                 ZMenuDivider {}
