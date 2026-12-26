@@ -708,6 +708,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                 merged.isRecalled = true;
                 merged.text = existing.text;
             }
+            if (merged.mentions.isEmpty() && merged.text == existing.text) merged.mentions = existing.mentions;
             if (merged.extra.value(QStringLiteral("animatedUrl")).toString().isEmpty()) {
                 const QString oldAnim = existing.extra.value(QStringLiteral("animatedUrl")).toString();
                 if (!oldAnim.isEmpty()) merged.extra.insert(QStringLiteral("animatedUrl"), oldAnim);

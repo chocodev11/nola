@@ -1,5 +1,6 @@
 #include "test_system_chat_support.h"
 #include "core/network/message_translator.h"
+#include "core/views/chat_controller_views.h"
 
 class MentionRosterStub : public QObject {
     Q_OBJECT
@@ -647,6 +648,34 @@ private slots:
         stub.rows = {QVariantMap{{"id", "u-mention-c"}, {"name", "Lê Đình Ơn"}}};
         composer.setClient(&stub);
         QCOMPARE(uids(QStringLiteral("dinh on")), QStringList{"u-mention-c"});
+    }
+
+    void testSinglePhotoCaptionKeepsItsTags() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setGroupForTesting(QStringLiteral("g-caption"), QStringLiteral("Fixture Caption Group"), QString());
+        client.selectConversation(QStringLiteral("g-caption"), QStringLiteral("Fixture Caption Group"), QString());
+
+        QTemporaryDir dir;
+        QImage image(8, 8, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        const QString path = dir.filePath(QStringLiteral("photo.png"));
+        QVERIFY(image.save(path));
+        const QVariantList mentions{QVariantMap{{"uid", "u-an"}, {"pos", 3}, {"len", 3}}};
+        QVERIFY(client.chatController()->submitComposer(QStringLiteral("  Hi @An"), mentions,
+                                                        {QUrl::fromLocalFile(path).toString()}));
+
+        auto* model = client.messageModel();
+        QTRY_VERIFY(model->rowCount() > 0);
+        const QString id = model->data(model->index(model->rowCount() - 1), Zalos::Core::Models::MessageModel::IdRole).toString();
+        const auto sent = model->message(QStringLiteral("g-caption"), id);
+        QCOMPARE(sent.text, QStringLiteral("Hi @An"));
+        QCOMPARE(sent.mentions.size(), 1);
+        QCOMPARE(sent.mentions.first().uid, QStringLiteral("u-an"));
+        QCOMPARE(sent.mentions.first().pos, 3);
     }
 
     void testComposerMentionQuickAndDraftModels() {

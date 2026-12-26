@@ -32,6 +32,7 @@
 #include <QCryptographicHash>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QJsonDocument>
 #include <QDir>
 #include <QStandardPaths>
 #include "file_name_policy.h"
@@ -115,8 +116,12 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     local.messageType = Zalos::Core::Network::FileNamePolicy::localAttachmentType(ext);
     local.mediaUrl = (isImage || isVideo) ? QUrl::fromLocalFile(path).toString() : QString();
     if (isGif) local.extra.insert(QStringLiteral("animatedUrl"), local.mediaUrl);
-    if (!album.isEmpty()) local.extra.insert(QStringLiteral("groupLayoutId"), album.value("groupLayoutId").toString());
+    if (album.contains("groupLayoutId")) local.extra.insert(QStringLiteral("groupLayoutId"), album.value("groupLayoutId").toString());
     local.text = isImage ? caption.trimmed() : info.fileName();
+    for (const QJsonValue& v : QJsonDocument::fromJson(album.value("mentionInfo").toString().toUtf8()).array()) {
+        const QJsonObject mention = v.toObject();
+        local.mentions.append({mention.value("uid").toString(), mention.value("pos").toInt(), mention.value("len").toInt()});
+    }
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, isImage ? L("[Hình ảnh]", "[Photo]") : (isVideo ? L("[Video] ", "[Video] ") + info.fileName() : L("[Tệp] ", "[File] ") + info.fileName()),
                                        L("Bạn: ", "You: "), local.ts, false);
