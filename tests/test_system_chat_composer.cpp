@@ -666,6 +666,40 @@ private slots:
         QCOMPARE(uids(QStringLiteral("dinh on")), QStringList{"u-mention-c"});
     }
 
+    void testUnsentFilesKeepTheMessageBox() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setGroupForTesting(QStringLiteral("g-keep"), QStringLiteral("Fixture Keep Group"), QString());
+        client.selectConversation(QStringLiteral("g-keep"), QStringLiteral("Fixture Keep Group"), QString());
+        QTemporaryDir dir;
+        QImage image(8, 8, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(dir.filePath(QStringLiteral("one.png"))));
+        const QString one = QUrl::fromLocalFile(dir.filePath(QStringLiteral("one.png"))).toString();
+        const QString gone = QUrl::fromLocalFile(dir.filePath(QStringLiteral("gone.png"))).toString();
+
+        client.setDraft(QStringLiteral("g-keep"), QStringLiteral("hello"));
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        const auto refused = [&](const QStringList& urls) {
+            notices.clear();
+            const bool sent = client.chatController()->submitComposer(QStringLiteral("hello"), {}, urls);
+            return !sent && notices.count() == 1 && client.draftFor(QStringLiteral("g-keep")) == QStringLiteral("hello")
+                   && client.messageModel()->threadSize(QStringLiteral("g-keep")) == 0;
+        };
+
+        client.setLoggedInForTesting(false);
+        QVERIFY(refused({one}));
+        client.setLoggedInForTesting(true);
+        QVERIFY(refused({gone}));
+        QVERIFY(refused({one, gone}));
+
+        QVERIFY(client.chatController()->submitComposer(QStringLiteral("hello"), {}, {one}));
+        QVERIFY(client.draftFor(QStringLiteral("g-keep")).isEmpty());
+        QCOMPARE(client.messageModel()->threadSize(QStringLiteral("g-keep")), 1);
+    }
+
     void testSinglePhotoCaptionKeepsItsTags() {
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
         ZaloClient client;

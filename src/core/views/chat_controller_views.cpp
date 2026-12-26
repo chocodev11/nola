@@ -14,6 +14,7 @@ bool ChatController::submitComposer(const QString& text, const QVariantList& men
     composer->flushPreedit();
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty() && attachmentUrls.isEmpty()) return false;
+    if (!attachmentUrls.isEmpty() && !m_client->canSendFiles(attachmentUrls)) return false;
     const QVariantList styles = composer->styles();
     if (attachmentUrls.isEmpty()) {
         if (!m_client->sendComposedMessage(text, mentions, styles)) return false;
