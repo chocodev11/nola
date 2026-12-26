@@ -1,9 +1,41 @@
 # Changelog
 
-All notable changes to **Zalos** will be documented in this file.
+All notable changes to **Nola** are documented in this file. Everything up to 1.7.1 comes from
+[Zalos](https://github.com/cpfriend1721994/zalos), the project Nola was forked from.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [1.8.0] - 2026-12-26
+
+First public release of Nola. Everything below is new compared with Zalos 1.7.1.
+
+### Added
+
+- **Windows version:** an installer and a portable zip for Windows 10 and 11. Tray icon with unread badge, Windows notifications, native file dialogs, printing, screenshots on every monitor, snap layouts and start with Windows. Voice and video calls are not available on Windows yet.
+- **Daybreak look:** the new default theme, light or dark, with a new font. Corners, avatar shape, chat list spacing and width, and message text size can be changed in Settings. The classic themes are still there.
+- **Encrypted backup to your own storage:** messages and saved media are encrypted on your computer and then uploaded to an S3-compatible bucket you own. See [docs/BACKUP.md](docs/BACKUP.md).
+- **Play videos in the chat:** a video now plays inside the conversation, with seek and volume. Open it full screen and it continues from the same position.
+- **Send to many people:** send one message to chosen existing chats, at most 100, one after another, with a confirmation and a stop button.
+- **Combine label filters** in the chat list.
+- **Translate photo captions and link messages**, not only text.
+- **Shrink saved videos:** optional and off by default. Needs your own `ffmpeg`, and keeps the original when quality would drop.
+- **Account warning:** the app explains before the first sign-in that Zalo may lock accounts that use unofficial clients.
+
+### Changed
+
+- Opening a chat, its pictures and Settings happens in one step instead of piece by piece.
+- Equal photos, videos and voice messages share their disk space, and saved JPEG photos are about 13% smaller without losing a pixel.
+- Nola has its own identity, settings and message store. It installs next to Zalos and shares nothing with it.
+- The upstream update check is off. New versions are published on the [release page](https://github.com/chocodev11/nola/releases).
+
+### Fixed
+
+- Files and group videos on Zalo's newer hosts download again.
+- Pinning or muting a chat no longer scrolls the chat list.
+- Fixes taken from Zalos up to 1.7.2 are listed in [UPSTREAM.md](UPSTREAM.md).
 
 ---
 

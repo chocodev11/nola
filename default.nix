@@ -2,7 +2,7 @@
 
 pkgs.stdenv.mkDerivation rec {
   pname = "nola";
-  version = "1.7.1";
+  version = "1.8.0";
 
   src = pkgs.lib.cleanSourceWith {
     src = pkgs.lib.fileset.toSource {

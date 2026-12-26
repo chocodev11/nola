@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           nola
-Version:        1.7.1
+Version:        1.8.0
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-3.0
@@ -98,5 +98,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/TwemojiMozilla-CC-BY-4.0.txt
 
 %changelog
+* Sat Dec 26 2026 Nola Contributors <noreply@nola.invalid> - 1.8.0-1
+- First public release.
+
 * Thu Dec 24 2026 Nola Contributors <noreply@nola.invalid> - 1.7.1-1
 - First build of the fork, based on Zalos 1.7.1.

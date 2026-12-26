@@ -16,7 +16,7 @@ assignees: ''
 What went wrong, in one or two sentences.
 
 **Environment**
-- Nola version: run `nola --version` [e.g. 1.7.1]
+- Nola version: run `nola --version` [e.g. 1.8.0]
 - Package type: AppImage / `.deb` / `.rpm` / Arch / built from source
 - OS and version: e.g. Ubuntu 24.04, Fedora 43, Windows 11
 - Desktop environment and display server, on Linux: e.g. GNOME 48 on Wayland
