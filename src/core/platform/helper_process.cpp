@@ -93,6 +93,18 @@ void HelperProcess::stop() {
     }
 }
 
+void HelperProcess::kill() { m_process.kill(); }
+
+void HelperProcess::retire() {
+    disconnect();
+    if (m_process.state() == QProcess::NotRunning) {
+        deleteLater();
+        return;
+    }
+    connect(&m_process, &QProcess::finished, this, &QObject::deleteLater);
+    m_process.closeWriteChannel();
+}
+
 void HelperProcess::setProgramForTesting(const QString& program) { g_program = program; }
 
 void HelperProcess::readFrames() {
