@@ -140,8 +140,10 @@ ColumnLayout {
         visible: ZaloClient.updates.updatesEnabled
         title: I18n.t("Tự động kiểm tra cập nhật", "Check for updates automatically")
         subtitle: ZaloClient.updates.lastUpdateCheckText
+        locked: Policy.isLocked("UpdatesDisabled")
         ZComboBox {
             id: updateFreqBox
+            enabled: !Policy.isLocked("UpdatesDisabled")
             readonly property list<int> hours: [0, 1, 24, 168]
             readonly property list<var> labels: [I18n.t("Tắt", "Off"), I18n.t("Mỗi lần mở Nola", "Every launch"),
                     I18n.t("Hằng ngày", "Daily"), I18n.t("Hằng tuần", "Weekly")]
@@ -157,6 +159,7 @@ ColumnLayout {
         title: I18n.t("Tự động tải và cài bản mới", "Download and install updates automatically")
         subtitle: I18n.t("Tự tải, kiểm tra và cài đặt khi có bản mới",
                          "Automatically download, verify, and install new releases")
+        locked: Policy.isLocked("UpdatesDisabled")
         checked: ZaloClient.updates.autoInstallUpdates
         onToggled: function(value: bool): void { ZaloClient.updates.setAutoInstallUpdates(value); }
     }
@@ -294,6 +297,14 @@ ColumnLayout {
             text: I18n.t("Dự án gốc Zalos", "Original Zalos project")
             onClicked: ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos")
         }
+
+        ZButton {
+            objectName: "exportDiagnosticsButton"
+            variant: "secondary"
+            iconName: "download"
+            text: I18n.t("Xuất gói chẩn đoán", "Export diagnostics")
+            onClicked: diagnosticsDialog.start()
+        }
     }
 
     RiskNoticeText {
@@ -301,5 +312,9 @@ ColumnLayout {
         objectName: "aboutRiskNoticeText"
         visible: false
         Layout.fillWidth: true
+    }
+
+    SettingsDiagnosticsDialog {
+        id: diagnosticsDialog
     }
 }

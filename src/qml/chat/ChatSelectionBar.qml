@@ -33,6 +33,7 @@ Rectangle {
         }
         ZIconButton {
             objectName: "selectionCopyButton"
+            visible: Policy.allows("CopyTextAllowed")
             enabled: selectionBar.selectedCount > 0
             iconName: "copy"
             tooltip: I18n.t("Sao chép", "Copy")

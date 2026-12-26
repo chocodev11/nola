@@ -36,6 +36,7 @@
 #include "platform/avatar_image_provider.h"
 #include "platform/desktop_notifications.h"
 #include "platform/file_picker.h"
+#include "platform/notification_rules.h"
 #include "platform/render_profile.h"
 #include "platform/screenshot_service.h"
 #include "platform/shortcut_map.h"
@@ -409,7 +410,13 @@ void ZaloClient::wireServices() {
         for (const Models::MessagePiece& piece : Models::MessageSplitter::split(text.trimmed(), {}, {})) parts << piece.text;
         sendPlainChain(convId, isGroup, parts, std::move(done));
     });
+    m_scheduler->setNameResolver([this](const QString& convId) { return m_conversationModel->conversation(convId).name; });
     connect(m_scheduler, &MessageScheduler::changed, this, &ZaloClient::scheduledMessagesChanged);
+    connect(m_scheduler, &MessageScheduler::missed, this, [this](int count) {
+        emit notice(L("%1 tin hẹn giờ đã quá giờ khi Nola chưa chạy nên chưa gửi. Mở \"Tin đã hẹn\" để gửi hoặc sửa.",
+                      "%1 scheduled messages came due while Nola wasn't running and weren't sent. Open \"Scheduled messages\" to send or edit them.")
+                        .arg(count));
+    });
     connect(m_scheduler, &MessageScheduler::sendFailed, this, [this](const QString& error) {
         failNotice("Tin nhắn hẹn giờ chưa gửi được: ", "A scheduled message failed: ", error);
     });
@@ -519,7 +526,7 @@ void ZaloClient::wireSocialServices() {
     }
     m_composer = new Models::RichComposer(this);
     connect(m_composer, &Models::RichComposer::limitExceeded, this, &ZaloClient::noticeTextTooLong);
-    m_chatController = new Views::ChatController(this);
+    m_chatController = new Views::ChatController(this, m_scheduler);
     {
         Broadcast::Hooks hooks{baseHooks()};
         hooks.sendText = [this](const QString& convId, const QString& text, Broadcast::Done done) {
@@ -807,8 +814,11 @@ void ZaloClient::wireMediaAndCalls(ZaloSession* session) {
         const QString prevPhase = m_lastCallPhase;
         m_lastCallPhase = phase;
         if (phase == "incoming") {
-            m_sound->play("ringtone", m_selectedRingtone, true);
-            if (prevPhase != "incoming" && !m_windowVisible) emit windowActivationRequested(QString());
+            if (Platform::NotificationRules::instance()->allows(Platform::NotificationRules::Kind::Call,
+                                                               m_calls->peerUid())) {
+                m_sound->play("ringtone", m_selectedRingtone, true);
+                if (prevPhase != "incoming" && !m_windowVisible) emit windowActivationRequested(QString());
+            }
         } else if (phase == "outgoing") {
             m_sound->play("ringback", m_selectedRingback, true);
         } else {
@@ -1511,6 +1521,7 @@ void ZaloClient::logout(bool clearMedia) {
         m_offlineStore->recordRecall(m_pendingRecallConvId, m_pendingRecallId, QStringLiteral("undo"), m_myUid,
                                      L("Tin nhắn đã được thu hồi", "Message recalled"), 0);
     }
+    m_chatController->delay()->keepAsDrafts();
     commitPendingRecall();
     ++m_accountLoadGen;
     ++m_logoutGen;

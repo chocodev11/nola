@@ -1,5 +1,7 @@
 #include "app_settings.h"
 
+#include "policy.h"
+
 #include <QSettings>
 
 namespace Zalos::Core::Platform::AppSettings {
@@ -39,6 +41,8 @@ QStringList Scope::childKeys() const {
 }
 
 QVariant value(const QString& key, const QVariant& fallback) {
+    const QVariant forced = Policy::forcedSetting(key);
+    if (forced.isValid()) return forced;
     QSettings settings;
     return settings.value(key, fallback);
 }
@@ -49,8 +53,7 @@ void setValue(const QString& key, const QVariant& value) {
 }
 
 QString readString(const QString& key, const QString& fallback) {
-    QSettings settings;
-    return settings.value(key, fallback).toString();
+    return value(key, fallback).toString();
 }
 
 void writeString(const QString& key, const QString& value) {
@@ -59,8 +62,7 @@ void writeString(const QString& key, const QString& value) {
 }
 
 bool readBool(const QString& key, bool fallback) {
-    QSettings settings;
-    return settings.value(key, fallback).toBool();
+    return value(key, fallback).toBool();
 }
 
 void writeBool(const QString& key, bool value) {
@@ -69,8 +71,7 @@ void writeBool(const QString& key, bool value) {
 }
 
 int readInt(const QString& key, int fallback) {
-    QSettings settings;
-    return settings.value(key, fallback).toInt();
+    return value(key, fallback).toInt();
 }
 
 void writeInt(const QString& key, int value) {

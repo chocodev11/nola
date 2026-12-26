@@ -13,6 +13,9 @@
 #include "models/message_search_model.h"
 #include "models/rich_composer.h"
 #include "platform/app_lock.h"
+#include "platform/policy.h"
+#include "platform/notification_rules.h"
+#include "platform/diagnostics.h"
 #include "platform/shortcut_map.h"
 #include "platform/storage_manager.h"
 #include "network/bank_directory.h"
@@ -170,6 +173,39 @@ struct CloudBackupSingleton {
 public:
     static Zalos::Core::Backup::BackupEngine* create(QQmlEngine*, QJSEngine*) {
         return existingInstance<Zalos::Core::Backup::BackupEngine>();
+    }
+};
+
+struct PolicySingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::Policy)
+    QML_NAMED_ELEMENT(Policy)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::Policy* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::Policy>();
+    }
+};
+
+struct NotificationRulesSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::NotificationRules)
+    QML_NAMED_ELEMENT(NotificationRules)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::NotificationRules* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::NotificationRules>();
+    }
+};
+
+struct DiagnosticsSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::Diagnostics)
+    QML_NAMED_ELEMENT(Diagnostics)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::Diagnostics* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::Diagnostics>();
     }
 };
 
@@ -782,6 +818,18 @@ struct RichComposerForeign {
 struct ChatControllerForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ChatController)
+    QML_ANONYMOUS
+};
+
+struct MessageSchedulerForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Network::MessageScheduler)
+    QML_ANONYMOUS
+};
+
+struct SendDelayForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Network::SendDelay)
     QML_ANONYMOUS
 };
 

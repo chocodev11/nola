@@ -7,13 +7,15 @@ Item {
 
     property bool hasDraft: false
     signal sendRequested()
+    signal scheduleRequested(Item anchor)
 
-    implicitWidth: Theme.dp(30)
+    implicitWidth: buttons.hasDraft ? Theme.dp(44) : Theme.dp(30)
     implicitHeight: Theme.dp(30)
 
     Rectangle {
         id: likeButton
-        anchors.fill: parent
+        width: Theme.dp(30)
+        height: Theme.dp(30)
         visible: !buttons.hasDraft
         radius: Theme.dp(15)
         color: "transparent"
@@ -34,7 +36,11 @@ Item {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             hoverEnabled: true
-            onClicked: ZaloClient.sendMessage(ZaloClient.defaultReactionEmoji)
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: function(mouse: MouseEvent): void {
+                if (mouse.button === Qt.RightButton) buttons.scheduleRequested(buttons);
+                else ZaloClient.sendMessage(ZaloClient.defaultReactionEmoji);
+            }
             ZTip {
                 shown: likeMouse.containsMouse
                 openDelay: 350
@@ -45,7 +51,8 @@ Item {
 
     Rectangle {
         id: sendButton
-        anchors.fill: parent
+        width: Theme.dp(30)
+        height: Theme.dp(30)
         visible: buttons.hasDraft
         radius: Theme.dp(15)
         color: "transparent"
@@ -64,11 +71,49 @@ Item {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             hoverEnabled: true
-            onClicked: buttons.sendRequested()
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: function(mouse: MouseEvent): void {
+                if (mouse.button === Qt.RightButton) buttons.scheduleRequested(buttons);
+                else buttons.sendRequested();
+            }
             ZTip {
                 shown: sendMouse.containsMouse
                 openDelay: 350
                 text: I18n.t("Gửi tin nhắn", "Send message") + "\n" + ZaloClient.composerSendHint
+            }
+        }
+    }
+
+    Rectangle {
+        id: laterButton
+        objectName: "sendLaterButton"
+        visible: buttons.hasDraft
+        anchors.right: parent.right
+        width: Theme.dp(14)
+        height: Theme.dp(30)
+        radius: Theme.radiusSmall
+        color: laterMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+        Accessible.role: Accessible.Button
+        Accessible.name: I18n.t("Gửi sau…", "Send later…")
+        Accessible.onPressAction: buttons.scheduleRequested(buttons)
+
+        ZIcon {
+            anchors.centerIn: parent
+            name: "chevron_down"
+            size: 12
+            color: ThemeManager.secondaryTextColor
+        }
+
+        MouseArea {
+            id: laterMouse
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            hoverEnabled: true
+            onClicked: buttons.scheduleRequested(buttons)
+            ZTip {
+                shown: laterMouse.containsMouse
+                openDelay: 350
+                text: I18n.t("Gửi sau…", "Send later…")
             }
         }
     }

@@ -174,7 +174,7 @@ ZPopup {
                 onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
                 HoverHandler { cursorShape: pinDetailText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
                 readOnly: true
-                selectByMouse: true
+                selectByMouse: Policy.allows("CopyTextAllowed")
                 persistentSelection: true
                 wrapMode: TextEdit.Wrap
                 font.family: Theme.fontFamily
@@ -235,7 +235,7 @@ ZPopup {
                 }
             }
             ZButton {
-                visible: pinDetailPopup.fullText !== ""
+                visible: pinDetailPopup.fullText !== "" && Policy.allows("CopyTextAllowed")
                 variant: "primary"
                 text: pinDetailText.selectedText !== "" ? I18n.t("Sao chép đoạn chọn", "Copy selection")
                                                              : I18n.t("Sao chép", "Copy")

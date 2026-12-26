@@ -8,6 +8,7 @@ Rectangle {
     property string title: ""
     property string subtitle: ""
     property string iconName: ""
+    property bool locked: false
     default property alias trailing: trailingSlot.data
 
     Layout.fillWidth: true
@@ -59,6 +60,10 @@ Rectangle {
                 color: ThemeManager.secondaryTextColor
                 wrapMode: Text.WordWrap
                 elide: Text.ElideMiddle
+            }
+            SettingsPolicyNote {
+                Layout.fillWidth: true
+                visible: settingRow.locked
             }
         }
 

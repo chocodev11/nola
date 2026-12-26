@@ -199,7 +199,7 @@ ZPopupMenu {
             onTriggered: { ZaloClient.setReplyTarget(messageMenu.msgId); messageMenu.close(); messageMenu.input.forceActiveFocus(); }
         }
         ZMenuRow {
-            visible: messageMenu.canCopy && messageMenu.messageText !== ""
+            visible: messageMenu.canCopy && messageMenu.messageText !== "" && Policy.allows("CopyTextAllowed")
             icon: "copy"
             label: I18n.t("Sao chép", "Copy")
             onTriggered: { ZaloClient.copyText(messageMenu.messageText); messageMenu.close(); }

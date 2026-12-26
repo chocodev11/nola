@@ -205,6 +205,7 @@ signals:
 class ScheduledMessageView : public MapView {
     Q_OBJECT
     Q_PROPERTY(QString messageId READ messageId NOTIFY changed FINAL)
+    Q_PROPERTY(QString name READ name NOTIFY changed FINAL)
     Q_PROPERTY(QString text READ text NOTIFY changed FINAL)
     Q_PROPERTY(QString sendState READ sendState NOTIFY changed FINAL)
     Q_PROPERTY(qreal sendAt READ sendAt NOTIFY changed FINAL)
@@ -214,6 +215,7 @@ public:
         connect(this, &MapView::sourceChanged, this, &ScheduledMessageView::changed);
     }
     QString messageId() const { return str("id"); }
+    QString name() const { return str("name"); }
     QString text() const { return str("text"); }
     QString sendState() const { return str("state"); }
     qreal sendAt() const { return num("sendAt"); }

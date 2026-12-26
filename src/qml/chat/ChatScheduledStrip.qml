@@ -6,6 +6,7 @@ import Zalos
 ZSurface {
     border.width: 0
     id: scheduledStrip
+    signal listRequested()
     implicitHeight: schedCol.implicitHeight + 12
     ColumnLayout {
         id: schedCol
@@ -24,13 +25,14 @@ ZSurface {
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: 8
-                ZIcon { name: "reminder"; size: 14; color: schedView.sendState === "failed" ? Theme.badgeRed : Theme.zaloBlue }
+                ZIcon { name: "reminder"; size: 14; color: schedView.sendState === "failed" || schedView.sendState === "missed" ? Theme.badgeRed : Theme.zaloBlue }
                 ZText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSmall
                     font.weight: Font.Normal
                     text: (schedView.sendState === "failed" ? I18n.t("Gửi lỗi · ", "Failed · ")
+                           : schedView.sendState === "missed" ? I18n.t("Lỡ giờ · ", "Missed · ")
                            : schedView.sendState === "sending" ? I18n.t("Đang gửi · ", "Sending · ") : "")
                           + TextUtils.formatLocalTime(schedView.sendAt, "HH:mm dd/MM") + " — " + schedView.text
                 }
@@ -46,6 +48,18 @@ ZSurface {
                         onClicked: ZaloClient.cancelScheduledMessage(schedView.messageId)
                     }
                 }
+            }
+        }
+        ZText {
+            id: allScheduled
+            objectName: "scheduledStripList"
+            text: I18n.t("Xem tất cả tin đã hẹn", "See all scheduled messages")
+            font.pixelSize: Theme.fontSmall
+            color: Theme.zaloBlue
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: scheduledStrip.listRequested()
             }
         }
     }

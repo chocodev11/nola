@@ -16,6 +16,7 @@ class AppLock : public QObject {
     Q_PROPERTY(bool locked READ locked NOTIFY lockedChanged FINAL)
     Q_PROPERTY(int autoLockMinutes READ autoLockMinutes WRITE setAutoLockMinutes NOTIFY autoLockChanged FINAL)
     Q_PROPERTY(int retryAfterSeconds READ retryAfterSeconds NOTIFY retryChanged FINAL)
+    Q_PROPERTY(bool required READ required CONSTANT FINAL)
 
 public:
     static constexpr int kIterations = 120000;
@@ -28,6 +29,7 @@ public:
 
     bool hasPasscode() const { return !m_hash.isEmpty(); }
     bool locked() const { return m_locked; }
+    bool required() const;
     int autoLockMinutes() const { return m_autoLockMinutes; }
     void setAutoLockMinutes(int minutes);
     int retryAfterSeconds() const;

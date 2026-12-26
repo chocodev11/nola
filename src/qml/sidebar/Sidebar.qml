@@ -413,6 +413,7 @@ Rectangle {
                             ZMenuDivider {}
                             ZMenuRow {
                                 objectName: "broadcastRow"
+                                visible: Policy.allows("MassSendAllowed")
                                 icon: "send"
                                 label: I18n.t("Gửi cho nhiều người", "Send to many")
                                 onTriggered: { friendMenu.close(); ZaloClient.broadcast.openFor(); }

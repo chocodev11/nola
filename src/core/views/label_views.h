@@ -103,6 +103,7 @@ class ConversationMenuState : public QObject {
     Q_PROPERTY(bool muted READ muted NOTIFY changed FINAL)
     Q_PROPERTY(bool unread READ unread NOTIFY changed FINAL)
     Q_PROPERTY(int labelId READ labelId NOTIFY changed FINAL)
+    Q_PROPERTY(bool isGroup READ isGroup NOTIFY changed FINAL)
 
 public:
     explicit ConversationMenuState(QObject* parent = nullptr);
@@ -111,6 +112,7 @@ public:
     bool muted() const { return m_muted; }
     bool unread() const { return m_unread; }
     int labelId() const { return m_labelId; }
+    bool isGroup() const { return m_isGroup; }
 
 signals:
     void changed();
@@ -120,6 +122,7 @@ private:
     bool m_muted{false};
     bool m_unread{false};
     int m_labelId{0};
+    bool m_isGroup{false};
 };
 
 class ConversationBulkState : public QObject {

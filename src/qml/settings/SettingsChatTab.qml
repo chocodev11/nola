@@ -527,6 +527,33 @@ ColumnLayout {
                 onChosen: ZaloClient.sendKey = "ctrlEnter"
             }
         }
+
+        SettingsPlainRow {
+            id: sendDelayRow
+            objectName: "sendDelayRow"
+            Layout.leftMargin: Theme.dp(16)
+            Layout.rightMargin: Theme.dp(16)
+            Layout.topMargin: Theme.dp(8)
+            Layout.bottomMargin: Theme.dp(8)
+            title: I18n.t("Hoãn gửi để hoàn tác", "Undo send")
+            hint: I18n.t("Tin nhắn chờ vài giây rồi mới gửi đi, bạn kịp bấm Hoàn tác",
+                         "Messages wait a few seconds before they're sent, so you can undo")
+
+            readonly property real optionWidth: Math.min(Theme.dp(72), (sendDelayRow.width - Theme.dp(36)) / 4)
+            readonly property list<int> delays: [0, 5, 10, 30]
+
+            Repeater {
+                model: sendDelayRow.delays
+                delegate: SettingsSegmentedOption {
+                    required property int modelData
+                    objectName: "sendDelayOption" + modelData
+                    width: sendDelayRow.optionWidth
+                    label: modelData === 0 ? I18n.t("Tắt", "Off") : I18n.t("%1 giây", "%1 s").arg(modelData)
+                    selected: ZaloClient.chatController.delay.seconds === modelData
+                    onChosen: ZaloClient.chatController.delay.seconds = modelData
+                }
+            }
+        }
     }
 
     SettingsGroupCard {

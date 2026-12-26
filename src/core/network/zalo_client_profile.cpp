@@ -12,6 +12,7 @@
 #include "offline/media_archive.h"
 #include "platform/app_lock.h"
 #include "platform/desktop_notifications.h"
+#include "platform/notification_rules.h"
 #include "platform/screenshot_service.h"
 #include "platform/storage_manager.h"
 #include "platform/system_tray.h"
@@ -1591,8 +1592,10 @@ QVariantMap ZaloClient::parseBinNetPayload(const QByteArray& payload) {
 }
 
 void ZaloClient::notifyIncomingCallDbus(const QString& callerName) {
+    const Platform::NotificationRules* rules = Platform::NotificationRules::instance();
+    if (!rules->allows(Platform::NotificationRules::Kind::Call, m_calls->peerUid())) return;
     Platform::DesktopNotifications::Request request;
-    request.title = m_antiPeeking || m_appLock->locked() ? L("Cuộc gọi đến", "Incoming call")
+    request.title = m_antiPeeking || m_appLock->locked() || !rules->preview() ? L("Cuộc gọi đến", "Incoming call")
                                   : L("Cuộc gọi đến từ %1", "Incoming call from %1").arg(callerName);
     request.body = L("Đang đổ chuông...", "Ringing...");
     request.icon = QStringLiteral("call-start");

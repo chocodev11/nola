@@ -150,6 +150,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/memory_tuning.cpp
     src/core/network/message_scheduler.h
     src/core/network/message_scheduler.cpp
+    src/core/network/send_delay.h
+    src/core/network/send_delay.cpp
     src/core/media/voice_recorder.h
     src/core/media/voice_recorder.cpp
     src/core/media/voice_playback.h
@@ -182,6 +184,12 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/storage_manager.cpp
     src/core/platform/app_settings.h
     src/core/platform/app_settings.cpp
+    src/core/platform/policy.h
+    src/core/platform/policy.cpp
+    src/core/platform/notification_rules.h
+    src/core/platform/notification_rules.cpp
+    src/core/platform/diagnostics.h
+    src/core/platform/diagnostics.cpp
     src/core/platform/window_frame.h
     src/core/platform/window_frame.cpp
     src/core/network/error_catalog.h
@@ -678,6 +686,9 @@ qt_add_qml_module(zalos_app
         src/qml/chat/ChatReactionStrip.qml
         src/qml/chat/ChatReplyBar.qml
         src/qml/chat/ChatScheduledStrip.qml
+        src/qml/chat/ChatPendingSends.qml
+        src/qml/chat/ChatScheduleMenu.qml
+        src/qml/chat/ScheduledListDialog.qml
         src/qml/chat/ChatSelectionBar.qml
         src/qml/chat/ChatTypingPill.qml
         src/qml/chat/ComposerBankChips.qml
@@ -737,6 +748,10 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsTileFlow.qml
         src/qml/settings/SettingsRow.qml
         src/qml/settings/SettingsToggleRow.qml
+        src/qml/settings/SettingsPolicyNote.qml
+        src/qml/settings/SettingsQuietSection.qml
+        src/qml/settings/SettingsQuietChatsDialog.qml
+        src/qml/settings/SettingsDiagnosticsDialog.qml
         src/qml/settings/SettingsCustomizeSection.qml
         src/qml/settings/SettingsGroupCard.qml
         src/qml/settings/SettingsSegmentedOption.qml
@@ -1072,6 +1087,7 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_media_slim APP_DEFINES LIBS zalos_app)
     zalos_add_unit_test(test_helper_process LIBS zalos_app)
     zalos_add_unit_test(test_pdf APP_DEFINES LIBS zalos_app)
+    zalos_add_unit_test(test_office APP_DEFINES LIBS zalos_app)
     if(NOT APPLE)
         zalos_add_unit_test(test_update APP_DEFINES INCLUDE_DIRS tests LIBS zalos_app)
     endif()

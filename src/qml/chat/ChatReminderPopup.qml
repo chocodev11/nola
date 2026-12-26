@@ -8,7 +8,11 @@ ZPopup {
     id: reminderPopup
     required property Item host
     required property ZTextArea input
-    onAboutToShow: scheduleContentInput.text = reminderPopup.input.text
+    property string editingId: ""
+    property real tonightMs: 0
+
+    signal listRequested()
+
     margins: Theme.dp(8)
     width: Math.min(Theme.dp(320), reminderPopup.host.width - Theme.dp(24))
     height: Math.min(reminderCol.implicitHeight + Theme.dp(24), Math.max(Theme.dp(180), reminderPopup.host.height - Theme.dp(40)))
@@ -22,7 +26,35 @@ ZPopup {
         radius: Theme.radiusMedium
     }
 
+    function openNew(): void {
+        reminderPopup.editingId = "";
+        scheduleContentInput.text = reminderPopup.input.text;
+        dateInput.text = TextUtils.formatLocalTime(ZaloClient.chatController.scheduler.presetMs("tomorrow"), "dd/MM/yyyy");
+        timeInput.text = "08:00";
+        reminderPopup.present();
+    }
+
+    function openEdit(entryId: string, body: string, sendAt: real): void {
+        reminderPopup.editingId = entryId;
+        scheduleContentInput.text = body;
+        dateInput.text = TextUtils.formatLocalTime(sendAt, "dd/MM/yyyy");
+        timeInput.text = TextUtils.formatLocalTime(sendAt, "HH:mm");
+        reminderPopup.present();
+    }
+
+    function present(): void {
+        reminderPopup.tonightMs = ZaloClient.chatController.scheduler.presetMs("tonight");
+        reminderPopup.open();
+    }
+
     function schedule(atMs: real): void {
+        if (reminderPopup.editingId !== "") {
+            if (ZaloClient.chatController.scheduler.update(reminderPopup.editingId, scheduleContentInput.text, atMs))
+                reminderPopup.close();
+            else
+                ZaloClient.showNotice(I18n.t("Hãy nhập nội dung và chọn thời điểm ở tương lai.", "Enter a message and pick a time in the future."));
+            return;
+        }
         if (ZaloClient.scheduleMessage(scheduleContentInput.text, atMs)) {
             if (scheduleContentInput.text === reminderPopup.input.text) reminderPopup.input.text = "";
             scheduleContentInput.text = "";
@@ -30,12 +62,23 @@ ZPopup {
         }
     }
 
+    function scheduleExact(): void {
+        const atMs = ZaloClient.chatController.scheduler.parseMs(dateInput.text, timeInput.text);
+        if (atMs === 0) {
+            ZaloClient.showNotice(I18n.t("Ngày hoặc giờ chưa đúng. Ví dụ: 25/12/2026 và 08:30.",
+                                         "Check the date and time, for example 25/12/2026 and 08:30."));
+            return;
+        }
+        reminderPopup.schedule(atMs);
+    }
+
     ListModel {
         id: schedPresets
-        ListElement { vi: "Sau 15 phút"; en: "In 15 minutes"; offset: 900000; hour: -1 }
-        ListElement { vi: "Sau 1 giờ"; en: "In 1 hour"; offset: 3600000; hour: -1 }
-        ListElement { vi: "18:00"; en: "6:00 PM"; offset: 0; hour: 18 }
-        ListElement { vi: "08:00 sáng"; en: "8:00 AM"; offset: 0; hour: 8 }
+        ListElement { vi: "Sau 15 phút"; en: "In 15 minutes"; offset: 900000; preset: "" }
+        ListElement { vi: "Sau 1 giờ"; en: "In 1 hour"; offset: 3600000; preset: "" }
+        ListElement { vi: "Tối nay 20:00"; en: "Tonight 20:00"; offset: 0; preset: "tonight" }
+        ListElement { vi: "Sáng mai 08:00"; en: "Tomorrow 08:00"; offset: 0; preset: "tomorrow" }
+        ListElement { vi: "Sáng thứ Hai 08:00"; en: "Monday 08:00"; offset: 0; preset: "monday" }
     }
 
     contentItem: Flickable {
@@ -51,23 +94,34 @@ ZPopup {
             spacing: 8
 
         ZText {
-            text: I18n.t("Hẹn giờ gửi tin nhắn", "Schedule message")
+            text: reminderPopup.editingId !== "" ? I18n.t("Sửa tin đã hẹn", "Edit scheduled message")
+                                                 : I18n.t("Hẹn giờ gửi tin nhắn", "Schedule message")
             font.weight: Font.DemiBold
         }
 
-        ZTextField {
-            id: scheduleContentInput
+        Rectangle {
             Layout.fillWidth: true
-            placeholderText: I18n.t("Nội dung tin nhắn...", "Message...")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSmall
-            color: ThemeManager.textColor
-            placeholderTextColor: ThemeManager.secondaryTextColor
-            background: Rectangle {
-                color: ThemeManager.inputFillColor
-                border.color: scheduleContentInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
-                border.width: 1
-                radius: Theme.corner(4)
+            implicitHeight: Math.min(scheduleContentInput.implicitHeight, Theme.dp(120))
+            color: ThemeManager.inputFillColor
+            border.color: scheduleContentInput.activeFocus ? Theme.zaloBlue : ThemeManager.borderColor
+            border.width: 1
+            radius: Theme.corner(4)
+
+            Flickable {
+                anchors.fill: parent
+                contentWidth: width
+                contentHeight: scheduleContentInput.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                ZTextArea {
+                    id: scheduleContentInput
+                    objectName: "scheduleContent"
+                    width: parent.width
+                    padding: Theme.dp(8)
+                    placeholderText: I18n.t("Nội dung tin nhắn...", "Message...")
+                    font.pixelSize: Theme.fontSmall
+                }
             }
         }
 
@@ -90,11 +144,13 @@ ZPopup {
                     required property string vi
                     required property string en
                     required property real offset
-                    required property int hour
+                    required property string preset
+                    objectName: "schedulePreset" + schedPresetRow.preset
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.dp(28)
                     radius: Theme.corner(4)
                     enabled: !TextUtils.isBlank(scheduleContentInput.text)
+                             && (schedPresetRow.preset !== "tonight" || reminderPopup.tonightMs > 0)
                     opacity: enabled ? 1 : 0.5
                     color: schedMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor
                     border.color: ThemeManager.borderColor
@@ -111,10 +167,39 @@ ZPopup {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: reminderPopup.schedule(schedPresetRow.hour >= 0 ? TextUtils.nextHourMs(schedPresetRow.hour)
-                                                                              : TextUtils.nowMs() + schedPresetRow.offset)
+                        onClicked: reminderPopup.schedule(schedPresetRow.preset !== ""
+                                                          ? ZaloClient.chatController.scheduler.presetMs(schedPresetRow.preset)
+                                                          : TextUtils.nowMs() + schedPresetRow.offset)
                     }
                 }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            ZTextField {
+                id: dateInput
+                objectName: "scheduleDate"
+                Layout.fillWidth: true
+                font.pixelSize: Theme.fontSmall
+                placeholderText: I18n.t("Ngày/tháng/năm", "Day/month/year")
+            }
+
+            ZTextField {
+                id: timeInput
+                objectName: "scheduleTime"
+                Layout.preferredWidth: Theme.dp(64)
+                font.pixelSize: Theme.fontSmall
+                placeholderText: "08:30"
+            }
+
+            ZButton {
+                objectName: "scheduleConfirm"
+                enabled: !TextUtils.isBlank(scheduleContentInput.text)
+                text: reminderPopup.editingId !== "" ? I18n.t("Lưu", "Save") : I18n.t("Hẹn giờ", "Schedule")
+                onClicked: reminderPopup.scheduleExact()
             }
         }
 
@@ -125,6 +210,23 @@ ZPopup {
                          "The message is sent from this computer, so Nola must be running and signed in at that time.")
             font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
+        }
+
+        ZText {
+            id: listLink
+            objectName: "scheduleListLink"
+            visible: reminderPopup.editingId === ""
+            text: I18n.t("Xem tin đã hẹn", "See scheduled messages")
+            font.pixelSize: Theme.fontSmall
+            color: Theme.zaloBlue
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    reminderPopup.close();
+                    reminderPopup.listRequested();
+                }
+            }
         }
         }
     }

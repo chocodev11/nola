@@ -10,6 +10,7 @@ Rectangle {
     required property bool inputEngaged
     required property bool hasDraft
     signal sendRequested()
+    signal scheduleRequested(Item anchor)
     Layout.fillWidth: true
     visible: !composerFooter.composerCompact
     Layout.preferredHeight: Theme.dp(32)
@@ -35,6 +36,7 @@ Rectangle {
         ComposerSendButtons {
             hasDraft: composerFooter.hasDraft
             onSendRequested: composerFooter.sendRequested()
+            onScheduleRequested: function(anchor: Item): void { composerFooter.scheduleRequested(anchor); }
         }
     }
 }

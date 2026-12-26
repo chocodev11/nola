@@ -7,6 +7,7 @@
 #include <QPasswordDigestor>
 #include <QRandomGenerator>
 #include "app_settings.h"
+#include "policy.h"
 #include <QSettings>
 
 namespace Zalos::Core::Platform {
@@ -32,8 +33,8 @@ AppLock::AppLock(QObject* parent) : QObject(parent) {
     m_salt = QByteArray::fromBase64(settings.value("lock/salt").toByteArray());
     m_hash = QByteArray::fromBase64(settings.value("lock/hash").toByteArray());
     if (settings.value("lock/iterations").toInt() != kIterations) m_hash.clear();
-    m_autoLockMinutes = qBound(0, settings.value("lock/autoMinutes", 0).toInt(), 24 * 60);
-    m_locked = hasPasscode();
+    m_autoLockMinutes = qBound(0, AppSettings::readInt("lock/autoMinutes"), 24 * 60);
+    m_locked = hasPasscode() || required();
     if (hasPasscode()) {
         m_failures = qMax(0, settings.value("lock/failures", 0).toInt());
         m_blockedUntil = settings.value("lock/blockedUntil", 0).toLongLong();
@@ -63,7 +64,12 @@ AppLock::~AppLock() {
     }
 }
 
+bool AppLock::required() const {
+    return Policy::value(PolicyKey::kAppLockRequired).toBool();
+}
+
 void AppLock::setAutoLockMinutes(int minutes) {
+    if (Policy::locked(PolicyKey::kAppLockMinutes)) return;
     minutes = qBound(0, minutes, 24 * 60);
     if (minutes == m_autoLockMinutes) return;
     m_autoLockMinutes = minutes;
@@ -93,13 +99,16 @@ bool AppLock::setPasscode(const QString& current, const QString& passcode) {
     settings.setValue("lock/salt", m_salt.toBase64());
     settings.setValue("lock/hash", m_hash.toBase64());
     settings.setValue("lock/iterations", kIterations);
+    const bool finishedSetup = m_locked;
+    m_locked = false;
     restartIdle();
     emit passcodeChanged();
+    if (finishedSetup) emit lockedChanged();
     return true;
 }
 
 bool AppLock::removePasscode(const QString& current) {
-    if (!hasPasscode() || !verify(current)) return false;
+    if (required() || !verify(current)) return false;
     forgetPasscode();
     return true;
 }
@@ -115,8 +124,8 @@ void AppLock::forgetPasscode() {
     settings.remove("lock/salt");
     settings.remove("lock/hash");
     settings.remove("lock/iterations");
-    if (m_locked) {
-        m_locked = false;
+    if (m_locked != required()) {
+        m_locked = required();
         emit lockedChanged();
     }
     m_idle.stop();

@@ -6,9 +6,15 @@ Rectangle {
     id: root
     color: ThemeManager.backgroundColor
     property bool failed: false
+    readonly property bool setup: !ZaloClient.appLock.hasPasscode
+    readonly property bool setupReady: passField.length >= 4 && confirmField.text === passField.text
 
     function submit(): void {
         if (passField.length === 0) return;
+        if (root.setup) {
+            if (root.setupReady) ZaloClient.appLock.setPasscode("", passField.text);
+            return;
+        }
         root.failed = !ZaloClient.appLock.unlock(passField.text);
         passField.text = "";
         if (root.failed) passField.forceActiveFocus();
@@ -32,7 +38,7 @@ Rectangle {
         }
         ZText {
             Layout.alignment: Qt.AlignHCenter
-            text: I18n.t("Nola đã khóa", "Nola is locked")
+            text: root.setup ? I18n.t("Đặt mã khóa", "Set a passcode") : I18n.t("Nola đã khóa", "Nola is locked")
             font.pixelSize: Theme.fontHeadline
             font.weight: Font.DemiBold
         }
@@ -40,7 +46,9 @@ Rectangle {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: I18n.t("Nhập mã khóa để tiếp tục", "Enter your passcode to continue")
+            text: root.setup ? I18n.t("Tổ chức của bạn yêu cầu khóa Nola bằng mã, ít nhất 4 ký tự",
+                                      "Your organisation requires a passcode of at least 4 characters")
+                             : I18n.t("Nhập mã khóa để tiếp tục", "Enter your passcode to continue")
             color: ThemeManager.secondaryTextColor
         }
         ZTextField {
@@ -49,9 +57,18 @@ Rectangle {
             echoMode: TextInput.Password
             enabled: ZaloClient.appLock.retryAfterSeconds === 0
             onEnabledChanged: if (enabled) forceActiveFocus()
-            placeholderText: I18n.t("Mã khóa", "Passcode")
+            placeholderText: root.setup ? I18n.t("Mã mới", "New passcode") : I18n.t("Mã khóa", "Passcode")
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSubtitle
+            onAccepted: root.submit()
+        }
+        ZTextField {
+            id: confirmField
+            objectName: "passcodeSetupConfirm"
+            Layout.fillWidth: true
+            visible: root.setup
+            echoMode: TextInput.Password
+            placeholderText: I18n.t("Nhập lại mã mới", "Re-enter new passcode")
             onAccepted: root.submit()
         }
         ZText {
@@ -68,12 +85,14 @@ Rectangle {
         }
         ZButton {
             Layout.fillWidth: true
-            text: I18n.t("Mở khóa", "Unlock")
-            enabled: passField.enabled && passField.length > 0
+            objectName: "unlockButton"
+            text: root.setup ? I18n.t("Đặt mã", "Set passcode") : I18n.t("Mở khóa", "Unlock")
+            enabled: passField.enabled && (root.setup ? root.setupReady : passField.length > 0)
             onClicked: root.submit()
         }
         ZButton {
             objectName: "forgotPasscodeButton"
+            visible: !root.setup
             Layout.alignment: Qt.AlignHCenter
             variant: "tonal"
             text: I18n.t("Quên mã khóa?", "Forgot passcode?")

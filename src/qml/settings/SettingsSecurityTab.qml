@@ -178,6 +178,11 @@ ColumnLayout {
                 }
             }
 
+            SettingsPolicyNote {
+                Layout.fillWidth: true
+                visible: ZaloClient.appLock.required || Policy.isLocked("AppLockMinutes")
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 visible: ZaloClient.appLock.hasPasscode
@@ -189,8 +194,15 @@ ColumnLayout {
                     text: I18n.t("Tự khóa khi không dùng", "Auto-lock when idle")
                 }
 
+                ZText {
+                    visible: Policy.isLocked("AppLockMinutes")
+                    text: I18n.t("%1 phút", "%1 minutes").arg(ZaloClient.appLock.autoLockMinutes)
+                    font.weight: Font.DemiBold
+                }
+
                 ZComboBox {
                     id: autoLockBox
+                    visible: !Policy.isLocked("AppLockMinutes")
                     readonly property list<int> minutes: [0, 1, 5, 15, 60]
                     readonly property list<var> labels: [
                         I18n.t("Tắt", "Off"),
@@ -228,6 +240,7 @@ ColumnLayout {
 
                 ZButton {
                     variant: "danger"
+                    visible: !ZaloClient.appLock.required
                     text: I18n.t("Xóa mã", "Remove passcode")
                     onClicked: passcodePopup.start("remove")
                 }

@@ -10,6 +10,7 @@ Rectangle {
     property bool checked: false
     property bool singleLine: false
     property bool grouped: false
+    property bool locked: false
     signal toggled(bool value)
 
     Layout.fillWidth: true
@@ -56,12 +57,18 @@ Rectangle {
                 color: ThemeManager.secondaryTextColor
                 wrapMode: Text.WordWrap
             }
+
+            SettingsPolicyNote {
+                Layout.fillWidth: true
+                visible: toggleRow.locked
+            }
         }
 
         ZSwitch {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
             Layout.leftMargin: 12
             checked: toggleRow.checked
+            enabled: !toggleRow.locked
             onToggled: function(value: bool): void { toggleRow.toggled(value); }
         }
     }

@@ -1,6 +1,7 @@
 #include "system_tray.h"
 #include "fs/file_utils.h"
 #include "app_identity.h"
+#include "notification_rules.h"
 #ifdef Q_OS_WIN
 #include "win/shell_icon.h"
 #else
@@ -454,6 +455,14 @@ void SystemTrayController::setupMenu() {
     m_notificationsAction->setChecked(m_notificationsEnabled);
     connect(m_notificationsAction, &QAction::triggered, this, &SystemTrayController::notificationsToggled);
 
+    m_quietAction = addAct();
+    connect(m_quietAction, &QAction::triggered, this, []() {
+        NotificationRules* rules = NotificationRules::instance();
+        if (rules->quiet()) rules->resume();
+        else rules->quietForAnHour();
+    });
+    connect(NotificationRules::instance(), &NotificationRules::quietChanged, this, &SystemTrayController::retranslate);
+
     m_antiPeekAction = addAct(true);
     connect(m_antiPeekAction, &QAction::triggered, this, &SystemTrayController::antiPeekingToggled);
 
@@ -712,6 +721,13 @@ void SystemTrayController::retranslate() {
     }
     if (m_settingsAction) m_settingsAction->setText(L(QStringLiteral("Cài đặt"), QStringLiteral("Settings")));
     if (m_notificationsAction) m_notificationsAction->setText(L(QStringLiteral("Thông báo"), QStringLiteral("Notifications")));
+    if (m_quietAction) {
+        const NotificationRules* rules = NotificationRules::instance();
+        m_quietAction->setText(!rules->quiet() ? L(QStringLiteral("Bật yên lặng 1 giờ"), QStringLiteral("Quiet for 1 hour"))
+                               : rules->scheduledNow()
+                                   ? L(QStringLiteral("Tắt yên lặng đến sáng mai"), QStringLiteral("Quiet off until tomorrow"))
+                                   : L(QStringLiteral("Tắt yên lặng"), QStringLiteral("Turn quiet off")));
+    }
     if (m_antiPeekAction) m_antiPeekAction->setText(L(QStringLiteral("Chống nhìn lén"), QStringLiteral("Anti-peeking")));
     if (m_hideStrangersAction) m_hideStrangersAction->setText(L(QStringLiteral("Ẩn người lạ"), QStringLiteral("Hide strangers")));
     if (m_quitAction) m_quitAction->setText(L(QStringLiteral("Thoát hoàn toàn"), QStringLiteral("Quit")));

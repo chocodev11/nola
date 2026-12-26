@@ -221,6 +221,7 @@ private:
     QAction* m_markAllReadAction{nullptr};
     QAction* m_settingsAction{nullptr};
     QAction* m_notificationsAction{nullptr};
+    QAction* m_quietAction{nullptr};
     QAction* m_separator2{nullptr};
     QAction* m_quitAction{nullptr};
     bool m_windowVisible{true};

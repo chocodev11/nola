@@ -19,6 +19,8 @@
 #include "platform/app_lock.h"
 #include "platform/avatar_image_provider.h"
 #include "platform/desktop_notifications.h"
+#include "platform/notification_rules.h"
+#include "platform/policy.h"
 #include "platform/shortcut_map.h"
 #include "platform/sound_engine.h"
 #include "platform/ui_state.h"
@@ -40,6 +42,7 @@
 #include "platform/app_settings.h"
 #include "bank_catalog.h"
 #include "vietqr.h"
+#include "views/chat_controller_views.h"
 #include "../offline/search_query.h"
 #include "app_identity.h"
 
@@ -93,15 +96,21 @@ void ZaloClient::sendFileToConversation(const QString& convId, const QString& fi
     sendFileToWithAlbum(convId, isGroupThread(convId), fileUrlOrPath, QString(), QJsonObject());
 }
 
-void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album) {
-    if (convId.isEmpty() || !m_isLoggedIn) return;
+void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const QString& fileUrlOrPath, const QString& caption,
+                                     const QJsonObject& album, SendResult done) {
+    if (convId.isEmpty() || !m_isLoggedIn) {
+        if (done) done(false, 0);
+        return;
+    }
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
     const QFileInfo info(path);
     if (!info.isFile()) {
         emit notice(L("Không đọc được tệp đã chọn.", "Couldn't read the selected file."));
+        if (done) done(false, 0);
         return;
     }
+    if (m_chatController->delay()->holdFile(convId, isGroup, fileUrlOrPath, caption, album)) return;
 
     const QString ext = info.suffix().toLower();
     const bool isGif = ext == "gif";
@@ -126,7 +135,8 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
     if (!album.isEmpty()) m_apiClient->session()->setPhotoSendExtras(cliMsgId, album);
     m_apiClient->session()->sendAttachment(convId, isGroup, path, isImage ? caption.trimmed() : QString(),
-        [this, convId, localId](bool ok, const QJsonValue& data, const QString& error, int code) {
+        [this, convId, localId, done](bool ok, const QJsonValue& data, const QString& error, int code) {
+            if (done) done(ok, code);
             if (!ok) {
                 m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
                 QString reason = friendlyError(error, code);
@@ -925,6 +935,8 @@ QString ZaloClient::messageSnippet(const QString& convId, const QString& msgId) 
 void ZaloClient::showReactionNotification(const QString& convId, const QString& msgId, const QString& uid,
                                           const QString& icon) {
     if (!m_notifyReactions || convId.isEmpty() || isThreadMuted(convId) || m_hiddenChats->contains(convId)) return;
+    Platform::NotificationRules* rules = Platform::NotificationRules::instance();
+    if (!rules->allows(Platform::NotificationRules::Kind::Reaction, convId)) return;
     const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
     const bool focused = app && app->focusWindow();
     const bool activeHere = focused && convId == m_currentConvId;
@@ -932,7 +944,7 @@ void ZaloClient::showReactionNotification(const QString& convId, const QString& 
     const bool callRinging = m_calls
         && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
     if (m_notifySound && !callRinging) m_sound->play("notification", m_selectedNotiSound);
-    const bool hide = m_antiPeeking || m_appLock->locked();
+    const bool hide = m_antiPeeking || m_appLock->locked() || !rules->preview();
     const bool group = isGroupThread(convId);
     const QString who = displayNameOf(uid);
     Platform::DesktopNotifications::Request request;
@@ -1186,6 +1198,7 @@ void ZaloClient::deleteCloudItems(const QStringList& msgIds) {
 }
 
 QString ZaloClient::copyMessages(const QStringList& msgIds) {
+    if (!Platform::Policy::allowed(Platform::PolicyKey::kCopyTextAllowed)) return {};
     const QString convId = m_currentConvId;
     QStringList lines;
     for (const auto& m : m_messageModel->threadOf(convId)) {
@@ -2078,15 +2091,17 @@ void ZaloClient::notifyIncomingFriendRequest(const QString& uid, const QString& 
     m_knownFriendRequestIds.insert(uid);
     if (!m_notifyFriendRequests) return;
 
+    const Platform::NotificationRules* rules = Platform::NotificationRules::instance();
+    const bool alert = rules->allows(Platform::NotificationRules::Kind::FriendRequest);
     const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
     const bool focused = app && app->focusWindow();
     const bool callRinging = m_calls
         && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
-    if (m_notifySound && !focused && !callRinging && m_sound) {
+    if (alert && m_notifySound && !focused && !callRinging && m_sound) {
         m_sound->play("notification", m_selectedNotiSound);
     }
 
-    const bool hide = m_antiPeeking || (m_appLock && m_appLock->locked());
+    const bool hide = m_antiPeeking || (m_appLock && m_appLock->locked()) || !rules->preview();
     const QString sender = name.trimmed().isEmpty() ? displayNameOf(uid) : name.trimmed();
     const QString displaySender = hide ? L("Có lời mời kết bạn mới", "New friend request")
                                        : (sender.isEmpty() ? uid : sender);
@@ -2095,7 +2110,7 @@ void ZaloClient::notifyIncomingFriendRequest(const QString& uid, const QString& 
                                     : (trimmedMsg.isEmpty() ? L("Đã gửi lời mời kết bạn", "Sent you a friend request")
                                                             : trimmedMsg);
 
-    if (m_notifications) {
+    if (alert && m_notifications) {
         Platform::DesktopNotifications::Request request;
         request.title = hide ? QStringLiteral(ZALOS_APP_NAME) : displaySender;
         request.body = hide ? L("Có lời mời kết bạn mới", "New friend request") : displayMsg;
