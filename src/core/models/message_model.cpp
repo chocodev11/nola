@@ -1906,7 +1906,7 @@ QString emoticonHtml(const QString& text, int emojiPx) {
 int computeJumboEmojiSize(const MessageItem& item);
 
 int itemJumboEmojiSize(const MessageItem& item) {
-    if (item.jumboCache < 0) item.jumboCache = qint16(computeJumboEmojiSize(item));
+    if (item.jumboCache < 0) item.jumboCache = qint8(computeJumboEmojiSize(item));
     return item.jumboCache;
 }
 

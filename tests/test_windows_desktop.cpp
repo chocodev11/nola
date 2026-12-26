@@ -106,7 +106,8 @@ private slots:
         SystemTrayController tray;
         tray.setLanguage(QStringLiteral("vi"));
         QCOMPARE(labels(read(tray.shell()->buildMenu())),
-                 (QStringList{"Ẩn Nola", "Cài đặt", "Thông báo", "Chống nhìn lén", "Ẩn người lạ", "-", "Thoát hoàn toàn"}));
+                 (QStringList{"Ẩn Nola", "Cài đặt", "Thông báo", "Bật yên lặng 1 giờ", "Chống nhìn lén", "Ẩn người lạ", "-",
+                              "Thoát hoàn toàn"}));
 
         tray.setUnreadCount(3);
         tray.setAntiPeeking(true);
@@ -114,8 +115,8 @@ private slots:
         QList<MenuEntry> menu = read(tray.shell()->buildMenu());
         QCOMPARE(menu.at(0).label, QStringLiteral("Mở Nola"));
         QCOMPARE(menu.at(1).label, QStringLiteral("Đánh dấu đã đọc"));
-        QVERIFY(menu.at(4).checked);
-        QVERIFY(!menu.at(5).checked);
+        QVERIFY(menu.at(5).checked);
+        QVERIFY(!menu.at(6).checked);
 
         tray.setLocked(true);
         QVERIFY(!labels(read(tray.shell()->buildMenu())).contains(QStringLiteral("Đánh dấu đã đọc")));

@@ -10,14 +10,15 @@ ZDialog {
 
     required property PictureText reader
     property int tableIndex: 0
-    readonly property pictureTable shown: root.reader.table(root.tableIndex)
     readonly property real charWidth: Theme.dp(8)
     readonly property real lineHeight: Theme.dp(32)
 
     parent: T.Overlay.overlay
     anchors.centerIn: T.Overlay.overlay
-    width: parent ? Math.min(parent.width - Theme.dp(48), Math.max(Theme.dp(440), root.shown.width * root.charWidth + Theme.dp(46))) : Theme.dp(440)
+    width: parent ? Math.min(parent.width - Theme.dp(48), Math.max(Theme.dp(440), root.reader.shownTable.width * root.charWidth + Theme.dp(46))) : Theme.dp(440)
     title: I18n.t("Bảng trong ảnh", "Table in the picture")
+    onTableIndexChanged: root.reader.showTable(root.tableIndex)
+    Component.onCompleted: root.reader.showTable(root.tableIndex)
 
     ZText {
         Layout.fillWidth: true
@@ -31,15 +32,15 @@ ZDialog {
         id: grid
         Layout.fillWidth: true
         Layout.preferredHeight: Math.min(contentHeight, root.parent ? root.parent.height - Theme.dp(240) : Theme.dp(400))
-        contentWidth: root.shown.width * root.charWidth + 1
-        contentHeight: root.shown.height * root.lineHeight + 1
+        contentWidth: root.reader.shownTable.width * root.charWidth + 1
+        contentHeight: root.reader.shownTable.height * root.lineHeight + 1
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         T.ScrollBar.vertical: ZScrollBar {}
         T.ScrollBar.horizontal: ZScrollBar {}
 
         Repeater {
-            model: root.shown.cells
+            model: root.reader.shownTable.cells
             Rectangle {
                 id: box
                 required property pictureCell modelData

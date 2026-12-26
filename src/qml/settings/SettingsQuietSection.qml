@@ -8,6 +8,7 @@ ColumnLayout {
     objectName: "quietSection"
     spacing: 12
 
+    readonly property bool inUse: NotificationRules.enabled || NotificationRules.quiet
     readonly property list<string> dayLabels: [
         I18n.t("T2", "Mon"), I18n.t("T3", "Tue"), I18n.t("T4", "Wed"), I18n.t("T5", "Thu"),
         I18n.t("T6", "Fri"), I18n.t("T7", "Sat"), I18n.t("CN", "Sun")
@@ -90,6 +91,7 @@ ColumnLayout {
 
         SettingsToggleRow {
             objectName: "quietMentionsToggle"
+            visible: quietSection.inUse
             grouped: true
             title: I18n.t("Vẫn báo khi được nhắc tên", "Still notify when you are mentioned")
             subtitle: I18n.t("Gồm cả tin trả lời tin nhắn của bạn", "Also replies to your messages")
@@ -99,6 +101,7 @@ ColumnLayout {
 
         SettingsToggleRow {
             objectName: "quietCallsToggle"
+            visible: quietSection.inUse
             grouped: true
             title: I18n.t("Cuộc gọi vẫn đổ chuông", "Calls still ring")
             checked: NotificationRules.callsRing
@@ -106,6 +109,7 @@ ColumnLayout {
         }
 
         RowLayout {
+            visible: quietSection.inUse
             Layout.fillWidth: true
             Layout.leftMargin: Theme.dp(16)
             Layout.rightMargin: Theme.dp(12)

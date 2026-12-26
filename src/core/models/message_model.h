@@ -49,7 +49,7 @@ struct MessageItem {
     qint64 ts{0};
     qint64 fileSize{0};
     mutable qint64 dayCache{-1};
-    mutable qint16 jumboCache{-1};
+    mutable qint8 jumboCache{-1};
     bool isMine{false};
     bool isE2EE{false};
     bool isForwarded{false};

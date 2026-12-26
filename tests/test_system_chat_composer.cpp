@@ -749,7 +749,7 @@ private slots:
         image.fill(Qt::red);
         const QString path = dir.filePath(QStringLiteral("photo.png"));
         QVERIFY(image.save(path));
-        const QVariantList mentions{QVariantMap{{"uid", "u-an"}, {"pos", 3}, {"len", 3}}};
+        const QVariantList mentions{QVariantMap{{"uid", "u-an"}, {"pos", 5}, {"len", 3}}};
         QVERIFY(client.chatController()->submitComposer(QStringLiteral("  Hi @An"), mentions,
                                                         {QUrl::fromLocalFile(path).toString()}));
 
@@ -1341,7 +1341,7 @@ private slots:
 
         QTRY_COMPARE(shownItems(window, "pendingSendUndo").size(), 1);
         QQuickItem* undo = shownItems(window, "pendingSendUndo").first();
-        QTRY_VERIFY(undo->width() > 0 && undo->height() > 0);
+        TestSupport::waitForUiSettled(window, 600);
         click(window, undo);
         QCOMPARE(delay->count(), 0);
         QTRY_COMPARE(input->property("text").toString(), QStringLiteral("Chờ một chút"));

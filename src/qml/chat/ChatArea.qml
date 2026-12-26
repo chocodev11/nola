@@ -348,11 +348,14 @@ Rectangle {
         if (!root.scheduledListItem) root.scheduledListItem = scheduledListComponent.createObject(root) as ScheduledListDialog;
         root.scheduledListItem.open();
     }
+    function placeScheduleMenu(x: real, y: real): void {
+        root.scheduleMenuItem.anchorX = x;
+        root.scheduleMenuItem.anchorY = y;
+    }
     function openScheduleMenu(anchor: Item): void {
         if (!root.scheduleMenuItem) root.scheduleMenuItem = scheduleMenuComponent.createObject(root, { parent: root }) as ChatScheduleMenu;
-        const corner = anchor.mapToItem(root, anchor.width, 0);
-        root.scheduleMenuItem.anchorX = corner.x;
-        root.scheduleMenuItem.anchorY = corner.y;
+        const corner = root.mapFromItem(anchor, anchor.width, 0);
+        root.placeScheduleMenu(corner.x, corner.y);
         root.scheduleMenuItem.hasText = !TextUtils.isBlank(msgInput.text);
         root.scheduleMenuItem.open();
     }

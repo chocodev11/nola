@@ -875,7 +875,8 @@ private slots:
             return true;
         };
         App app(m_bucket);
-        app.engine->setCloudForTesting(apps, browser);
+        app.engine->setCloudForTesting(apps);
+        app.engine->setBrowser(browser);
         app.login();
 
         app.engine->signIn("drive", false);

@@ -75,7 +75,7 @@ ColumnLayout {
                     ZText {
                         id: unreadText
                         anchors.centerIn: parent
-                        text: account.unread > 99 ? "99+" : account.unread.toString()
+                        text: account.unread > 99 ? "99+" : TextUtils.numberText(account.unread)
                         color: "#FFFFFF"
                         font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold

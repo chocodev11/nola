@@ -71,6 +71,7 @@ class PictureText : public QObject {
     Q_PROPERTY(QStringList lines READ lines NOTIFY changed FINAL)
     Q_PROPERTY(int wordCount READ wordCount NOTIFY changed FINAL)
     Q_PROPERTY(int tableCount READ tableCount NOTIFY changed FINAL)
+    Q_PROPERTY(Zalos::Core::Ocr::PictureTable shownTable READ shownTable NOTIFY shownTableChanged FINAL)
     Q_PROPERTY(QList<Zalos::Core::Ocr::PictureBox> selection READ selection NOTIFY selectionChanged FINAL)
     Q_PROPERTY(QString selectedText READ selectedText NOTIFY selectionChanged FINAL)
 
@@ -87,6 +88,7 @@ public:
     QStringList lines() const;
     int wordCount() const { return int(m_words.size()); }
     int tableCount() const { return int(m_page.tables.size()); }
+    PictureTable shownTable() const { return m_shownTable; }
     QList<PictureBox> selection() const { return m_selection; }
     QString selectedText() const { return textFor(m_from, m_to); }
 
@@ -97,7 +99,8 @@ public:
     Q_INVOKABLE QList<Zalos::Core::Ocr::PictureBox> rectsFor(int from, int to) const;
     Q_INVOKABLE QString textFor(int from, int to) const;
     Q_INVOKABLE void select(int from, int to);
-    Q_INVOKABLE Zalos::Core::Ocr::PictureTable table(int index) const;
+    PictureTable table(int index) const;
+    Q_INVOKABLE void showTable(int index);
     Q_INVOKABLE void setCellText(int table, int cell, const QString& text);
     Q_INVOKABLE void copyTable(int table) const;
 
@@ -106,6 +109,7 @@ public:
 signals:
     void changed();
     void selectionChanged();
+    void shownTableChanged();
 
 private:
     struct Placed {
@@ -116,6 +120,7 @@ private:
     void reset();
 
     Page m_page;
+    PictureTable m_shownTable;
     QList<Placed> m_words;
     QList<PictureBox> m_selection;
     QString m_url;

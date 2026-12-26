@@ -206,6 +206,11 @@ PictureTable PictureText::table(int index) const {
     return shown;
 }
 
+void PictureText::showTable(int index) {
+    m_shownTable = table(index);
+    emit shownTableChanged();
+}
+
 void PictureText::setCellText(int table, int cell, const QString& text) {
     if (table < 0 || table >= m_page.tables.size()) return;
     Table& target = m_page.tables[table];

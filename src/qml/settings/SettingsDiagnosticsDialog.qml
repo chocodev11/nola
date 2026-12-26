@@ -74,6 +74,8 @@ ZDialog {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontCaption
                 color: ThemeManager.textColor
+                selectionColor: ThemeManager.accentColor
+                selectedTextColor: ThemeManager.selectionTextColor
                 text: root.files.length > 0 ? Diagnostics.preview(root.shown) : ""
             }
         }

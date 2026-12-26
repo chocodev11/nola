@@ -9,7 +9,7 @@ ZDialog {
     objectName: "scheduledListDialog"
     parent: T.Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Theme.dp(440), T.Overlay.overlay.width - Theme.dp(32))
+    width: Math.min(Theme.dp(440), T.Overlay.overlay ? T.Overlay.overlay.width - Theme.dp(32) : Theme.dp(440))
     title: I18n.t("Tin đã hẹn", "Scheduled messages")
     contentSpacing: Theme.dp(10)
 

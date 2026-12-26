@@ -9,7 +9,7 @@ ZDialog {
     objectName: "quietChatsDialog"
     parent: T.Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Theme.dp(420), T.Overlay.overlay.width - Theme.dp(32))
+    width: Math.min(Theme.dp(420), T.Overlay.overlay ? T.Overlay.overlay.width - Theme.dp(32) : Theme.dp(420))
     title: I18n.t("Luôn báo trong giờ yên lặng", "Always notify during quiet hours")
     contentSpacing: Theme.dp(10)
 

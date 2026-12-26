@@ -9,6 +9,9 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
+
+#include <atomic>
 
 #include "app_identity.h"
 #include "core/platform/account_profiles.h"
@@ -55,6 +58,41 @@ QVariantMap rowOf(const AccountProfiles& accounts, const QString& id) {
     }
     return {};
 }
+
+class OtherWindow {
+public:
+    explicit OtherWindow(const QString& id) : m_instance(instanceOf(id)) {
+        m_instance.moveToThread(&m_thread);
+        QObject::connect(&m_instance, &SingleInstance::leaveRequested, &m_instance, [this]() { ++leaves; });
+        QObject::connect(&m_instance, &SingleInstance::quitRequested, &m_instance, [this]() { ++quits; });
+        m_thread.start();
+        inThread([this]() { started = m_instance.start(); });
+    }
+    ~OtherWindow() {
+        inThread([this]() {
+            m_instance.release();
+            m_instance.moveToThread(QCoreApplication::instance()->thread());
+        });
+        m_thread.quit();
+        m_thread.wait();
+    }
+    void close() {
+        inThread([this]() { m_instance.release(); });
+    }
+
+    bool started{false};
+    std::atomic<int> leaves{0};
+    std::atomic<int> quits{0};
+
+private:
+    template <typename Work>
+    void inThread(Work work) {
+        QMetaObject::invokeMethod(&m_instance, work, Qt::BlockingQueuedConnection);
+    }
+
+    SingleInstance m_instance;
+    QThread m_thread;
+};
 
 auto recordInto(QList<QStringList>& started) {
     return [&started](const QStringList& arguments) {
@@ -356,16 +394,15 @@ private slots:
         first.remove(QStringLiteral("7"));
         QCOMPARE(first.removing(), QString());
 
-        SingleInstance running(instanceOf(QStringLiteral("2")));
-        QVERIFY(running.start());
-        QSignalSpy leave(&running, &SingleInstance::leaveRequested);
+        OtherWindow running(QStringLiteral("2"));
+        QVERIFY(running.started);
         QSignalSpy removed(&first, &AccountProfiles::removed);
         first.remove(QStringLiteral("2"));
         QCOMPARE(first.removing(), QStringLiteral("2"));
-        QTRY_COMPARE(leave.size(), 1);
+        QTRY_COMPARE(running.leaves.load(), 1);
         QVERIFY(removed.isEmpty());
         QVERIFY(hasMarker(folderOf(QStandardPaths::AppDataLocation, QStringLiteral("2"))));
-        running.release();
+        running.close();
         QTRY_COMPARE(removed.size(), 1);
         QVERIFY(removed.takeFirst().first().toBool());
         QCOMPARE(first.removing(), QString());
@@ -409,13 +446,12 @@ private slots:
 
     void otherWindowsAreAskedToQuit() {
         AccountProfiles first(m_dir->path(), QString());
-        SingleInstance running(instanceOf(QStringLiteral("2")));
-        QVERIFY(running.start());
+        OtherWindow running(QStringLiteral("2"));
+        QVERIFY(running.started);
         QVERIFY(AccountProfiles::isRunning(QStringLiteral("2")));
         QVERIFY(!AccountProfiles::isRunning(QStringLiteral("3")));
-        QSignalSpy quit(&running, &SingleInstance::quitRequested);
         first.quitOthers();
-        QTRY_COMPARE(quit.size(), 1);
+        QTRY_COMPARE(running.quits.load(), 1);
     }
 
     void updateWaitsUntilTheOtherAccountsClose() {
@@ -425,14 +461,13 @@ private slots:
         QCOMPARE(closed.size(), 1);
         QVERIFY(!first.closingOthers());
 
-        SingleInstance running(instanceOf(QStringLiteral("2")));
-        QVERIFY(running.start());
-        QSignalSpy quit(&running, &SingleInstance::quitRequested);
+        OtherWindow running(QStringLiteral("2"));
+        QVERIFY(running.started);
         first.closeOthers(30000);
-        QTRY_COMPARE(quit.size(), 1);
+        QTRY_COMPARE(running.quits.load(), 1);
         QVERIFY(first.closingOthers());
         QCOMPARE(closed.size(), 1);
-        running.release();
+        running.close();
         QTRY_COMPARE(closed.size(), 2);
     }
 

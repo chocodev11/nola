@@ -14,7 +14,6 @@
 #include "../platform/policy.h"
 
 #include <QDateTime>
-#include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -106,7 +105,6 @@ BackupEngine::BackupEngine(QObject* parent)
     : QObject(parent), m_factory(openStore),
       m_apps{googleApp(QStringLiteral(ZALOS_GOOGLE_CLIENT_ID), QStringLiteral(ZALOS_GOOGLE_CLIENT_SECRET)),
              microsoftApp(QStringLiteral(ZALOS_MICROSOFT_CLIENT_ID))},
-      m_browser([](const QUrl& url) { return QDesktopServices::openUrl(url); }),
       m_allowedKinds{kStoreS3, kStoreFolder, kStoreDrive, kStoreOneDrive}, m_worker(new QObject), m_timer(this) {
     s_instance = this;
     m_worker->moveToThread(&m_thread);

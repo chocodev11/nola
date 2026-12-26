@@ -90,7 +90,7 @@ Rectangle {
                 ZText {
                     id: unreadText
                     anchors.centerIn: parent
-                    text: card.unread > 99 ? "99+" : card.unread.toString()
+                    text: card.unread > 99 ? "99+" : TextUtils.numberText(card.unread)
                     color: Theme.textOnColor
                     font.pixelSize: Theme.fontCaption
                     font.weight: Font.DemiBold

@@ -757,6 +757,7 @@ void wireBackup(Zalos::Core::Backup::BackupEngine* backup, Zalos::Core::Network:
                      [hidden]() { return hidden->threads(); }, [hidden]() { return hidden->loaded(); },
                      [zaloClient]() { return zaloClient->appLanguage(); },
                      [zaloClient]() { zaloClient->dataTransfer()->runImportRefreshHook(); }, zaloClient->mediaArchive()});
+    backup->setBrowser([zaloClient](const QUrl& url) { return zaloClient->openExternalUrl(url.toString(QUrl::FullyEncoded)); });
     const auto fetch = [engine = QPointer<Zalos::Core::Backup::BackupEngine>(backup)](
                            const QString& url, std::function<void(const QString&)> done) {
         if (engine) engine->fetchMedia(url, std::move(done));

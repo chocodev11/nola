@@ -170,12 +170,11 @@ public:
     Q_INVOKABLE void lookForFolders();
     Q_INVOKABLE QString proposedFolder(const QUrl& url) const;
 
+    void setBrowser(OAuthLoopback::Browser browser) { m_browser = std::move(browser); }
+
     void setDirectoryForTesting(const QString& directory) { m_directory = directory; }
     void setStoreFactoryForTesting(StoreFactory factory) { m_factory = std::move(factory); }
-    void setCloudForTesting(const CloudApps& apps, OAuthLoopback::Browser browser) {
-        m_apps = apps;
-        m_browser = std::move(browser);
-    }
+    void setCloudForTesting(const CloudApps& apps) { m_apps = apps; }
     void setPassphraseCostForTesting(PassphraseCost cost) { m_cost = cost; }
     void setSliceRowsForTesting(int rows) { m_sliceRows = rows; }
     void setMediaLimitsForTesting(qint64 maxBytes, qint64 budgetMs) {
