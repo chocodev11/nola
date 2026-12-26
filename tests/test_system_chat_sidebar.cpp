@@ -1,4 +1,5 @@
 #include "test_system_chat_support.h"
+#include "core/platform/account_profiles.h"
 
 namespace AppSettings = Zalos::Core::Platform::AppSettings;
 
@@ -485,6 +486,59 @@ private slots:
         QCOMPARE(client2.conversationModel()->conversation(QStringLiteral("g-backfill")).senderPrefix,
                  QStringLiteral("Minh Anh: "));
         client2.offlineStore()->clearCache();
+    }
+
+    void testAccountMenuListsTheOtherAccounts() {
+        QTemporaryDir directory;
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        AccountProfiles accounts(directory.path(), QString());
+        QList<QStringList> started;
+        accounts.setLauncher([&started](const QStringList& arguments) {
+            started << arguments;
+            return true;
+        });
+        client.setLoggedInForTesting(true);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        TestSupport::waitForUiSettled(window, 300);
+        QCOMPARE(window->title(), QStringLiteral("Nola"));
+        QVERIFY(!findVisible(window->contentItem(), QStringLiteral("otherAccountsUnread")));
+
+        AccountProfiles second(directory.path(), QStringLiteral("2"));
+        AccountProfiles::s_instance = &accounts;
+        second.signedIn(QStringLiteral("u-second"), QStringLiteral("Fixture Second"), {});
+        second.setUnread(7);
+        QTRY_COMPARE(accounts.unreadElsewhere(), 7);
+        QTRY_VERIFY(findVisible(window->contentItem(), QStringLiteral("otherAccountsUnread")));
+
+        auto* menu = window->findChild<QObject*>("accountMenu");
+        QVERIFY(menu != nullptr);
+        QMetaObject::invokeMethod(menu, "open");
+        TestSupport::waitForUiSettled(window, 200);
+        window->grabWindow().save(ZALOS_BUILD_DIR "/test_account_menu.png");
+        auto* row = findVisible(window->contentItem(), QStringLiteral("accountRow_2"));
+        QVERIFY(row != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, row->mapToScene(QPointF(row->width() / 2, row->height() / 2)).toPoint());
+        QTRY_COMPARE(started, (QList<QStringList>{{"--profile", "2"}}));
+        QTRY_VERIFY(!menu->property("opened").toBool());
+
+        QMetaObject::invokeMethod(menu, "open");
+        TestSupport::waitForUiSettled(window, 200);
+        auto* add = findVisible(window->contentItem(), QStringLiteral("accountMenuAdd"));
+        QVERIFY(add != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, add->mapToScene(QPointF(add->width() / 2, add->height() / 2)).toPoint());
+        QTRY_COMPARE(started.last(), (QStringList{"--profile", "3"}));
     }
 
     void testSidebarTagPillAndBadgesKeepTheirSize() {

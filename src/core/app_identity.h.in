@@ -13,9 +13,19 @@
 
 namespace Zalos::Core {
 
-inline void applyAppIdentity() {
+inline QString profileName(const QString& profile) {
+    return profile.isEmpty() ? QStringLiteral(ZALOS_APP_ASCII_NAME) : QStringLiteral(ZALOS_APP_ASCII_NAME "-") + profile;
+}
+
+inline QString profileId() {
+    const QString prefix = profileName({});
+    const QString name = QCoreApplication::applicationName();
+    return name.startsWith(prefix + QLatin1Char('-')) ? name.mid(prefix.size() + 1) : QString();
+}
+
+inline void applyAppIdentity(const QString& profile = {}) {
     QCoreApplication::setOrganizationName(QStringLiteral(ZALOS_APP_ASCII_NAME));
-    QCoreApplication::setApplicationName(QStringLiteral(ZALOS_APP_ASCII_NAME));
+    QCoreApplication::setApplicationName(profileName(profile));
 #ifdef Q_OS_WIN
     QSettings::setDefaultFormat(QSettings::IniFormat);
 #endif

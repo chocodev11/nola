@@ -272,6 +272,20 @@ Rectangle {
                 showStatusDot: true
             }
 
+            Rectangle {
+                objectName: "otherAccountsUnread"
+                visible: Accounts.unreadElsewhere > 0
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.margins: -Theme.dp(2)
+                width: Theme.dp(12)
+                height: Theme.dp(12)
+                radius: width / 2
+                color: Theme.badgeRed
+                border.color: root.color
+                border.width: 2
+            }
+
             MouseArea {
                 id: avatarMouse
                 anchors.fill: parent
@@ -628,6 +642,11 @@ Rectangle {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: { accountMenu.close(); ZaloClient.openUserProfile(); }
                     }
+                }
+
+                AccountSwitcher {
+                    Layout.fillWidth: true
+                    onPicked: accountMenu.close()
                 }
 
                 ZMenuDivider {}

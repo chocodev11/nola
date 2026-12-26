@@ -11,7 +11,7 @@ T.ApplicationWindow {
     height: 720
     minimumWidth: Theme.dp(360)
     minimumHeight: Theme.dp(420)
-    title: "Nola"
+    title: Accounts.several && ZaloClient.currentUserName !== "" ? ZaloClient.currentUserName + " - Nola" : "Nola"
     color: ThemeManager.backgroundColor
     font.family: Theme.fontFamily
 
@@ -274,6 +274,7 @@ T.ApplicationWindow {
     onClosing: function(close: CloseEvent) {
         if (mainWindow.forceQuit) return;
         mainWindow.recordGeometry();
+        if (Accounts.secondary && !ZaloClient.isLoggedIn && !ZaloClient.isLoggingIn && !mainWindow.inActiveCall) return;
         if (mainWindow.inActiveCall) {
             close.accepted = false;
             mainWindow.minimizeOrHideForCall();

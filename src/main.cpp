@@ -58,6 +58,7 @@
 #include "core/platform/wheel_zoom.h"
 #include "core/platform/middle_autoscroll.h"
 #include "core/platform/input_activity.h"
+#include "core/platform/account_profiles.h"
 #include "core/platform/app_lock.h"
 #include "core/platform/dependency_report.h"
 #include "core/platform/memory_tuning.h"
@@ -465,7 +466,8 @@ void wireTrayController(Zalos::Core::Platform::SystemTrayController* trayControl
 }
 
 void wireRootObject(QObject* obj, Zalos::Core::Platform::SystemTrayController* trayController,
-                    Zalos::Core::Network::ZaloClient* zaloClient, Zalos::Core::Platform::SingleInstance& singleInstance) {
+                    Zalos::Core::Network::ZaloClient* zaloClient, Zalos::Core::Platform::SingleInstance& singleInstance,
+                    Zalos::Core::Platform::AccountProfiles* accounts) {
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::toggleWindowRequested,
                      obj, [obj]() {
         QMetaObject::invokeMethod(obj, "toggleVisibility");
@@ -484,8 +486,23 @@ void wireRootObject(QObject* obj, Zalos::Core::Platform::SystemTrayController* t
         trayController->shutdown();
         QGuiApplication::quit();
     };
-    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::quitRequested, obj, quit);
-    QObject::connect(zaloClient->updates(), &Zalos::Core::Network::UpdateController::installerStarted, obj, quit);
+    const auto quitAll = [accounts, quit]() {
+        accounts->quitOthers();
+        quit();
+    };
+    QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::quitRequested, obj, [accounts, quit, quitAll]() {
+        if (!accounts->secondary()) {
+            quitAll();
+            return;
+        }
+        accounts->setOpen(false);
+        quit();
+    });
+    QObject::connect(zaloClient->updates(), &Zalos::Core::Network::UpdateController::installerStarted, obj, quitAll);
+    QObject::connect(qGuiApp, &QGuiApplication::lastWindowClosed, obj, [obj, accounts]() {
+        if (!obj->property("forceQuit").toBool()) accounts->setOpen(false);
+    });
+    QObject::connect(&singleInstance, &Zalos::Core::Platform::SingleInstance::quitRequested, obj, quit);
     auto activate = [obj](const QString& token) {
         if (!token.isEmpty()) qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
         QMetaObject::invokeMethod(obj, "showAndActivate");
@@ -506,6 +523,47 @@ QStringList restartArguments() {
     return args;
 }
 
+bool startProgram(const QStringList& arguments, const QProcessEnvironment& environment) {
+    const QString trustedAppImage = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
+    QProcess process;
+    process.setProgram(trustedAppImage.isEmpty() ? QCoreApplication::applicationFilePath() : trustedAppImage);
+    process.setArguments(arguments);
+    process.setProcessEnvironment(environment);
+    return process.startDetached();
+}
+
+void wireAccounts(Zalos::Core::Platform::AccountProfiles* accounts, Zalos::Core::Network::ZaloClient* zaloClient,
+                  Zalos::Core::Platform::SystemTrayController* trayController, const QProcessEnvironment& environment) {
+    using Zalos::Core::Network::ZaloClient;
+    using Zalos::Core::Platform::AccountProfiles;
+    accounts->setLauncher([environment](const QStringList& arguments) { return startProgram(arguments, environment); });
+    const auto follow = [accounts, zaloClient, signedIn = std::make_shared<bool>(false)]() {
+        if (zaloClient->isLoggedIn()) {
+            *signedIn = true;
+            accounts->signedIn(zaloClient->myUid(), zaloClient->currentUserName(), zaloClient->currentUserAvatar());
+        } else if (*signedIn && !zaloClient->isLoggingIn()) {
+            *signedIn = false;
+            accounts->signedOut();
+        }
+    };
+    QObject::connect(zaloClient, &ZaloClient::loginStateChanged, accounts, follow);
+    QObject::connect(zaloClient, &ZaloClient::userProfileChanged, accounts, follow);
+    QObject::connect(zaloClient->conversationModel(), &Zalos::Core::Models::ConversationModel::unreadCountChanged, accounts,
+                     [accounts](int count) { accounts->setUnread(count); });
+    const auto nameTray = [accounts, zaloClient, trayController]() {
+        trayController->setAccountName(accounts->several() ? zaloClient->currentUserName() : QString());
+    };
+    QObject::connect(accounts, &AccountProfiles::changed, trayController, nameTray);
+    QObject::connect(zaloClient, &ZaloClient::userProfileChanged, trayController, nameTray);
+    nameTray();
+    QObject::connect(accounts, &AccountProfiles::alreadySignedIn, zaloClient, [zaloClient](const QString& name) {
+        zaloClient->showNotice((zaloClient->appLanguage() == QLatin1String("en")
+                                    ? QStringLiteral("%1 is already open in another Nola window. Sign out of one of them.")
+                                    : QStringLiteral("%1 đang mở ở một cửa sổ Nola khác. Hãy đăng xuất ở một trong hai cửa sổ."))
+                                   .arg(name));
+    });
+}
+
 void restartApplication(QQmlApplicationEngine& engine, Zalos::Core::Platform::SingleInstance& singleInstance,
                         const QProcessEnvironment& launchEnvironment, Zalos::Core::Network::ZaloClient* zaloClient,
                         Zalos::Core::Platform::SystemTrayController* trayController) {
@@ -517,14 +575,8 @@ void restartApplication(QQmlApplicationEngine& engine, Zalos::Core::Platform::Si
         zaloClient->calls()->shutdown();
     }
     trayController->shutdown();
-    const QString trustedAppImage = Zalos::Core::Fs::FileUtils::trustedAppImagePath();
-    const QString exe = trustedAppImage.isEmpty() ? QCoreApplication::applicationFilePath() : trustedAppImage;
     singleInstance.release();
-    QProcess relaunch;
-    relaunch.setProgram(exe);
-    relaunch.setArguments(restartArguments());
-    relaunch.setProcessEnvironment(launchEnvironment);
-    relaunch.startDetached();
+    startProgram(restartArguments(), launchEnvironment);
     QCoreApplication::exit(0);
 }
 
@@ -741,7 +793,7 @@ int main(int argc, char* argv[]) {
 
     configureBundledQtEnv();
     keepPrecompiledQml();
-    Zalos::Core::applyAppIdentity();
+    Zalos::Core::applyAppIdentity(Zalos::Core::Platform::AccountProfiles::fromArguments(argc, argv));
     if (Zalos::Core::isHelperRun(argc, argv)) return Zalos::Core::helperMain(argc, argv);
     if (qEnvironmentVariableIsSet("ZALOS_OWN_SCALE_FACTOR")) {
         qunsetenv("QT_SCALE_FACTOR");
@@ -878,6 +930,8 @@ int main(int argc, char* argv[]) {
     parser.addOption(debugOption);
     QCommandLineOption forceSyncV2Option("force-sync-v2", "Debug: use phone history Sync v2 directly (same as ZALOS_FORCE_SYNC_V2=1).");
     parser.addOption(forceSyncV2Option);
+    QCommandLineOption profileOption("profile", "Open the window of another signed-in account.", "number");
+    parser.addOption(profileOption);
     parser.addPositionalArgument("url", "zalo:// or zalo.me link to open.", "[url...]");
     parser.process(app);
     QStringList launchUrls;
@@ -921,8 +975,11 @@ int main(int argc, char* argv[]) {
     trayController->seedAvailabilitySync();
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::availabilityChanged, zaloClient,
                      &Zalos::Core::Network::ZaloClient::trayAvailableChanged);
+    auto accounts = new Zalos::Core::Platform::AccountProfiles(&app);
+    wireAccounts(accounts, zaloClient, trayController, launchEnvironment);
+    const bool onlyOthers = !accounts->secondary() && !accounts->ownSignedIn() && accounts->anotherOpen();
     zaloClient->setLaunchHidden(zaloClient->trayAvailable()
-                                && (parser.isSet(hiddenOption)
+                                && (parser.isSet(hiddenOption) || onlyOthers
                                     || (parser.isSet(autostartOption) && zaloClient->startHiddenInTray())));
     zaloClient->storage()->setAvatarMemoryCleaner([]() { Zalos::Core::Platform::AvatarImageProvider::clearMemCache(); });
 
@@ -953,13 +1010,13 @@ int main(int argc, char* argv[]) {
     engine.addImportPath("qrc:/qt/qml");
 
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated,
-                     &app, [trayController, zaloClient, &singleInstance](QObject* obj, const QUrl& objUrl) {
+                     &app, [trayController, zaloClient, &singleInstance, accounts](QObject* obj, const QUrl& objUrl) {
         if (!obj) {
             std::cerr << "Failed to load QML root component: " << objUrl.toString().toStdString() << std::endl;
             QCoreApplication::exit(-1);
             return;
         }
-        wireRootObject(obj, trayController, zaloClient, singleInstance);
+        wireRootObject(obj, trayController, zaloClient, singleInstance, accounts);
     }, Qt::QueuedConnection);
 
     engine.loadFromModule("Zalos", "Main");
@@ -1009,6 +1066,12 @@ int main(int argc, char* argv[]) {
         setupWindowLifecycle(window, engine, zaloClient, renderProfile, startupClock, performRestart);
     }
     installIdleHeapDecay(zaloClient);
+    if (!accounts->secondary() && !diagnosticRun) {
+        QTimer::singleShot(onlyOthers ? 0 : 4000, accounts, [accounts, onlyOthers]() { accounts->startOpened(!onlyOthers); });
+    }
+    bool installing = false;
+    QObject::connect(zaloClient->updates(), &Zalos::Core::Network::UpdateController::installerStarted, &app,
+                     [&installing]() { installing = true; });
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::memoryTrimRequested, &engine, [&engine]() {
         engine.collectGarbage();
         engine.trimComponentCache();
@@ -1031,5 +1094,7 @@ int main(int argc, char* argv[]) {
         });
     }
 
-    return app.exec();
+    const int result = app.exec();
+    if (installing) accounts->waitUntilOthersClosed(5000);
+    return result;
 }

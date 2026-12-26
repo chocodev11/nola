@@ -1,5 +1,7 @@
 #include "update_controller.h"
 
+#include "app_identity.h"
+
 #include "endpoint_switch.h"
 #include "safe_network_access_manager.h"
 #include "fs/file_utils.h"
@@ -98,6 +100,7 @@ UpdateController::UpdateController(std::function<QString(const QString&, const Q
     m_timer = new QTimer(this);
     m_timer->setInterval(30 * 60 * 1000);
     connect(m_timer, &QTimer::timeout, this, [this]() { maybeAutoCheckUpdates(false); });
+    if (!profileId().isEmpty()) return;
     Platform::RiskNotice::instance()->whenAccepted(this, [this]() {
         m_timer->start();
         QTimer::singleShot(20000, this, [this]() { maybeAutoCheckUpdates(true); });

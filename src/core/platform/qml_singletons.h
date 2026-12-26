@@ -12,6 +12,7 @@
 #include "models/emoji_catalog.h"
 #include "models/message_search_model.h"
 #include "models/rich_composer.h"
+#include "platform/account_profiles.h"
 #include "platform/app_lock.h"
 #include "platform/shortcut_map.h"
 #include "platform/storage_manager.h"
@@ -167,6 +168,17 @@ struct CloudBackupSingleton {
 public:
     static Zalos::Core::Backup::BackupEngine* create(QQmlEngine*, QJSEngine*) {
         return existingInstance<Zalos::Core::Backup::BackupEngine>();
+    }
+};
+
+struct AccountsSingleton {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Platform::AccountProfiles)
+    QML_NAMED_ELEMENT(Accounts)
+    QML_SINGLETON
+public:
+    static Zalos::Core::Platform::AccountProfiles* create(QQmlEngine*, QJSEngine*) {
+        return existingInstance<Zalos::Core::Platform::AccountProfiles>();
     }
 };
 

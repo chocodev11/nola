@@ -860,6 +860,12 @@ void SystemTrayController::setNotificationsEnabled(bool on) {
     m_notificationsEnabled = on;
 }
 
+void SystemTrayController::setAccountName(const QString& name) {
+    if (m_accountName == name) return;
+    m_accountName = name;
+    refreshIconAndTooltip();
+}
+
 void SystemTrayController::setLocked(bool locked) {
     if (m_locked == locked) return;
     m_locked = locked;
@@ -896,7 +902,7 @@ void SystemTrayController::refreshIconAndTooltip() {
         Q_UNUSED(hadOverlay);
 #endif
     }
-    QString tip;
+    QString tip = m_accountName.isEmpty() ? QString() : m_accountName + QLatin1Char('\n');
     if (m_offline) tip += L(QStringLiteral("Đang mất kết nối, Nola sẽ tự kết nối lại\n"),
                             QStringLiteral("Offline, Nola will reconnect automatically\n"));
     if (!m_callPhase.isEmpty() && m_callPhase != QLatin1String("ended")) {

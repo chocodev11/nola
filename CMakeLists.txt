@@ -139,6 +139,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/call/peer_video.cpp
     src/core/platform/single_instance.h
     src/core/platform/single_instance.cpp
+    src/core/platform/account_profiles.h
+    src/core/platform/account_profiles.cpp
     src/core/platform/helper_process.h
     src/core/platform/helper_process.cpp
     src/core/helper_main.h
@@ -600,6 +602,7 @@ qt_add_qml_module(zalos_app
     QML_FILES
         src/qml/Main.qml
         src/qml/sidebar/NavigationRail.qml
+        src/qml/sidebar/AccountSwitcher.qml
         src/qml/sidebar/Sidebar.qml
         src/qml/sidebar/ConversationContextMenus.qml
         src/qml/sidebar/ConversationSelection.qml
@@ -1040,6 +1043,7 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_errors APP_DEFINES)
     zalos_add_unit_test(test_media_slim APP_DEFINES LIBS zalos_app)
     zalos_add_unit_test(test_helper_process LIBS zalos_app)
+    zalos_add_unit_test(test_account_profiles)
     if(NOT APPLE)
         zalos_add_unit_test(test_update APP_DEFINES INCLUDE_DIRS tests LIBS zalos_app)
     endif()
