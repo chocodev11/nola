@@ -143,6 +143,22 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/helper_process.cpp
     src/core/helper_main.h
     src/core/helper_main.cpp
+    src/core/ocr/ocr_page.h
+    src/core/ocr/ocr_page.cpp
+    src/core/ocr/ocr_postprocess.h
+    src/core/ocr/ocr_postprocess.cpp
+    src/core/ocr/ocr_runtime.h
+    src/core/ocr/ocr_runtime.cpp
+    src/core/ocr/ocr_engine.h
+    src/core/ocr/ocr_engine.cpp
+    src/core/ocr/ocr_helper.h
+    src/core/ocr/ocr_helper.cpp
+    src/core/ocr/ocr_reader.h
+    src/core/ocr/ocr_reader.cpp
+    src/core/ocr/table_detect.h
+    src/core/ocr/table_detect.cpp
+    src/core/ocr/table_export.h
+    src/core/ocr/table_export.cpp
     src/core/platform/memory_tuning.h
     src/core/platform/memory_tuning.cpp
     src/core/network/message_scheduler.h
@@ -428,7 +444,8 @@ target_include_directories(zalos_core_common PUBLIC
     third_party/unordered_dense
     ${LZMA_INCLUDE_DIRS}
 )
-target_include_directories(zalos_core_common PRIVATE third_party/mimalloc/include)
+target_include_directories(zalos_core_common PRIVATE third_party/mimalloc/include third_party/onnxruntime)
+set_source_files_properties(src/core/ocr/ocr_runtime.cpp PROPERTIES COMPILE_DEFINITIONS ZALOS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(zalos_core_common PRIVATE ZALOS_APP_VERSION="${PROJECT_VERSION}")
 target_precompile_headers(zalos_core_common PRIVATE src/core/pch.h)
 qt_extract_metatypes(zalos_core_common)
@@ -466,6 +483,11 @@ elseif(WIN32)
         VERBATIM)
     add_custom_target(zalos_curl_runtime ALL DEPENDS libcurl-4.dll)
     add_dependencies(zalos_core_common zalos_curl_runtime)
+    foreach(library onnxruntime.dll pdfium.dll)
+        if(EXISTS "${ZALOS_TOOLCHAIN_BIN}/${library}")
+            file(COPY "${ZALOS_TOOLCHAIN_BIN}/${library}" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
+        endif()
+    endforeach()
 endif()
 if(ZALOS_WITH_CALLS)
     target_compile_definitions(zalos_core_common PUBLIC ZALOS_WITH_CALLS)
@@ -976,6 +998,10 @@ install(FILES assets/fonts/TwemojiMozilla.ttf assets/fonts/TwemojiMozilla-CC-BY-
     assets/fonts/BeVietnamPro-Regular.ttf assets/fonts/BeVietnamPro-Italic.ttf assets/fonts/BeVietnamPro-Medium.ttf
     assets/fonts/BeVietnamPro-SemiBold.ttf assets/fonts/BeVietnamPro-Bold.ttf assets/fonts/BeVietnamPro-OFL.txt
     DESTINATION ${CMAKE_INSTALL_DATADIR}/${APP_SLUG}/fonts
+)
+
+install(FILES assets/ocr/ppocrv5_det.onnx assets/ocr/ppocrv5_vi_rec.onnx assets/ocr/vi_dict.txt assets/ocr/LICENSE.txt
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/${APP_SLUG}/ocr
 )
 
 install(FILES LICENSE THIRD_PARTY_NOTICES.md

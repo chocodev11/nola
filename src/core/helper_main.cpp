@@ -1,5 +1,6 @@
 #include "helper_main.h"
 
+#include "ocr/ocr_helper.h"
 #include "platform/helper_process.h"
 
 #include <cstdlib>
@@ -23,6 +24,7 @@ int echo(int, char*[], Platform::HelperChannel& channel) {
 
 constexpr Helper kHelpers[] = {
     {"echo", echo},
+    {"ocr", Ocr::runHelper},
 };
 
 }
