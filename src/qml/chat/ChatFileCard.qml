@@ -5,6 +5,7 @@ import Zalos
 
 Item {
     id: fileCardBox
+    objectName: "chatFileCard"
     required property string href
     required property string mediaUrl
     required property string text
@@ -126,12 +127,16 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onContainsMouseChanged: fileCard.actionHovered = fileOpenBtnMouse.containsMouse
-                        onClicked: ZaloClient.openFileMessage(fileCardBox.fileUrl, fileCardBox.text)
+                        onClicked: {
+                            if (fileCard.ext === "pdf") PdfOpener.useOtherApp(fileCardBox.text);
+                            ZaloClient.openFileMessage(fileCardBox.fileUrl, fileCardBox.text);
+                        }
                         ZLazyTip {
                             host: fileOpenBtnMouse
                             shown: fileOpenBtnMouse.containsMouse
                             openDelay: 400
-                            text: I18n.t("Mở tệp", "Open file")
+                            text: fileCard.ext === "pdf" ? I18n.t("Mở bằng ứng dụng khác", "Open with another app")
+                                                         : I18n.t("Mở tệp", "Open file")
                         }
                     }
                 }

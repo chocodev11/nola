@@ -725,7 +725,7 @@ Rectangle {
 
     Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("chat.find")
-        enabled: root.visible
+        enabled: root.visible && !PdfOpener.open
         onActivated: root.openSearch()
     }
     function revealAndFlash(row: int, msgId: string): void {

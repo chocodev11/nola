@@ -38,6 +38,7 @@ T.ApplicationWindow {
                                       || ZaloClient.ui.showBankAccountsModal
                                       || ZaloClient.showSyncPrompt
                                       || ZaloClient.screenshot.previewOpen
+                                      || PdfOpener.open
     onAnyModalOpenChanged: if (mainWindow.anyModalOpen) UiWindow.dismissMenusRequested()
     Connections {
         target: ImageViewerState
@@ -86,7 +87,7 @@ T.ApplicationWindow {
         else if (ZaloClient.ui.showAddFriendModal) ZaloClient.ui.closeAddFriend();
         else if (ZaloClient.ui.showSettingsModal) ZaloClient.ui.closeSettings();
     }
-    readonly property bool wheelZoomSuppressed: ImageViewerState.open || ZaloClient.appLock.locked || ZaloClient.screenshot.previewOpen
+    readonly property bool wheelZoomSuppressed: ImageViewerState.open || PdfOpener.open || ZaloClient.appLock.locked || ZaloClient.screenshot.previewOpen
     function showScaleNotice(pct: int): void {
         noticeText.text = I18n.t("Tỉ lệ giao diện: %1%", "Interface scale: %1%").arg(pct);
         noticeBox.visible = true;
@@ -490,7 +491,7 @@ T.ApplicationWindow {
 
     Shortcut {
         sequence: "Esc"
-        enabled: mainWindow.anyModalOpen && !ZaloClient.appLock.locked && !ImageViewerState.open
+        enabled: mainWindow.anyModalOpen && !ZaloClient.appLock.locked && !ImageViewerState.open && !PdfOpener.open
         onActivated: mainWindow.closeTopModal()
     }
 
@@ -869,6 +870,13 @@ T.ApplicationWindow {
         z: 1500
         active: ImageViewerState.open
         source: active ? Qt.resolvedUrl("chat/ImageViewer.qml") : ""
+        onActiveChanged: if (!active) ZaloClient.requestMemoryTrim()
+    }
+
+    LazyOverlay {
+        z: 1500
+        active: PdfOpener.open
+        source: active ? Qt.resolvedUrl("chat/PdfViewer.qml") : ""
         onActiveChanged: if (!active) ZaloClient.requestMemoryTrim()
     }
 

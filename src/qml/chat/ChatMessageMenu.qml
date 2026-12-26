@@ -172,6 +172,18 @@ ZPopupMenu {
             onTriggered: { messageMenu.quickMessageRequested(messageMenu.messageText); messageMenu.close(); }
         }
         ZMenuRow {
+            objectName: "openWithOtherAppRow"
+            visible: messageMenu.messageType === "file" && messageMenu.messageUrl !== ""
+                     && TextUtils.fileExtension(messageMenu.messageText) === "pdf"
+            icon: "open_external"
+            label: I18n.t("Mở bằng ứng dụng khác", "Open with another app")
+            onTriggered: {
+                PdfOpener.useOtherApp(messageMenu.messageText);
+                ZaloClient.openFileMessage(messageMenu.messageUrl, messageMenu.messageText);
+                messageMenu.close();
+            }
+        }
+        ZMenuRow {
             objectName: "saveFileAsRow"
             visible: (messageMenu.messageType === "file" || messageMenu.messageType === "video")
                      && messageMenu.messageUrl !== ""

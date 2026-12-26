@@ -566,7 +566,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
     const QString known = knownDownloadPath(key);
     if (!known.isEmpty() && QFileInfo::exists(known)) {
         if (openAfter) {
-            openLocalFile(known);
+            openLocalFile(known, fileName);
         } else {
             emit notice(L("Tệp đã có tại ", "File is already saved at ") + known);
         }
@@ -575,7 +575,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
     const QString archivedFile = m_mediaArchive ? m_mediaArchive->localPathForUrl(url) : QString();
     const bool hasArchived = !archivedFile.isEmpty() && QFileInfo::exists(archivedFile);
     if (hasArchived && openAfter) {
-        openLocalFile(archivedFile);
+        openLocalFile(archivedFile, fileName);
         return;
     }
     const auto startDownload = [this, url, fileName, goneText, openAfter, key]() {
@@ -592,7 +592,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
         m_downloadProgress.insert(url, 0.0);
         refreshFileState(url, false);
         emit notice(L("Đang tải ", "Downloading ") + QFileInfo(path).fileName() + "...");
-        const DownloadCanceller canceller = downloadToFile(url, path, DownloadOrigin::Message, [this, url, path, key, goneText, openAfter](const QString& error) {
+        const DownloadCanceller canceller = downloadToFile(url, path, DownloadOrigin::Message, [this, url, fileName, path, key, goneText, openAfter](const QString& error) {
             m_downloadsInFlight.remove(key);
             m_downloadProgress.remove(url);
             m_downloadCancels.remove(url);
@@ -612,7 +612,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
             rememberDownload(key, path);
             refreshFileState(url, true);
             emit notice(L("Đã tải về ", "Downloaded to ") + path);
-            if (openAfter) openLocalFile(path);
+            if (openAfter) openLocalFile(path, fileName);
         }, [this, url](qint64 received, qint64 total) {
             if (total <= 0) return;
             const double ratio = qBound(0.0, double(received) / double(total), 1.0);

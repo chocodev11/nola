@@ -31,6 +31,7 @@
 #include "network/zalo_api_client.h"
 #include "offline/data_transfer.h"
 #include "offline/media_archive.h"
+#include "pdf/pdf_opener.h"
 #include "platform/app_lock.h"
 #include "platform/avatar_image_provider.h"
 #include "platform/desktop_notifications.h"
@@ -2549,13 +2550,14 @@ bool ZaloClient::isRiskyToOpen(const QString& path) {
 #endif
 }
 
-bool ZaloClient::openLocalFile(const QString& path) {
+bool ZaloClient::openLocalFile(const QString& path, const QString& title) {
     if (isRiskyToOpen(path)) {
         Fs::FileUtils::openLocalPath(QFileInfo(path).absolutePath());
         emit notice(L("Tệp này có thể chạy chương trình nên Nola mở thư mục chứa tệp thay vì mở trực tiếp.",
                       "This file can run programs, so Nola opened its folder instead of the file."));
         return true;
     }
+    if (Pdf::PdfOpener::offer(path, title)) return true;
     if (Fs::FileUtils::openLocalPath(path)) return true;
     emit notice(L("Không có ứng dụng nào mở được tệp này. Tệp vẫn được lưu tại ", "No app could open this file. It is saved at ")
                 + QDir::toNativeSeparators(path));
