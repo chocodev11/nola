@@ -8,6 +8,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Quick PDF view:** click a PDF in a chat to read it inside Nola, with zoom, search, text selection and copy, and support for password-protected files. "Open with another app" is still in the message menu.
+- **More places for the encrypted backup:** a backup can now go to a folder that OneDrive or Google Drive synchronises, or to any other folder, USB drive or network drive. Signing in to Google Drive or OneDrive directly works in builds that have app ids. See [docs/BACKUP.md](docs/BACKUP.md).
+- **Move a backup to another place:** everything is copied over, then Nola switches. The old copy is left untouched.
+- **Quiet hours:** pick the hours and days when Nola stays silent. Mentions, chosen chats and calls can still get through. Groups can notify only on mentions, and notifications can hide names and text.
+- **Undo send:** optionally hold messages for 5, 10 or 30 seconds and take them back before they leave.
+- **Send later from the Send button:** tonight, tomorrow morning, Monday or an exact time. All scheduled messages are listed in one place.
+- **For organisations:** Group Policy and `policy.json` settings, and a diagnostics export without message text, names or ids. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+### Changed
+
+- A scheduled message that is more than ten minutes overdue, because Nola was closed or the computer asleep, is no longer sent by itself. It is marked as missed for you to send, edit or delete.
+
+### Fixed
+
+- **Black window after minimising:** graphics are now released only while Nola is hidden to the tray.
+- **Window shrinking:** clicking a notification no longer shrinks a maximised or full-screen window.
+- **Pictures missing on a weak network:** avatars, photos and stickers that failed to load are tried again.
+- **Wrong computer clock:** messages you send now stay in the right order.
+- **Recall or delete, then quit:** a recall or deletion still waiting for "undo" is finished before Nola closes.
+- **Your own avatar:** clicking it no longer opens the picture of the profile you viewed before.
+- **Theme previews:** they now show your accent colour as it will really look.
+- **Less processor use:** reading older messages no longer keeps the window redrawing.
+- **@ tags:** they stay with the right person while you edit, in drafts, scheduled messages, replies and photo captions. A contact you gave a nickname is tagged by their own name.
+- **Drafts:** answering from a notification or resending a message no longer clears what you were typing.
+- **Unsent photos and files:** if they cannot be sent, they stay in the message box with your text.
+- **QR code:** it renews again after signing out while your last session was still opening.
+- **Original picture:** the conversation info now opens the original picture.
+- **Closing:** closing or signing out no longer hangs while saved messages are being tidied.
+- **Joined emoji:** emoji made of several parts now show as one picture.
+
+---
+
 ## [1.8.0] - 2026-12-26
 
 First public release of Nola. Everything below is new compared with Zalos 1.7.1.
