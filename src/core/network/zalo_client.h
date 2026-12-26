@@ -1216,6 +1216,7 @@ signals:
     void vulkanSupportChanged();
     void trayAvailableChanged();
     void restartRequested();
+    void removalFinished();
     void memoryTrimRequested();
     void privacySettingsChanged();
     void soundSettingsChanged();
@@ -1509,6 +1510,8 @@ private:
     void archiveConversationWithResult(const QString& id, bool archive, BulkStepDone done);
     void stageConversationDeletes(const QStringList& ids);
     void pumpDeleteQueue();
+    void finishQueuedDelete(const QString& id);
+    void finishPendingRemovals();
     void handleMobileSyncControl(const QJsonObject& content);
     void setMobileSyncState(int state, const QString& status, int progress = 0);
     void trimMessageCaches();
@@ -1745,6 +1748,8 @@ private:
     QTimer* m_pendingDeleteTimer{nullptr};
     QTimer* m_deleteQueueTimer{nullptr};
     QStringList m_deleteQueue;
+    QSet<QString> m_deletesOpen;
+    int m_recallsInFlight{0};
     QString m_pendingRecallId;
     QString m_pendingRecallConvId;
     QTimer* m_pendingRecallTimer{nullptr};

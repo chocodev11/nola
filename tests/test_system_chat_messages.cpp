@@ -943,6 +943,46 @@ private slots:
         QCOMPARE(receipts.value("u-peer").size(), 1);
     }
 
+    void testWaitingRemovalsFinishWhenTheAppRestarts() {
+        const QString owner = QStringLiteral("u-rq-owner");
+        const QString peer = QStringLiteral("u-rq-peer");
+        const QString other = QStringLiteral("u-rq-other");
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+        }
+        const QString undoPath = QStringLiteral("/api/message/undo");
+        const QString deletePath = QStringLiteral("/api/message/deleteconver");
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(undoPath) || r.target.contains(deletePath)) return TestSupport::jsonEnvelope(0);
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.openOfflineCacheForTesting(owner);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(owner);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(owner));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const auto own = [now](const char* id, const QString& to) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "0"}, {"idTo", to}, {"msgType", "webchat"},
+                               {"content", "fixture own words"}, {"ts", QString::number(now - 5000)}};
+        };
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{own("9971", peer), own("9972", other)}, false, false);
+        client.selectConversation(peer, QString(), QString());
+
+        client.recallMessage(QStringLiteral("9971"));
+        client.deleteConversationWithUndo(other);
+        QCOMPARE(api.count(undoPath), 0);
+        QCOMPARE(api.count(deletePath), 0);
+
+        emit client.restartRequested();
+        QCOMPARE(api.count(undoPath), 1);
+        QCOMPARE(api.count(deletePath), 1);
+        QVERIFY(client.messageModel()->message(peer, QStringLiteral("9971")).isRecalled);
+        QCOMPARE(client.messageModel()->threadSize(other), 0);
+    }
+
     void testSharedItemsPerKind() {
         MessageModel model;
         model.setSenderResolver([](const QString& uid) {

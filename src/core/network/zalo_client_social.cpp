@@ -1129,8 +1129,13 @@ void ZaloClient::commitPendingRecall() {
 void ZaloClient::sendRecall(const QString& convId, const QString& msgId) {
     const QJsonObject raw = rawMessage(msgId);
     if (raw.isEmpty() || !m_isLoggedIn) return;
+    ++m_recallsInFlight;
     m_apiClient->session()->undoMessage(convId, isGroupThread(convId), raw,
-        [this, convId, msgId](bool ok, const QJsonValue&, const QString& error, int code) {
+        [this, convId, msgId, gen = m_logoutGen](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (gen == m_logoutGen) {
+                --m_recallsInFlight;
+                emit removalFinished();
+            }
             if (failNoticeIf(ok, "Không thu hồi được tin nhắn: ", "Couldn't recall the message: ", error, code)) return;
             const QString placeholder = L("Tin nhắn đã được thu hồi", "Message recalled");
             m_messageModel->markRecalled(convId, msgId, placeholder);

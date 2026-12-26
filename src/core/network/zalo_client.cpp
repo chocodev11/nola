@@ -444,6 +444,8 @@ void ZaloClient::wireServices() {
     m_pendingRecallTimer->setSingleShot(true);
     m_pendingRecallTimer->setInterval(3000);
     connect(m_pendingRecallTimer, &QTimer::timeout, this, &ZaloClient::commitPendingRecall);
+    connect(this, &ZaloClient::restartRequested, this, &ZaloClient::finishPendingRemovals);
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &ZaloClient::finishPendingRemovals);
     m_storage = new Platform::StorageManager(this);
     m_mediaArchive = new Offline::MediaArchive(this);
     m_dataTransfer = new Offline::DataTransfer(m_offlineStore, m_mediaArchive, this);
@@ -1519,6 +1521,8 @@ void ZaloClient::logout(bool clearMedia) {
     m_deleteQueueTimer->stop();
     m_deleteQueue.clear();
     m_deleteRestore.clear();
+    m_deletesOpen.clear();
+    m_recallsInFlight = 0;
     m_pendingDraftAttachments.clear();
     m_seenFriendRequestIds.clear();
     m_seenFriendRequestsLoaded = false;
