@@ -17,7 +17,8 @@ namespace {
 
 class Overlay : public QRasterWindow {
 public:
-    Overlay(const QImage& image, std::function<void(const QImage&)> done) : m_image(image), m_done(std::move(done)) {
+    Overlay(const QImage& image, std::function<void(const QImage&, const QRect&)> done)
+        : m_image(image), m_done(std::move(done)) {
         setFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
         setCursor(Qt::CrossCursor);
     }
@@ -37,7 +38,7 @@ protected:
 
     void mousePressEvent(QMouseEvent* event) override {
         if (event->button() == Qt::RightButton) {
-            m_done({});
+            m_done({}, {});
             return;
         }
         if (event->button() != Qt::LeftButton) return;
@@ -63,20 +64,20 @@ protected:
         }
         QImage picked = m_image.copy(area);
         picked.setDevicePixelRatio(1.0);
-        m_done(picked);
+        m_done(picked, area);
     }
 
     void keyPressEvent(QKeyEvent* event) override {
-        if (event->key() == Qt::Key_Escape) m_done({});
+        if (event->key() == Qt::Key_Escape) m_done({}, {});
     }
 
-    void closeEvent(QCloseEvent*) override { m_done({}); }
+    void closeEvent(QCloseEvent*) override { m_done({}, {}); }
 
 private:
     QRectF selectionRect() const { return QRectF(m_start, m_end).normalized(); }
 
     QImage m_image;
-    std::function<void(const QImage&)> m_done;
+    std::function<void(const QImage&, const QRect&)> m_done;
     QPointF m_start;
     QPointF m_end;
     bool m_dragging{false};
@@ -86,7 +87,9 @@ private:
 
 RegionSelector::RegionSelector(const QList<Shot>& shots, QObject* parent) : QObject(parent) {
     for (const Shot& shot : shots) {
-        auto* window = new Overlay(shot.image, [this](const QImage& image) { done(image); });
+        auto* window = new Overlay(shot.image, [this, screen = shot.screen](const QImage& image, const QRect& area) {
+            done(image, screen, area);
+        });
         if (shot.screen) window->setScreen(shot.screen);
         window->setGeometry(shot.geometry);
         window->show();
@@ -117,12 +120,16 @@ QRect RegionSelector::pixelRect(const QRectF& selection, const QSizeF& windowSiz
     return QRect(topLeft, QSize(end.x() - topLeft.x(), end.y() - topLeft.y())).intersected(QRect(QPoint(0, 0), imageSize));
 }
 
-void RegionSelector::done(const QImage& image) {
+void RegionSelector::done(const QImage& image, QScreen* screen, const QRect& area) {
     if (m_done) return;
     m_done = true;
     for (QRasterWindow* window : std::as_const(m_windows)) window->hide();
-    if (image.isNull()) emit cancelled();
-    else emit selected(image);
+    if (image.isNull()) {
+        emit cancelled();
+        return;
+    }
+    emit areaSelected(screen, area);
+    emit selected(image);
 }
 
 }
