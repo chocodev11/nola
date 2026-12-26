@@ -91,7 +91,7 @@ QtObject {
         pickView.source = suggest.items[at];
         ZaloClient.composer.resetPreedit();
         if (suggest.mode === "mention") {
-            const label = "@" + pickView.name;
+            const label = "@" + pickView.insertName;
             const head = TextUtils.substring(composed, 0, suggest.start);
             const tail = TextUtils.substring(composed, cursor, composed.length);
             suggest.textReplaced(head + label + " " + tail, suggest.start + label.length + 1);

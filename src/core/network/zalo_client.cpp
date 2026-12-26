@@ -2153,10 +2153,11 @@ QVariantList ZaloClient::groupMembers(const QString& groupId) {
     for (const QString& id : roster.members) {
         const bool isMe = !m_myUid.isEmpty() && id == m_myUid;
         const QString name = isMe ? m_userName : displayNameOf(id);
-        if (name.isEmpty() && !isMe) missing = true;
+        const QString realName = isMe ? m_userName : m_users.value(id).name;
+        if (realName.isEmpty() && !isMe) missing = true;
         const QString role = id == roster.creator ? QStringLiteral("owner")
                              : roster.admins.contains(id) ? QStringLiteral("admin") : QStringLiteral("member");
-        const QVariantMap entry{{"id", id}, {"name", name},
+        const QVariantMap entry{{"id", id}, {"name", name}, {"realName", realName},
                                 {"foldedName", Models::foldForSearch(name)},
                                 {"avatar", isMe ? m_userAvatar : m_users.value(id).avatar},
                                 {"role", role}, {"isMe", isMe}};
@@ -2180,7 +2181,7 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
     if (!m_isLoggedIn || m_memberLookupInFlight.contains(groupId)) return;
     QStringList unknown;
     for (const QString& id : m_groupRosters.value(groupId).members) {
-        if (id != m_myUid && displayNameOf(id).isEmpty() && !m_unresolvedMembers.contains(id)) unknown << id;
+        if (id != m_myUid && m_users.value(id).name.isEmpty() && !m_unresolvedMembers.contains(id)) unknown << id;
         if (unknown.size() >= 100) break;
     }
     if (unknown.isEmpty()) return;
@@ -2199,7 +2200,7 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
         m_groupMembersCache.clear();
         refreshGroupSenderPrefixes(resolved);
         for (const QString& id : unknown) {
-            if (displayNameOf(id).isEmpty()) {
+            if (m_users.value(id).name.isEmpty()) {
                 m_unresolvedMembers.insert(id);
             }
         }

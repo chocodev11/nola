@@ -644,6 +644,18 @@ private slots:
         QCOMPARE(composer.mentionCandidates(QStringLiteral("dang"), QString()).at(0).toMap().value(QStringLiteral("name")).toString(),
                  QStringLiteral("Đặng Thị Ánh"));
 
+        client.applyAliasesForTesting({{QStringLiteral("u-mention-b"), QStringLiteral("Sếp")}});
+        client.applyGroupInfoForTesting(QJsonObject{{"g-alias", QJsonObject{
+            {"name", "Fixture Alias Group"}, {"totalMember", 2}, {"creatorId", "u-me"},
+            {"memVerList", QJsonArray{"u-me_0", "u-mention-b_0"}}}}});
+        composer.setGroupId(QStringLiteral("g-alias"));
+        for (const QString& query : {QStringLiteral("sep"), QStringLiteral("tran")}) {
+            const QVariantMap aliased = composer.mentionCandidates(query, QString()).at(0).toMap();
+            QCOMPARE(aliased.value(QStringLiteral("name")).toString(), QStringLiteral("Sếp"));
+            QCOMPARE(aliased.value(QStringLiteral("insertName")).toString(), QStringLiteral("Trần Bê"));
+            QCOMPARE(aliased.value(QStringLiteral("hint")).toString(), QStringLiteral("Trần Bê"));
+        }
+
         MentionRosterStub stub;
         stub.rows = {QVariantMap{{"id", "u-mention-c"}, {"name", "Lê Đình Ơn"}}};
         composer.setClient(&stub);

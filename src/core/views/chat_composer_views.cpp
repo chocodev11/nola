@@ -133,6 +133,7 @@ QVariantList ChatComposerView::mentionCandidates(const QString& query, const QSt
     if (allMatches) {
         out.append(QVariantMap{{QStringLiteral("uid"), QStringLiteral("-1")},
                                {QStringLiteral("name"), QStringLiteral("All")},
+                               {QStringLiteral("insertName"), QStringLiteral("All")},
                                {QStringLiteral("avatar"), QString()},
                                {QStringLiteral("hint"), allHint}});
     }
@@ -140,16 +141,19 @@ QVariantList ChatComposerView::mentionCandidates(const QString& query, const QSt
         if (out.size() >= kMaxRows) break;
         const QVariantMap member = row.toMap();
         const QString name = member.value(QStringLiteral("name")).toString();
-        if (member.value(QStringLiteral("isMe")).toBool() || name.isEmpty()) continue;
+        const QString realName = member.value(QStringLiteral("realName"), name).toString();
+        if (member.value(QStringLiteral("isMe")).toBool() || name.isEmpty() || realName.isEmpty()) continue;
         if (!folded.isEmpty()) {
             QString foldedName = member.value(QStringLiteral("foldedName")).toString();
             if (foldedName.isEmpty()) foldedName = Models::foldForSearch(name);
-            if (!foldedName.contains(folded)) continue;
+            if (!foldedName.contains(folded)
+                && (realName == name || !Models::foldForSearch(realName).contains(folded))) continue;
         }
         out.append(QVariantMap{{QStringLiteral("uid"), member.value(QStringLiteral("id")).toString()},
                                {QStringLiteral("name"), name},
+                               {QStringLiteral("insertName"), realName},
                                {QStringLiteral("avatar"), member.value(QStringLiteral("avatar")).toString()},
-                               {QStringLiteral("hint"), QString()}});
+                               {QStringLiteral("hint"), realName == name ? QString() : realName}});
     }
     return out;
 }

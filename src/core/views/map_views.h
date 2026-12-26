@@ -66,6 +66,7 @@ class ChatItemView : public MapView {
     Q_OBJECT
     Q_PROPERTY(QString uid READ uid NOTIFY changed FINAL)
     Q_PROPERTY(QString name READ name NOTIFY changed FINAL)
+    Q_PROPERTY(QString insertName READ insertName NOTIFY changed FINAL)
     Q_PROPERTY(QString avatar READ avatar NOTIFY changed FINAL)
     Q_PROPERTY(QString keyword READ keyword NOTIFY changed FINAL)
     Q_PROPERTY(QString hint READ hint NOTIFY changed FINAL)
@@ -79,6 +80,7 @@ public:
     }
     QString uid() const { return str("uid"); }
     QString name() const { return str("name"); }
+    QString insertName() const { return str("insertName"); }
     QString avatar() const { return str("avatar"); }
     QString keyword() const { return str("keyword"); }
     QString hint() const { return str("hint"); }
