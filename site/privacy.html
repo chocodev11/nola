@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quyền riêng tư của Nola</title>
+<meta name="description" content="Nola lưu gì trên máy bạn, gửi gì đi đâu, và dùng quyền Google Drive như thế nào.">
+<meta name="theme-color" content="#0068FF">
+<link rel="canonical" href="https://chocodev11.github.io/nola/privacy.html">
+<link rel="icon" href="nola.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<style>
+.policy{max-width:720px;margin:0 auto;padding:56px 22px 72px}
+.policy h1{font-size:clamp(32px,5vw,46px);color:var(--ink);margin:18px 0 6px}
+.policy h2{font-size:23px;letter-spacing:-.01em;margin:36px 0 10px}
+.policy p,.policy li{color:var(--sub)}
+.policy p{margin:0 0 12px}
+.policy ul{margin:0;padding-left:1.2em}
+.policy li{padding-bottom:8px}
+.policy div{border-top:1px solid var(--line);margin-top:52px;padding-top:12px}
+</style>
+</head>
+<body>
+<main class="policy">
+  <a href="./">Về trang Nola</a>
+  <h1>Quyền riêng tư</h1>
+  <p>Cập nhật ngày 27/12/2026. <a href="#en">English below</a></p>
+  <p>Nola là ứng dụng Zalo không chính thức, chạy trên máy của bạn. Nola không có máy chủ riêng, không thu thập dữ liệu sử dụng và không có quảng cáo.</p>
+
+  <h2>Dữ liệu trên máy bạn</h2>
+  <p>Tin nhắn, ảnh và phiên đăng nhập Zalo được lưu trên máy bạn. Nola kết nối thẳng tới máy chủ của Zalo để nhận và gửi tin nhắn.</p>
+
+  <h2>Khi bạn sao lưu vào Google Drive</h2>
+  <ul>
+    <li>Nola chỉ xin quyền <code>drive.file</code>, nên chỉ xem, sửa và xóa được những tệp do chính Nola tạo trong Drive của bạn.</li>
+    <li>Nola đọc địa chỉ email của tài khoản Google đó để cho bạn biết đang sao lưu vào tài khoản nào. Địa chỉ này chỉ lưu trên máy bạn.</li>
+    <li>Tin nhắn và ảnh được mã hóa trên máy trước khi tải lên. Chỉ mật khẩu sao lưu hoặc khóa khôi phục của bạn mở được. Google vẫn thấy số lượng, dung lượng và thời điểm của các tệp.</li>
+    <li>Thông tin đăng nhập Google nằm trong kho mật khẩu của hệ điều hành. Nola không bao giờ thấy mật khẩu Google của bạn.</li>
+    <li>Dữ liệu nhận từ Google không được gửi cho tác giả Nola hay bên nào khác, không dùng cho quảng cáo và không dùng để huấn luyện AI.</li>
+  </ul>
+  <p>Muốn dừng, hãy tắt sao lưu trong Cài đặt, gỡ quyền của Nola tại <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a> và xóa thư mục "Nola backup" trong Drive.</p>
+
+  <h2>Khi bạn dùng tính năng khác</h2>
+  <ul>
+    <li>Dịch tin nhắn: nội dung được gửi sang Google để dịch. Nola hỏi bạn trước lần đầu.</li>
+    <li>Tin nhắn vị trí: ảnh bản đồ được tải từ OpenStreetMap.</li>
+    <li>Sao lưu vào OneDrive, thư mục hoặc kho S3: bản đã mã hóa được gửi tới đúng nơi bạn chọn.</li>
+  </ul>
+
+  <h2>Liên hệ</h2>
+  <p><a href="mailto:nola-app-support@googlegroups.com">nola-app-support@googlegroups.com</a></p>
+
+  <div id="en" lang="en">
+    <h2>Privacy policy</h2>
+    <p>Nola is an unofficial Zalo client that runs on your computer. It has no server of its own, collects no usage data and shows no ads. Messages, photos and your Zalo sign-in are stored on your computer, and Nola talks directly to Zalo's servers.</p>
+    <p>If you turn on backup to Google Drive:</p>
+    <ul>
+      <li>Nola asks only for the <code>drive.file</code> permission. It can see, change and delete only the files it created itself.</li>
+      <li>It reads the email address of that Google account to show you which account is connected. The address is stored only on your computer.</li>
+      <li>Messages and photos are encrypted on your computer before upload. Only your backup passphrase or recovery key opens them. Google can still see the number, size and time of the files.</li>
+      <li>The Google sign-in token is kept in your operating system's password store. Nola never sees your Google password.</li>
+      <li>Data received from Google is not sent to the author of Nola or to anyone else, and is not used for advertising or to train AI models.</li>
+    </ul>
+    <p>To stop, turn off backup in Settings, remove Nola at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a> and delete the "Nola backup" folder in Drive.</p>
+    <p>Nola's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+    <p>Other features: translating a message sends its text to Google, after asking you the first time; location messages load map images from OpenStreetMap; backups to OneDrive, a folder or S3 storage go, encrypted, only to the place you choose.</p>
+    <p>Contact: <a href="mailto:nola-app-support@googlegroups.com">nola-app-support@googlegroups.com</a></p>
+  </div>
+</main>
+</body>
+</html>
