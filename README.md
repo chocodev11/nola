@@ -1,11 +1,11 @@
 <p align="center">
-  <a href="https://chocodev11.github.io/nola/"><img src="docs/images/banner.png" alt="Nola, an unofficial Zalo client" width="100%"></a>
+  <a href="https://nola-chat.github.io/nola/"><img src="docs/images/banner.png" alt="Nola, an unofficial Zalo client" width="100%"></a>
 </p>
 
 <p align="center">
   <a href="README.vi.md"><b>Tiếng Việt</b></a> ·
-  <a href="https://chocodev11.github.io/nola/"><b>Try it in the browser</b></a> ·
-  <a href="https://github.com/chocodev11/nola/releases/latest"><b>Download</b></a> ·
+  <a href="https://nola-chat.github.io/nola/"><b>Try it in the browser</b></a> ·
+  <a href="https://github.com/nola-chat/nola/releases/latest"><b>Download</b></a> ·
   <a href="CHANGELOG.md">What's new</a>
 </p>
 
@@ -69,7 +69,7 @@ Turn shrinking on in **Settings → Data**. Equal photos take up space once, wit
 
 ## Install on Windows
 
-1. Download the `-setup.exe` file from the [release page](https://github.com/chocodev11/nola/releases/latest). It needs
+1. Download the `-setup.exe` file from the [release page](https://github.com/nola-chat/nola/releases/latest). It needs
    64-bit Windows 10 or 11 and no administrator rights. Prefer not to install? Take the `.zip` and run `nola.exe`.
 2. The installer is not signed, so Windows shows a warning. If the file came from the page above, choose **More info**
    and then **Run anyway**.
@@ -84,7 +84,7 @@ There are no packages yet, so build it as described below.
 ## Build
 
 ```bash
-git clone https://github.com/chocodev11/nola.git && cd nola
+git clone https://github.com/nola-chat/nola.git && cd nola
 docker compose run --rm build
 docker compose run --rm test
 ```

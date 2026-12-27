@@ -1,4 +1,4 @@
-const REPO = "chocodev11/nola";
+const REPO = "nola-chat/nola";
 const $ = (s, el = document) => el.querySelector(s);
 const el = (tag, cls, html) => {
   const n = document.createElement(tag);

@@ -21,7 +21,7 @@ You need:
 - Docker or Podman, with the Compose plugin (`docker compose` or `podman compose`)
 
 ```bash
-git clone https://github.com/chocodev11/nola.git
+git clone https://github.com/nola-chat/nola.git
 cd nola
 ```
 

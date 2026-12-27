@@ -1,10 +1,10 @@
 <p align="center">
-  <a href="https://chocodev11.github.io/nola/"><img src="docs/images/banner.png" alt="Nola: nhắn Zalo, nhẹ tênh" width="100%"></a>
+  <a href="https://nola-chat.github.io/nola/"><img src="docs/images/banner.png" alt="Nola: nhắn Zalo, nhẹ tênh" width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://chocodev11.github.io/nola/"><b>Dùng thử trên web</b></a> ·
-  <a href="https://github.com/chocodev11/nola/releases/latest"><b>Tải về</b></a> ·
+  <a href="https://nola-chat.github.io/nola/"><b>Dùng thử trên web</b></a> ·
+  <a href="https://github.com/nola-chat/nola/releases/latest"><b>Tải về</b></a> ·
   <a href="CHANGELOG.md">Có gì mới</a> ·
   <a href="README.md">English</a>
 </p>
@@ -67,7 +67,7 @@ Bật nén trong **Cài đặt → Dữ liệu**. Ảnh trùng nhau thì chỉ c
 
 ## Cài trên Windows
 
-1. Tải tệp `-setup.exe` ở [trang phát hành](https://github.com/chocodev11/nola/releases/latest). Cần Windows 10 hoặc 11,
+1. Tải tệp `-setup.exe` ở [trang phát hành](https://github.com/nola-chat/nola/releases/latest). Cần Windows 10 hoặc 11,
    64 bit, không cần quyền quản trị. Không muốn cài thì tải tệp `.zip` và chạy `nola.exe`.
 2. Installer chưa có chữ ký số nên Windows sẽ cảnh báo. Nếu bạn tải từ đúng trang trên, bấm **Thông tin thêm** rồi
    **Vẫn chạy**.
@@ -82,7 +82,7 @@ Chưa có gói cài sẵn, bạn tự build theo hướng dẫn bên dưới.
 ## Tự build
 
 ```bash
-git clone https://github.com/chocodev11/nola.git && cd nola
+git clone https://github.com/nola-chat/nola.git && cd nola
 docker compose run --rm build
 docker compose run --rm test
 ```

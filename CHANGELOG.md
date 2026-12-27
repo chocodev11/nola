@@ -87,7 +87,7 @@ First public release of Nola. Everything below is new compared with Zalos 1.7.1.
 - Opening a chat, its pictures and Settings happens in one step instead of piece by piece.
 - Equal photos, videos and voice messages share their disk space, and saved JPEG photos are about 13% smaller without losing a pixel.
 - Nola has its own identity, settings and message store. It installs next to Zalos and shares nothing with it.
-- The upstream update check is off. New versions are published on the [release page](https://github.com/chocodev11/nola/releases).
+- The upstream update check is off. New versions are published on the [release page](https://github.com/nola-chat/nola/releases).
 
 ### Fixed
 
