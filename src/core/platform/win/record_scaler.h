@@ -33,7 +33,8 @@ public:
     virtual IMFDXGIDeviceManager* manager() const { return nullptr; }
 };
 
-std::unique_ptr<Scaler> videoScaler(ID3D11Device* device, QSize source, QSize output, int fps, bool readBack);
+std::unique_ptr<Scaler> videoScaler(ID3D11Device* device, QSize source, QSize output, int fps, bool readBack,
+                                    bool bt601 = false);
 std::unique_ptr<Scaler> plainScaler(QSize output);
 
 }

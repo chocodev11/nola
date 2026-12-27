@@ -1,7 +1,6 @@
 #include "network/epoch_time.h"
 #include "call_bridge.h"
 #include "platform/multimedia_support.h"
-#include "platform/text_utils.h"
 #include "app_identity.h"
 
 #include "h264_codec.h"
@@ -487,7 +486,7 @@ CallBridge::~CallBridge() {
     }
 }
 
-bool CallBridge::videoSupported() { return OpenH264::instance().available(); }
+bool CallBridge::videoSupported() { return VideoCodec::available(); }
 
 void CallBridge::startVideoPipeline() {
     if (m_videoThread || !videoSupported()) return;
@@ -1591,8 +1590,7 @@ void CallBridge::startGroupCall(const QString& groupId, const QString& groupName
 }
 
 bool CallBridge::cameraAvailable() const {
-    return Platform::TextUtils::videoCallsSupported() && CameraSender::encoderAvailable()
-        && CameraSender::cameraAvailable();
+    return CameraSender::encoderAvailable() && CameraSender::cameraAvailable();
 }
 
 bool CallBridge::screenShareAvailable() const {

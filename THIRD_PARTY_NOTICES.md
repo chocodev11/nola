@@ -94,7 +94,7 @@ These come from their own publishers, unchanged. `scripts/fetch_windows_libs.py`
 | FFmpeg 9.1, slim build without GPL parts | LGPL-2.1-or-later | `ffmpeg.exe` |
 | NVIDIA codec headers (ffnvcodec) | MIT | `ffmpeg.exe` (headers only) |
 
-The components compiled into the program (SQLite, yyjson, unordered_dense), the bundled fonts and the text recognition models are the ones listed above. The call engine, mimalloc and OpenH264 are not shipped on Windows.
+The components compiled into the program (SQLite, yyjson, unordered_dense), the bundled fonts and the text recognition models are the ones listed above. mimalloc and OpenH264 are not shipped on Windows; video calls use the H.264 codec in Windows (Media Foundation).
 
 ## Libraries required from the system (not shipped)
 

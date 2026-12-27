@@ -11,7 +11,7 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
 | :--- | :--- |
 | `src/main.cpp` | Start-up: command-line options, QML engine, wiring between the core services and the interface. |
 | `src/core/network/` | `ZaloClient`, the facade the interface uses. Sign-in, REST and realtime connections, profile data, and persisted settings. |
-| `src/core/call/` | Call sessions. Bridges the UI to the call engine process; camera capture, video decoding and screen sharing for calls. |
+| `src/core/call/` | Call sessions. Bridges the UI to the call engine process; camera capture, video decoding and screen sharing for calls. H.264 is OpenH264 on Linux and Media Foundation on Windows (`platform/win/h264_codec.cpp`); `platform/win/screen_feed.cpp` captures a shared screen on Windows. |
 | `src/core/crypto/` | Cryptographic helpers used by the network and storage layers. |
 | `src/core/fs/` | File helpers shared by downloads, uploads and backups. |
 | `src/core/media/` | Media helpers, voice recording and playback, and the software video item. |

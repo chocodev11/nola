@@ -45,7 +45,7 @@ RowLayout {
         }
     }
     Rectangle {
-        visible: TextUtils.callsSupported && (TextUtils.videoCallsSupported || !(ZaloClient.currentConversationIsGroup || card.extra.callGroup))
+        visible: TextUtils.callsSupported
         Layout.leftMargin: Theme.dp(6)
         Layout.preferredHeight: Theme.dp(28)
         Layout.preferredWidth: callBackText.implicitWidth + Theme.dp(20)
@@ -65,7 +65,7 @@ RowLayout {
             cursorShape: Qt.PointingHandCursor
             onClicked: {
                 if (ZaloClient.currentConversationIsGroup || card.extra.callGroup) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
-                else if (card.extra.callVideo && TextUtils.videoCallsSupported) ZaloClient.startVideoCall();
+                else if (card.extra.callVideo) ZaloClient.startVideoCall();
                 else ZaloClient.startVoiceCall();
             }
         }

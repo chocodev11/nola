@@ -72,12 +72,13 @@ ComPtr<ID3D11Texture2D> texture(ID3D11Device* device, QSize size, DXGI_FORMAT fo
 
 class VideoScaler : public Scaler {
 public:
-    bool open(ID3D11Device* device, QSize source, QSize output, int fps, bool readBack) {
+    bool open(ID3D11Device* device, QSize source, QSize output, int fps, bool readBack, bool bt601) {
         m_device = device;
         m_device->GetImmediateContext(&m_context);
         m_output = output;
         m_fps = fps;
         m_readBack = readBack;
+        if (bt601) m_yuv = DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P601;
         if (FAILED(m_device.As(&m_video)) || FAILED(m_context.As(&m_blitter)) || !prepare(source)) return false;
         if (readBack) {
             m_target = texture(device, output, DXGI_FORMAT_NV12, D3D11_USAGE_DEFAULT);
@@ -155,7 +156,7 @@ private:
         m_blitter->VideoProcessorSetStreamFrameFormat(m_processor.Get(), 0, D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE);
         m_blitter->VideoProcessorSetStreamAutoProcessingMode(m_processor.Get(), 0, FALSE);
         m_blitter->VideoProcessorSetStreamColorSpace1(m_processor.Get(), 0, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
-        m_blitter->VideoProcessorSetOutputColorSpace1(m_processor.Get(), DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709);
+        m_blitter->VideoProcessorSetOutputColorSpace1(m_processor.Get(), m_yuv);
         D3D11_VIDEO_COLOR black{};
         black.RGBA.A = 1.0f;
         m_blitter->VideoProcessorSetOutputBackgroundColor(m_processor.Get(), FALSE, &black);
@@ -224,6 +225,7 @@ private:
     QSize m_output;
     int m_fps{0};
     bool m_readBack{false};
+    DXGI_COLOR_SPACE_TYPE m_yuv{DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709};
 };
 
 class PlainScaler : public Scaler {
@@ -332,9 +334,9 @@ Sample SurfacePool::take(ComPtr<ID3D11Texture2D>& texture, UINT& slice) {
     return sample;
 }
 
-std::unique_ptr<Scaler> videoScaler(ID3D11Device* device, QSize source, QSize output, int fps, bool readBack) {
+std::unique_ptr<Scaler> videoScaler(ID3D11Device* device, QSize source, QSize output, int fps, bool readBack, bool bt601) {
     auto scaler = std::make_unique<VideoScaler>();
-    if (!scaler->open(device, source, output, fps, readBack)) return nullptr;
+    if (!scaler->open(device, source, output, fps, readBack, bt601)) return nullptr;
     return scaler;
 }
 

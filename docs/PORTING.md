@@ -34,8 +34,14 @@ The secret store uses DPAPI for the current user, so a saved backup unlocks with
 
 ### Calls
 
-Windows has voice calls between two people. Video calls, screen sharing and the group call buttons are hidden through
-`TextUtils.videoCallsSupported`; an incoming video or group call can be answered with sound only.
+Windows has voice and video calls, screen sharing and group calls. H.264 comes from the codec in Windows (Media
+Foundation), so nothing is shipped for it. Windows N editions lack it until the Media Feature Pack is installed; the call
+screen says so and the call has sound only.
+
+Sharing one screen uses Windows Graphics Capture and scales on the graphics card (`platform/win/screen_feed.cpp`).
+Sharing all screens, or a screen that cannot be captured that way, uses Qt's screen grab, which is much slower. The camera
+is Qt Multimedia's `windows` backend. It does not report camera errors, so a camera that sends no picture for six seconds
+is closed and the call screen says it could not be opened.
 
 `nola-call.exe` and `nola-call-audio.exe` sit next to `nola.exe`, in the build tree and in the package. The app stops
 the engine with `QProcess::terminate()`, which arrives as `WM_CLOSE`. If the app dies, the engine exits when its sockets

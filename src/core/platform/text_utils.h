@@ -14,18 +14,10 @@ namespace Zalos::Core::Platform {
 class TextUtils : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool callsSupported READ callsSupported CONSTANT FINAL)
-    Q_PROPERTY(bool videoCallsSupported READ videoCallsSupported CONSTANT FINAL)
 
 public:
     bool callsSupported() const {
 #ifdef ZALOS_WITH_CALLS
-        return true;
-#else
-        return false;
-#endif
-    }
-    static bool videoCallsSupported() {
-#if defined(ZALOS_WITH_CALLS) && !defined(Q_OS_WIN)
         return true;
 #else
         return false;

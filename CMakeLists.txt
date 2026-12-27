@@ -112,12 +112,14 @@ pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
 pkg_check_modules(TURBOJPEG IMPORTED_TARGET libturbojpeg>=3.0)
 pkg_check_modules(AVIF IMPORTED_TARGET libavif>=1.0)
 
-include(CheckIncludeFileCXX)
-check_include_file_cxx(wels/codec_api.h ZALOS_HAVE_OPENH264)
-if(ZALOS_HAVE_OPENH264)
-    add_compile_definitions(ZALOS_HAVE_OPENH264)
-else()
-    message(WARNING "OpenH264 headers (wels/codec_api.h) not found: call video will be unavailable")
+if(NOT WIN32)
+    include(CheckIncludeFileCXX)
+    check_include_file_cxx(wels/codec_api.h ZALOS_HAVE_OPENH264)
+    if(ZALOS_HAVE_OPENH264)
+        add_compile_definitions(ZALOS_HAVE_OPENH264)
+    else()
+        message(WARNING "OpenH264 headers (wels/codec_api.h) not found: call video will be unavailable")
+    endif()
 endif()
 
 include(GNUInstallDirs)
@@ -401,6 +403,9 @@ elseif(WIN32)
         src/core/platform/win/record_capture.cpp
         src/core/platform/win/record_helper.h
         src/core/platform/win/record_helper.cpp
+        src/core/platform/win/h264_codec.cpp
+        src/core/platform/win/screen_feed.h
+        src/core/platform/win/screen_feed.cpp
     )
     set(ZALOS_PLATFORM_APP_SOURCES
         src/core/platform/win/theme_system.cpp

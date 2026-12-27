@@ -5,11 +5,22 @@
 #include <QString>
 #include <QVideoFrame>
 
+#ifdef Q_OS_WIN
+#include <memory>
+#else
 class ISVCDecoder;
 class ISVCEncoder;
+#endif
 
 namespace Zalos::Core::Call {
 
+struct VideoCodec {
+    static bool available();
+    static QString name();
+    static QString unavailableReason();
+};
+
+#ifndef Q_OS_WIN
 class OpenH264 {
 public:
     static OpenH264& instance();
@@ -37,6 +48,7 @@ private:
     CreateEncoderFn m_createEncoder{nullptr};
     DestroyEncoderFn m_destroyEncoder{nullptr};
 };
+#endif
 
 class H264Decoder {
 public:
@@ -49,12 +61,17 @@ public:
     QVideoFrame decode(const QByteArray& accessUnit, bool* damaged = nullptr);
 
 private:
+#ifdef Q_OS_WIN
+    struct State;
+    std::unique_ptr<State> m_decoder;
+#else
     ISVCDecoder* m_decoder{nullptr};
+#endif
 };
 
 class H264Encoder {
 public:
-    H264Encoder() = default;
+    H264Encoder();
     ~H264Encoder();
     H264Encoder(const H264Encoder&) = delete;
     H264Encoder& operator=(const H264Encoder&) = delete;
@@ -68,11 +85,16 @@ public:
     QByteArray encodeI420(const QByteArray& i420, qint64 timestampMs, bool forceKey, bool* isKey = nullptr);
 
 private:
+#ifdef Q_OS_WIN
+    struct State;
+    std::unique_ptr<State> m_encoder;
+#else
     ISVCEncoder* m_encoder{nullptr};
-    QSize m_size;
     int m_bitrate{0};
     QByteArray m_picStorage;
     QByteArray m_infoStorage;
+#endif
+    QSize m_size;
 };
 
 bool imageToI420Into(const QImage& source, QSize size, QByteArray& out);

@@ -2,7 +2,6 @@
 #include "fs/file_utils.h"
 #include "app_identity.h"
 #include "notification_rules.h"
-#include "text_utils.h"
 #ifdef Q_OS_WIN
 #include "win/shell_icon.h"
 #else
@@ -674,7 +673,6 @@ void SystemTrayController::retranslate() {
     const bool active = !m_callPhase.isEmpty() && m_callPhase != QLatin1String("ended");
     const bool incoming = m_callPhase == QLatin1String("incoming");
     const bool inCall = active && !incoming;
-    const bool video = m_callIsVideo && TextUtils::videoCallsSupported();
     const QString peer = callPeerLabel();
     if (m_callStatusAction) {
         m_callStatusAction->setVisible(active);
@@ -684,11 +682,11 @@ void SystemTrayController::retranslate() {
     }
     if (m_callAcceptAction) {
         m_callAcceptAction->setVisible(incoming);
-        m_callAcceptAction->setText(video ? L(QStringLiteral("Trả lời bằng video"), QStringLiteral("Answer with video"))
-                                          : L(QStringLiteral("Trả lời cuộc gọi"), QStringLiteral("Answer call")));
+        m_callAcceptAction->setText(m_callIsVideo ? L(QStringLiteral("Trả lời bằng video"), QStringLiteral("Answer with video"))
+                                                  : L(QStringLiteral("Trả lời cuộc gọi"), QStringLiteral("Answer call")));
     }
     if (m_callAcceptNoCamAction) {
-        m_callAcceptNoCamAction->setVisible(incoming && video);
+        m_callAcceptNoCamAction->setVisible(incoming && m_callIsVideo);
         m_callAcceptNoCamAction->setText(L(QStringLiteral("Trả lời không mở camera"), QStringLiteral("Answer without camera")));
     }
     if (m_callRejectAction) {
@@ -706,12 +704,12 @@ void SystemTrayController::retranslate() {
         m_callSpeakerAction->setText(L(QStringLiteral("Tắt loa"), QStringLiteral("Mute speaker")));
     }
     if (m_callCameraAction) {
-        m_callCameraAction->setVisible(inCall && video);
+        m_callCameraAction->setVisible(inCall && m_callIsVideo);
         m_callCameraAction->setChecked(m_callCameraOn);
         m_callCameraAction->setText(L(QStringLiteral("Bật camera"), QStringLiteral("Camera on")));
     }
     if (m_callScreenShareAction) {
-        m_callScreenShareAction->setVisible(m_callPhase == QLatin1String("connected") && TextUtils::videoCallsSupported());
+        m_callScreenShareAction->setVisible(m_callPhase == QLatin1String("connected"));
         m_callScreenShareAction->setChecked(m_callScreenShareOn);
         m_callScreenShareAction->setText(L(QStringLiteral("Chia sẻ màn hình"), QStringLiteral("Share screen")));
     }

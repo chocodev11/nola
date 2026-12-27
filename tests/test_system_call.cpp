@@ -2,7 +2,6 @@
 #include "test_settle.h"
 #include "core/platform/vulkan_probe.h"
 #include "network/error_catalog.h"
-#include "platform/text_utils.h"
 #include <QRandomGenerator>
 
 class TestSystemCall : public QObject {
@@ -468,8 +467,8 @@ private slots:
 
     void testEncoderRetuneAcrossRungs() {
         using namespace Zalos::Core::Call;
-        if (!OpenH264::instance().available())
-            QSKIP(qPrintable("OpenH264 unavailable: " + OpenH264::instance().unavailableReason()));
+        if (!VideoCodec::available())
+            QSKIP(qPrintable("H.264 unavailable: " + VideoCodec::unavailableReason()));
         H264Encoder encoder;
         QVERIFY(encoder.open(QSize(640, 360), 15, 300000));
         QVERIFY(encoder.retune(20, 500000));
@@ -480,9 +479,34 @@ private slots:
         QVERIFY(encoder.isOpen());
     }
 
+    void testDecoderRecoversAtNextKeyFrame() {
+        using namespace Zalos::Core::Call;
+        if (!VideoCodec::available())
+            QSKIP(qPrintable("H.264 unavailable: " + VideoCodec::unavailableReason()));
+        const QSize size(322, 182);
+        H264Encoder encoder;
+        QVERIFY(encoder.open(size, 15, 400000));
+        H264Decoder decoder;
+        for (int i = 0; i < 10; ++i) {
+            if (i == 2) QVERIFY(encoder.retune(10, 200000));
+            QByteArray i420(size.width() * size.height() * 3 / 2, '\x80');
+            for (int y = 0; y < size.height(); ++y)
+                for (int x = 0; x < size.width(); ++x) i420[y * size.width() + x] = char((x + y + i * 8) & 0xFF);
+            bool key = false;
+            const QByteArray au = encoder.encodeI420(i420, i * 100, i == 0 || i == 7, &key);
+            QVERIFY(!au.isEmpty());
+            QCOMPARE(key, i == 0 || i == 7);
+            if (i == 4) continue;
+            bool damaged = false;
+            const QVideoFrame frame = decoder.decode(au, &damaged);
+            QCOMPARE(damaged, i == 5 || i == 6);
+            if (i < 4 || i >= 7) QCOMPARE(frame.size(), size);
+        }
+    }
+
     void testCameraSenderEncodesFrames() {
-        if (!OpenH264::instance().available())
-            QSKIP(qPrintable("OpenH264 unavailable: " + OpenH264::instance().unavailableReason()));
+        if (!VideoCodec::available())
+            QSKIP(qPrintable("H.264 unavailable: " + VideoCodec::unavailableReason()));
         auto makeFrame = [](int w, int h, int shade) {
             QVideoFrame frame(QVideoFrameFormat(QSize(w, h), QVideoFrameFormat::Format_BGRA8888));
             if (!frame.map(QVideoFrame::WriteOnly)) return QVideoFrame();
@@ -660,8 +684,8 @@ private slots:
     void testPeerVideoDecodeToSink() {
         using namespace Zalos::Core::Call;
         if (!CallBridge::videoSupported())
-            QSKIP(qPrintable("OpenH264 unavailable: " + OpenH264::instance().unavailableReason()));
-        qInfo() << "OpenH264" << OpenH264::instance().version();
+            QSKIP(qPrintable("H.264 unavailable: " + VideoCodec::unavailableReason()));
+        qInfo() << VideoCodec::name();
 
         const QSize size(320, 240);
         H264Encoder encoder;
@@ -1021,7 +1045,7 @@ private slots:
         const QByteArray i420 = Zalos::Core::Call::imageToI420(shot, QSize(32, 18));
         QCOMPARE(i420.size(), 32 * 18 * 3 / 2);
 
-        if (Zalos::Core::Call::OpenH264::instance().available()) {
+        if (Zalos::Core::Call::VideoCodec::available()) {
             Zalos::Core::Call::CameraSender sender;
             QList<QSize> encodedSizes;
             QList<bool> encodedKeys;
@@ -1177,7 +1201,7 @@ private slots:
         QVERIFY(trayCtrl.callStatusAction()->isVisible());
         QVERIFY(trayCtrl.callMuteAction()->isVisible());
         QVERIFY(trayCtrl.callSpeakerAction()->isVisible());
-        QCOMPARE(trayCtrl.callCameraAction()->isVisible(), TextUtils::videoCallsSupported());
+        QVERIFY(trayCtrl.callCameraAction()->isVisible());
         QVERIFY(trayCtrl.callHangupAction()->isVisible());
 
         trayCtrl.callMuteAction()->trigger();

@@ -11,7 +11,7 @@ ZSurface {
     readonly property string autoCameraLabel: I18n.t("Tự động (bỏ camera hồng ngoại)", "Automatic (skip IR camera)")
     readonly property list<string> systemDeviceOnly: [menu.systemDeviceLabel]
     readonly property list<string> autoCameraOnly: [menu.autoCameraLabel]
-    readonly property bool cameraShown: TextUtils.videoCallsSupported && !!(ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
+    readonly property bool cameraShown: !!(ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
     implicitHeight: devCol.implicitHeight + Theme.dp(24)
     radius: Theme.corner(8)
     clip: true

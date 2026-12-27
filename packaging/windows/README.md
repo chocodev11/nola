@@ -13,8 +13,8 @@ The program, the two call programs (`nola-call.exe` and `nola-call-audio.exe`, n
 modules (collected by `windeployqt`), every DLL those import, libcurl, ONNX Runtime, PDFium, the text recognition
 models, the bundled fonts and the licence texts. Run `scripts/fetch_windows_libs.py` once on the toolchain first. ONNX
 Runtime needs the Visual C++ runtime, which the script takes from an installed Visual Studio or Build Tools. The script
-fails if a DLL has no licence entry. OpenH264 is not shipped, and the call programs are only built when
-`ZALOS_WITH_CALLS` is on, which is the default.
+fails if a DLL has no licence entry. No video codec is shipped: calls use the H.264 codec in Windows. The call programs
+are only built when `ZALOS_WITH_CALLS` is on, which is the default.
 
 `packaging/windows/build-media-libs.sh <UCRT64 prefix> <work folder>` builds two more things, once per toolchain: the static
 AVIF library the program links, and the small LGPL `ffmpeg.exe` that shrinks saved videos. It has no H.265 encoder of its

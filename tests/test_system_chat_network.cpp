@@ -325,7 +325,7 @@ private slots:
 
             sender.setEncodingEnabled(true);
             QCOMPARE(sender.encodingEnabled(), true);
-            if (Zalos::Core::Call::OpenH264::instance().available()) {
+            if (Zalos::Core::Call::VideoCodec::available()) {
                 sender.processFrame(frame);
                 QCOMPARE(encodeSpy.count(), 1);
                 QCOMPARE(encodeSpy.first().at(0).toBool(), true);

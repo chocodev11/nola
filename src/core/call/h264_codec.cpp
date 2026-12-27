@@ -4,10 +4,12 @@
 #include <QVarLengthArray>
 #include <QVector>
 #include <cstring>
-#include <dlfcn.h>
 
+#ifndef Q_OS_WIN
+#include <dlfcn.h>
 #ifdef ZALOS_HAVE_OPENH264
 #include <wels/codec_api.h>
+#endif
 #endif
 
 namespace Zalos::Core::Call {
@@ -16,6 +18,7 @@ namespace {
 constexpr int kMaxI420Side = 4096;
 }
 
+#ifndef Q_OS_WIN
 #ifdef ZALOS_HAVE_OPENH264
 namespace {
 
@@ -79,6 +82,12 @@ QByteArray collectNals(const Frame& info) {
 }
 #endif
 
+bool VideoCodec::available() { return OpenH264::instance().available(); }
+
+QString VideoCodec::name() { return QStringLiteral("OpenH264 ") + OpenH264::instance().version(); }
+
+QString VideoCodec::unavailableReason() { return OpenH264::instance().unavailableReason(); }
+
 OpenH264& OpenH264::instance() {
     static OpenH264 lib;
     return lib;
@@ -91,11 +100,7 @@ OpenH264::OpenH264() {
     QStringList names;
     const QByteArray overridePath = qgetenv("ZALOS_OPENH264");
     if (!overridePath.isEmpty()) names << QString::fromLocal8Bit(overridePath);
-#ifdef Q_OS_WIN
-    names << "libopenh264-8.dll" << "libopenh264-7.dll";
-#else
     names << "libopenh264.so.8" << "libopenh264.so.7" << "libopenh264.so.6" << "libopenh264.so";
-#endif
     for (const QString& name : std::as_const(names)) {
         m_handle = dlopen(name.toLocal8Bit().constData(), RTLD_NOW | RTLD_LOCAL);
         if (m_handle) break;
@@ -216,6 +221,8 @@ QVideoFrame H264Decoder::decode(const QByteArray& accessUnit, bool* damaged) {
     return {};
 #endif
 }
+
+H264Encoder::H264Encoder() = default;
 
 H264Encoder::~H264Encoder() { close(); }
 
@@ -369,6 +376,7 @@ QByteArray H264Encoder::encodeI420(const QByteArray& i420, qint64 timestampMs, b
     return {};
 #endif
 }
+#endif
 
 bool imageToI420Into(const QImage& source, QSize size, QByteArray& out) {
     const int w = size.width() & ~1;

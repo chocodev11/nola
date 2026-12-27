@@ -24,6 +24,10 @@ class QProcess;
 class QThread;
 class QTimer;
 
+namespace Zalos::Core::Platform {
+class ScreenFeed;
+}
+
 namespace Zalos::Core::Call {
 
 class PortalScreenCast;
@@ -95,10 +99,17 @@ private:
     void startWaylandGrab();
     bool screenCaptureExhausted() const;
     void captureScreenFrame();
+    int screenIntervalMs() const;
+    void startScreenTimer();
+#ifdef Q_OS_WIN
+    void startScreenFeed();
+    void sendScreenPicture(const QVideoFrame& picture, bool fresh);
+#endif
     void showPreview(const QImage& image);
     void dispatchScreenImage(const QImage& image);
     void encodeFrame(const QVideoFrame& frame, qint64 now);
     void encodeImage(const QImage& image, qint64 now);
+    void encodeScreen(QSize targetSize, qint64 now);
     void encodeI420Buffer(const QByteArray& i420, QSize targetSize, int fps, int bitrate,
                           bool needReopen, bool screenContent, qint64 now, bool needRetune = false);
 
@@ -109,6 +120,8 @@ private:
     QVideoFrame m_lastCameraFrame;
     QString m_preferredCameraId;
     QTimer* m_screenTimer{nullptr};
+    Platform::ScreenFeed* m_screenFeed{nullptr};
+    int m_cameraSilentTicks{0};
     QProcess* m_grabProcess{nullptr};
     QString m_grabTempFile;
     QProcessEnvironment m_grabEnv;

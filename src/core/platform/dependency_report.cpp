@@ -120,8 +120,14 @@ QList<Line> collect() {
                                           .arg(yesNo(hasAac), yesNo(hasMp3), yesNo(hasH264))});
     }
 
+#ifdef Q_OS_WIN
+    out.append({"h264", Call::VideoCodec::available()
+                            ? Call::VideoCodec::name()
+                            : QStringLiteral("missing (") + Call::VideoCodec::unavailableReason() + ")"});
+#else
     auto& h264 = Call::OpenH264::instance();
     out.append({"openh264", h264.available() ? h264.version() : QStringLiteral("missing (") + h264.unavailableReason() + ")"});
+#endif
     out.append({"libcurl", Network::Curl::available() ? Network::Curl::version()
                                                      : QStringLiteral("missing (") + Network::Curl::unavailableReason() + ")"});
 

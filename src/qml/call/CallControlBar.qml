@@ -151,7 +151,7 @@ Item {
             onClicked: bar.openQuickReplyMenu(quickReplyBtn)
         }
         CircleButton {
-            visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer && ZaloClient.calls.isVideo && TextUtils.videoCallsSupported
+            visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer && ZaloClient.calls.isVideo
             icon: "phone"
             tint: Theme.zaloBlue
             hoverTint: ThemeManager.accentLighterColor
@@ -160,10 +160,10 @@ Item {
         }
         CircleButton {
             visible: bar.phase === "incoming" && ZaloClient.calls.canAnswer
-            icon: ZaloClient.calls.isVideo && TextUtils.videoCallsSupported ? "camera" : "phone"
+            icon: ZaloClient.calls.isVideo ? "camera" : "phone"
             tint: Theme.onlineGreen
             hoverTint: ThemeManager.successLighterColor
-            tip: ZaloClient.calls.isVideo && TextUtils.videoCallsSupported ? I18n.t("Trả lời bằng video", "Answer with video") : I18n.t("Trả lời", "Answer")
+            tip: ZaloClient.calls.isVideo ? I18n.t("Trả lời bằng video", "Answer with video") : I18n.t("Trả lời", "Answer")
             onClicked: ZaloClient.calls.accept(false)
         }
         PillButton {
@@ -195,13 +195,13 @@ Item {
             onClicked: ZaloClient.calls.setHold(!ZaloClient.calls.held)
         }
         PillButton {
-            visible: TextUtils.videoCallsSupported && bar.phase === "connected" && !ZaloClient.calls.isVideo && !ZaloClient.calls.isGroup
+            visible: bar.phase === "connected" && !ZaloClient.calls.isVideo && !ZaloClient.calls.isGroup
             icon: "camera"
             tip: I18n.t("Chuyển sang video", "Switch to video")
             onClicked: ZaloClient.calls.requestVideoUpgrade()
         }
         PillButton {
-            visible: TextUtils.videoCallsSupported && !!(ZaloClient.calls.isVideo) && bar.active
+            visible: !!(ZaloClient.calls.isVideo) && bar.active
             enabled: !!(ZaloClient.calls.cameraAvailable || ZaloClient.calls.cameraOn)
             icon: ZaloClient.calls.cameraOn ? "camera" : "camera_off"
             on: !(ZaloClient.calls.cameraOn)
@@ -209,7 +209,7 @@ Item {
             onClicked: ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
         }
         PillButton {
-            visible: TextUtils.videoCallsSupported && !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && bar.phase === "connected"
+            visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && bar.phase === "connected"
             enabled: !!(ZaloClient.calls.screenShareAvailable || ZaloClient.calls.screenShareOn || ZaloClient.calls.screenSharePending)
             icon: (bar.screenShareOn || bar.screenSharePending) ? "stop_screen_share" : "screen_share"
             on: bar.screenShareOn || bar.screenSharePending

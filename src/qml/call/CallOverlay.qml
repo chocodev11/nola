@@ -867,12 +867,12 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 text: {
                     const c = ZaloClient.calls;
-                    if (!TextUtils.videoCallsSupported)
-                        return c.peerVideoActive ? "" : I18n.t("Nola cho Windows chưa hiện được hình, nên cuộc gọi này chỉ có âm thanh.",
-                                                               "Nola for Windows doesn't show pictures yet, so this call has sound only.");
                     if (!c.videoSupported)
-                        return I18n.t("Máy chưa có OpenH264 nên không gửi và xem được hình. Cài gói openh264 (Fedora) hoặc libopenh264 (Ubuntu/Debian) rồi mở lại Nola. Cuộc gọi này chỉ có âm thanh.",
-                                      "OpenH264 is not installed, so no pictures are sent or shown. Install openh264 (Fedora) or libopenh264 (Ubuntu/Debian) and restart Nola. This call is audio only.");
+                        return Qt.platform.os === "windows"
+                            ? I18n.t("Windows này thiếu gói Media Feature Pack (bản N) nên không gửi và xem được hình. Vào Cài đặt của Windows, mục Tính năng tùy chọn, cài Media Feature Pack rồi mở lại Nola. Cuộc gọi này chỉ có âm thanh.",
+                                     "This Windows N edition is missing the Media Feature Pack, so no pictures are sent or shown. Install it in Windows Settings under Optional features and restart Nola. This call is audio only.")
+                            : I18n.t("Máy chưa có OpenH264 nên không gửi và xem được hình. Cài gói openh264 (Fedora) hoặc libopenh264 (Ubuntu/Debian) rồi mở lại Nola. Cuộc gọi này chỉ có âm thanh.",
+                                     "OpenH264 is not installed, so no pictures are sent or shown. Install openh264 (Fedora) or libopenh264 (Ubuntu/Debian) and restart Nola. This call is audio only.");
                     if (c.cameraError === "no_screen")
                         return I18n.t("Không tìm thấy màn hình để chia sẻ.", "No screen found to share.");
                     if (c.isVideo && (c.cameraError === "no_camera" || (!c.cameraAvailable && !c.cameraOn && !c.screenShareOn)))
@@ -954,7 +954,7 @@ Item {
                 onClicked: ZaloClient.calls.setRecording(!ZaloClient.calls.recording)
             }
             MiniButton {
-                visible: TextUtils.videoCallsSupported && !!(ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
+                visible: !!(ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
                 enabled: !!(ZaloClient.calls.cameraAvailable || ZaloClient.calls.cameraOn)
                 icon: ZaloClient.calls.cameraOn ? "camera" : "camera_off"
                 on: !(ZaloClient.calls.cameraOn)
@@ -962,7 +962,7 @@ Item {
                 onClicked: ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
             }
             MiniButton {
-                visible: TextUtils.videoCallsSupported && !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
+                visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
                 enabled: !!(ZaloClient.calls.screenShareAvailable || ZaloClient.calls.screenShareOn || ZaloClient.calls.screenSharePending)
                 icon: (root.screenShareOn || root.screenSharePending) ? "stop_screen_share" : "screen_share"
                 on: root.screenShareOn || root.screenSharePending

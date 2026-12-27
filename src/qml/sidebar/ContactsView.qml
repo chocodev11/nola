@@ -839,7 +839,7 @@ Rectangle {
                                         }
 
                                         ContactActionButton {
-                                            visible: TextUtils.videoCallsSupported && contactRow.id !== ZaloClient.myCloudId
+                                            visible: TextUtils.callsSupported && contactRow.id !== ZaloClient.myCloudId
                                             iconName: "video"
                                             tipText: contactRow.isGroup
                                                          ? I18n.t("Cuộc gọi video nhóm", "Group video call")
