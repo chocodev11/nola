@@ -13,5 +13,8 @@ replacement must be Qt 6.12.x.
 | `.pkg.tar.zst` (Arch) | `/usr/lib/nola/qt6/lib/` |
 | AppImage | Run `./Nola-<version>-x86_64.AppImage --appimage-extract`, replace the files in `squashfs-root/usr/lib/qt6-fallback/lib/`, then start the app with `squashfs-root/AppRun` |
 
+On Windows only `ffmpeg.exe` comes from FFmpeg. Nola starts it as a separate program to shrink saved videos; any `ffmpeg.exe`
+with an H.264 decoder and an H.265 encoder can take its place. `packaging/windows/build-media-libs.sh` holds the build options.
+
 Sources: [Qt 6.12.1](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/) and
 [FFmpeg 9.1](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz).

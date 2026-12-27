@@ -17,7 +17,7 @@ is not shipped.
 
 `packaging/windows/build-media-libs.sh <UCRT64 prefix> <work folder>` builds two more things, once per toolchain: the static
 AVIF library the program links, and the small LGPL `ffmpeg.exe` that shrinks saved videos. It has no H.265 encoder of its
-own and uses the one in the graphics card or in Windows. Needed packages: `aom`, `dav1d`, `libyuv`, `ffnvcodec-headers`,
+own and uses the one in the graphics card, directly or through Windows. Needed packages: `aom`, `dav1d`, `libyuv`, `ffnvcodec-headers`,
 `nasm` and `make`.
 
 ## Installer

@@ -107,10 +107,10 @@ Media is deleted only after the lists of all other computers were read. If one c
 
 ## Saved media that gets smaller
 
-Saved photos are rewritten without losing a pixel, equal files share their space on disk, and saved videos can be
-re-encoded to H.265 (off by default). None of this changes what is already in the storage: a file is known by the hash
-of its link, so it is not uploaded again. While backup is on, a video is re-encoded only after its original was
-uploaded, so the storage keeps the better copy. Photos and videos of any size can be restored over a smaller one.
+Saved photos are rewritten without losing a pixel and equal files share their space on disk. Two switches, both off by
+default, go further: photos become AVIF and videos H.265. None of this changes what is already in the storage: a file is
+known by the hash of its link, so it is not uploaded again. While backup is on, a photo or video is re-encoded only after
+its original was uploaded, so the storage keeps the better copy. Photos and videos of any size can be restored over a smaller one.
 
 ## Known limits
 

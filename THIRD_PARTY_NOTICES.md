@@ -84,7 +84,17 @@ These come from their own publishers, unchanged. `scripts/fetch_windows_libs.py`
 | PDFium chromium/8230, built by https://github.com/bblanchon/pdfium-binaries | BSD-3-Clause and Apache-2.0, with the libraries built into it | `pdfium.dll` |
 | Microsoft Visual C++ runtime, from the Visual Studio redistributable folder | Microsoft Software License Terms for Visual Studio (redistributable code) | `msvcp140*.dll`, `vcruntime140*.dll` |
 
-The components compiled into the program (SQLite, yyjson, unordered_dense), the bundled fonts and the text recognition models are the ones listed above. The call engine, mimalloc, FFmpeg and OpenH264 are not shipped on Windows.
+`packaging/windows/build-media-libs.sh` builds these. The AVIF libraries are linked into `nola.exe`; `ffmpeg.exe` is a separate program.
+
+| Component | License | Files |
+| :--- | :--- | :--- |
+| libavif 1.4.2 (https://github.com/AOMediaCodec/libavif) | BSD-2-Clause | `nola.exe` (static) |
+| libaom (AV1 encoder), dav1d (AV1 decoder) | BSD-2-Clause; libaom with the Alliance for Open Media Patent License 1.0 | `nola.exe` (static) |
+| libyuv | BSD-3-Clause | `nola.exe` (static) |
+| FFmpeg 9.1, slim build without GPL parts | LGPL-2.1-or-later | `ffmpeg.exe` |
+| NVIDIA codec headers (ffnvcodec) | MIT | `ffmpeg.exe` (headers only) |
+
+The components compiled into the program (SQLite, yyjson, unordered_dense), the bundled fonts and the text recognition models are the ones listed above. The call engine, mimalloc and OpenH264 are not shipped on Windows.
 
 ## Libraries required from the system (not shipped)
 

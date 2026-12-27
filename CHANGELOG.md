@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Shrink saved photos:** an optional switch, off by default, turns saved JPEG photos into AVIF. Fine detail is lost a little, and a photo that would not become at least 20% smaller keeps its original. Photos you save, forward or export for Zalo PC are still JPEG. An older Nola or Zalos cannot show the shrunk photos, including those in a `.zbak` file.
+
+### Changed
+
+- **Shrink saved videos (Windows):** nothing has to be installed any more. Nola brings a small `ffmpeg` and uses the H.265 encoder of the graphics card. A computer without one still needs a full `ffmpeg` with x265. Videos are no longer compared with their original afterwards, so shrinking is faster.
+
 ## [1.9.0] - 2026-12-27
 
 ### Added
