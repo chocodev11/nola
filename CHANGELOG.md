@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-27
+
 ### Added
 
 - **Shrink saved photos:** an optional switch, off by default, turns saved JPEG photos into AVIF. Fine detail is lost a little, and a photo that would not become at least 20% smaller keeps its original. Photos you save, forward or export for Zalo PC are still JPEG. An older Nola or Zalos cannot show the shrunk photos, including those in a `.zbak` file.

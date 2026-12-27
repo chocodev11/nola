@@ -19,6 +19,11 @@
     <binary>nola</binary>
   </provides>
   <releases>
+    <release version="1.10.0" date="2026-12-27">
+      <description>
+        <p>Saved photos can be shrunk to AVIF, and on Windows saved videos can be shrunk without installing anything else.</p>
+      </description>
+    </release>
     <release version="1.9.0" date="2026-12-27">
       <description>
         <p>Copy text and tables from pictures, several accounts at once, quick PDF view, screen recording on Windows, quiet hours, undo send and more places for the encrypted backup.</p>
