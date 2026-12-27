@@ -41,6 +41,10 @@ Nola is an unofficial Zalo client for Windows and Linux, built with C++20 and Qt
 - **Installs next to Zalos.** The two apps share no settings or messages.
 - **For organisations:** settings through Group Policy or a file ([guide, in Vietnamese](docs/DEPLOYMENT.md)).
 
+<img src="docs/images/copy-table.png" alt="A price list in a picture, and the same table read into an editable grid with two doubtful cells in yellow">
+
+<sub>A table read from a picture. Yellow cells are the ones worth checking before you copy.</sub>
+
 | | Windows | Linux | macOS |
 | --- | :---: | :---: | :---: |
 | Messages, photos, files, videos | Yes | Yes | No |

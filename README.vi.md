@@ -40,6 +40,10 @@ từ [Zalos](https://github.com/cpfriend1721994/zalos). Dự án không liên qu
 - **Cài chung máy với Zalos được.** Hai ứng dụng không dùng chung cài đặt hay tin nhắn.
 - **Cho công ty:** đặt sẵn cài đặt bằng Group Policy hoặc một tệp ([hướng dẫn](docs/DEPLOYMENT.md)).
 
+<img src="docs/images/copy-table.png" alt="Bảng giá trong ảnh và chính bảng đó đọc ra thành lưới sửa được, hai ô chưa chắc được tô vàng">
+
+<sub>Bảng đọc từ ảnh. Ô tô vàng là ô nên xem lại trước khi chép.</sub>
+
 | | Windows | Linux | macOS |
 | --- | :---: | :---: | :---: |
 | Nhắn tin, ảnh, tệp, video | Có | Có | Chưa |
