@@ -85,9 +85,11 @@ Q_IMPORT_QML_PLUGIN(ZalosPlugin)
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
-#include <sys/stat.h>
 #include <unistd.h>
 #include <cstring>
+#endif
+#ifndef Q_OS_WIN
+#include <sys/stat.h>
 #endif
 
 #ifdef Q_OS_WIN
