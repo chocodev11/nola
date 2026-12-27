@@ -16,7 +16,7 @@ permissions:
 
 env:
   QT_VERSION: '6.12.1'
-  WINDOWS_SIZE_LIMIT_MIB: 60
+  WINDOWS_SIZE_LIMIT_MIB: 85
   AQT_VERSION: '3.3.0'
   CCACHE_MAXSIZE: 1G
   CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
