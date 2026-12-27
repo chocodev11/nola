@@ -4683,6 +4683,7 @@ private:
         QStringList report;
         auto audit = [&](const QString& screen, int pct, const QSize& size, bool checkOverlap = true) {
             TestSupport::waitForUiSettled(window, 150);
+            QQuickTest::qWaitForPolish(window, 2000);
             struct Label {
                 QQuickItem* item;
                 QRectF rect;
