@@ -142,7 +142,8 @@ Google (console.cloud.google.com):
 1. Create a project and enable the Google Drive API.
 2. In Google Auth Platform fill in Branding, choose the External audience and add the scope
    `https://www.googleapis.com/auth/drive.file`. It is a non-sensitive scope.
-3. Publish the app ("In production"). While it is "Testing", only listed test users can sign in and refresh tokens
+3. In Branding fill in the home page and the privacy policy (`site/privacy.html`); without them the app cannot be
+   published. Then publish it ("In production"). While it is "Testing", only listed test users can sign in and refresh tokens
    expire after seven days.
 4. Clients, Create client, application type "Desktop app". No redirect URI is entered: loopback addresses are allowed
    for this type. Copy the client id and the secret (shown when it is created). Google does not treat the secret of a

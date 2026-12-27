@@ -53,7 +53,9 @@ jobs:
         env:
           ZALOS_UPDATE_PUBLIC_KEY: ${{ vars.ZALOS_UPDATE_PUBLIC_KEY }}
           ZALOS_UPDATE_MANIFEST_URL: ${{ vars.ZALOS_UPDATE_MANIFEST_URL }}
-        run: docker run --rm -e HOME=/tmp -e ZALOS_UPDATE_PUBLIC_KEY -e ZALOS_UPDATE_MANIFEST_URL -v "$PWD:/workspace" packaging bash packaging/common/build-ubuntu-all.sh
+          ZALOS_GOOGLE_CLIENT_ID: ${{ vars.ZALOS_GOOGLE_CLIENT_ID }}
+          ZALOS_GOOGLE_CLIENT_SECRET: ${{ secrets.ZALOS_GOOGLE_CLIENT_SECRET }}
+        run: docker run --rm -e HOME=/tmp -e ZALOS_UPDATE_PUBLIC_KEY -e ZALOS_UPDATE_MANIFEST_URL -e ZALOS_GOOGLE_CLIENT_ID -e ZALOS_GOOGLE_CLIENT_SECRET -v "$PWD:/workspace" packaging bash packaging/common/build-ubuntu-all.sh
       - name: Check package sizes
         run: bash scripts/ci/check-size.sh "$PACKAGE_SIZE_LIMIT_MIB" dist/*.AppImage dist/*.deb dist/*.rpm dist/*.pkg.tar.zst
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -126,6 +128,8 @@ jobs:
         env:
           ZALOS_UPDATE_PUBLIC_KEY: ${{ vars.ZALOS_UPDATE_PUBLIC_KEY }}
           ZALOS_UPDATE_MANIFEST_URL: ${{ vars.ZALOS_UPDATE_MANIFEST_URL }}
+          ZALOS_GOOGLE_CLIENT_ID: ${{ vars.ZALOS_GOOGLE_CLIENT_ID }}
+          ZALOS_GOOGLE_CLIENT_SECRET: ${{ secrets.ZALOS_GOOGLE_CLIENT_SECRET }}
         run: bash scripts/ci/build-trial.sh build -DZALOS_USE_MIMALLOC=OFF "-DCMAKE_EXE_LINKER_FLAGS=-s -fuse-ld=lld"
       - name: Build the installer and zip
         shell: msys2 {0}
