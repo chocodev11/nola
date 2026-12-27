@@ -33,6 +33,7 @@ std::string afterLastSlash(const std::string& s) {
     return s.substr(slash + 1);
 }
 
+#ifndef _WIN32
 class PactlVolume : public VolumeControl {
 public:
     bool available() override { return PulseApi::available() || which("pactl").has_value(); }
@@ -56,6 +57,7 @@ public:
         if (!r.started) logLine("mic volume: " + r.error);
     }
 };
+#endif
 
 }
 
@@ -101,7 +103,9 @@ std::string pyFloat(double v) {
     return s;
 }
 
+#ifndef _WIN32
 std::shared_ptr<VolumeControl> pactlVolumeControl() { return std::make_shared<PactlVolume>(); }
+#endif
 
 ClipGuard::ClipGuard(std::optional<std::string> source, std::shared_ptr<VolumeControl> control, bool async)
     : m_async(async), m_state(std::make_shared<State>()) {

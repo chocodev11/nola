@@ -23,7 +23,11 @@ void Dump::init() {
     char stamp[64];
     const std::time_t t = std::time(nullptr);
     std::tm tm{};
+#ifdef _WIN32
+    ::localtime_s(&tm, &t);
+#else
     ::localtime_r(&t, &tm);
+#endif
     std::strftime(stamp, sizeof stamp, "call-%Y%m%d-%H%M%S", &tm);
     m_stem = d + "/" + stamp;
     m_played = std::fopen((m_stem + "-played.raw").c_str(), "wb");

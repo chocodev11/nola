@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #include "clip_guard.h"
-#include "devices.h"
 #include "diag.h"
 #include "dsp.h"
 #include "dump.h"
@@ -15,6 +14,12 @@
 #include "serial_worker.h"
 #include "sink.h"
 #include "wire.h"
+#ifdef _WIN32
+#include "wasapi_mic.h"
+#include "wasapi_sink.h"
+#else
+#include "devices.h"
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -27,6 +32,11 @@
 #include <cstring>
 #ifdef __linux__
 #include <sys/prctl.h>
+#endif
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <timeapi.h>
 #endif
 #include <thread>
 #include <unistd.h>
@@ -127,6 +137,7 @@ void encoderLoop(const Options& args, std::atomic<bool>* muted,
     }
 }
 
+#ifndef _WIN32
 void primePlayback(Sink& sink, int frames = 5) {
     std::vector<int16_t> silence(kFrame, 0);
     std::string error;
@@ -157,9 +168,11 @@ MaybeName fallbackMicSource(const MaybeName& chosen) {
     if (MaybeName pulse = pulseMic()) return pulse;
     return defaultSource();
 }
+#endif
 
 }
 
+#ifndef _WIN32
 int checkDeps() {
     std::printf("opus=%s\n", opus_get_version_string());
     std::string simpleError;
@@ -168,9 +181,16 @@ int checkDeps() {
     std::printf("pulse=%s\n", PulseApi::available() ? "system" : "missing");
     return 0;
 }
+#endif
 
 int main(int argc, char** argv) {
+#ifdef _WIN32
+    for (int fd = 0; fd < 3; ++fd) ::_setmode(fd, _O_BINARY);
+    ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    ::timeBeginPeriod(1);
+#else
     std::signal(SIGPIPE, SIG_IGN);
+#endif
 #ifdef __linux__
     ::prctl(PR_SET_PDEATHSIG, SIGTERM);
 #endif
@@ -180,20 +200,41 @@ int main(int argc, char** argv) {
 
     Dump::instance().init();
     std::string error;
+#ifdef _WIN32
+    const bool pulse = !args.out;
+#else
     const bool pulse = !args.out && !args.device && pulseRunning();
+#endif
     MaybeName chosenMic = pulse ? present(args.mic, "sources") : std::nullopt;
     MaybeName chosenSpeaker = pulse ? present(args.speaker, "sinks") : std::nullopt;
     const bool wantProc = pulse && envNot("ZCALL_AUDIO_PROCESSING", "0") && !args.noAec;
     const bool nsOn = !args.noNs && envIs("ZCALL_NOISE_SUPPRESSION", "1");
+#ifndef _WIN32
     std::unique_ptr<Processing> proc;
     if (wantProc) proc = std::make_unique<Processing>(!args.noHighPass, nsOn, args.vad);
+#endif
     logLine("audio config: aec " + pyBool(!args.noAec) + " ns " + pyBool(nsOn) + " high-pass " + pyBool(!args.noHighPass)
             + " vad " + pyBool(args.vad) + fmt(" delay %d..%d ms", args.minDelay, args.maxDelay ? args.maxDelay : args.jitter * 20));
 
+    SerialWorker worker;
+#ifdef _WIN32
+    std::unique_ptr<Sink> sink;
+    WasapiSink* speakers = nullptr;
+    if (args.out) {
+        sink = FileSink::open(*args.out, &error);
+        if (!sink) {
+            logLine("player unavailable: " + error);
+            return 1;
+        }
+    } else {
+        auto wasapi = std::make_unique<WasapiSink>(chosenSpeaker);
+        speakers = wasapi.get();
+        sink = std::move(wasapi);
+    }
+#else
     auto startProcessing = [&]() -> bool {
         return proc ? proc->start(orElse(chosenMic, pulseMic), chosenSpeaker) : false;
     };
-    SerialWorker worker;
     bool processed = startProcessing();
     if (pulse) worker.post(pipewireRealtime);
     const MaybeName speakerName = processed ? MaybeName(proc->sink()) : chosenSpeaker;
@@ -213,6 +254,7 @@ int main(int argc, char** argv) {
         }
     }
     if (processed && dynamic_cast<PulseOut*>(sink.get())) primePlayback(*sink);
+#endif
 
     Playout playout(sink.get(), []() -> std::unique_ptr<Decoder> { return OpusVoiceDecoder::create(); }, args.jitter,
                     args.minDelay, args.maxDelay);
@@ -223,17 +265,28 @@ int main(int argc, char** argv) {
     std::unique_ptr<Mic> mic;
     std::thread encThread;
     if (!args.noMic) {
+#ifdef _WIN32
+        if (!args.tone) mic = std::make_unique<Mic>(chosenMic, speakers, wantProc, nsOn);
+        if (pulse && mic) {
+            mic->guard = std::make_shared<ClipGuard>(fallbackMicSource(chosenMic), endpointVolumeControl());
+        }
+#else
         if (!args.tone) mic = std::make_unique<Mic>(args.device, processed ? MaybeName(proc->source()) : chosenMic);
         if (pulse && mic) {
             mic->guard = std::make_shared<ClipGuard>(fallbackMicSource(chosenMic), pactlVolumeControl());
         }
+#endif
         encThread = std::thread(encoderLoop, std::cref(args), &muted, &stopEnc, mic.get(),
                                 mic ? mic->guard : nullptr,
                                 std::function<bool()>([&playout] { return playout.farActive(); }), &opusLoss);
     }
     std::unique_ptr<Diag> diag;
     if (pulse && envNot("ZCALL_AUDIO_DIAG", "0")) {
+#ifdef _WIN32
+        diag = std::make_unique<Diag>(playout, mic.get(), std::string());
+#else
         diag = std::make_unique<Diag>(playout, mic.get(), proc ? proc->tag() : std::string("zcall_ec_"));
+#endif
     }
 
     InParser parser;
@@ -294,6 +347,10 @@ int main(int argc, char** argv) {
                     } else {
                         chosenSpeaker = present(name, "sinks");
                     }
+#ifdef _WIN32
+                    if (which == 'o') speakers->switchTo(chosenSpeaker);
+                    else if (mic) mic->switchTo(chosenMic);
+#else
                     if (processed) {
                         processed = startProcessing();
                         switchSpeaker(*sink, processed ? MaybeName(proc->sink()) : chosenSpeaker);
@@ -304,6 +361,7 @@ int main(int argc, char** argv) {
                     } else if (which == 'o') {
                         switchSpeaker(*sink, chosenSpeaker);
                     }
+#endif
                 });
                 break;
             }
@@ -319,7 +377,9 @@ int main(int argc, char** argv) {
     worker.stop();
     stopEnc.store(true);
     if (mic) mic->close();
+#ifndef _WIN32
     if (proc) proc->stop();
+#endif
     if (encThread.joinable()) encThread.join();
     if (!playout.flush(kMixJoinSec)) {
         sink->abort();

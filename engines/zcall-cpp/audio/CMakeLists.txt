@@ -37,6 +37,9 @@ else()
     if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^arm")
         list(APPEND ZALOS_OPUS_EXTRA_ARGS -DOPUS_DISABLE_INTRINSICS=ON)
     endif()
+    if(WIN32)
+        list(APPEND ZALOS_OPUS_EXTRA_ARGS -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM})
+    endif()
     set(ZALOS_OPUS_BUILD_ARGS --parallel)
     if(ZALOS_OPUS_JOBS)
         list(APPEND ZALOS_OPUS_BUILD_ARGS ${ZALOS_OPUS_JOBS})
@@ -71,8 +74,6 @@ endif()
 add_library(zcall_audio_core STATIC
     src/clip_guard.cpp
     src/clip_guard.h
-    src/devices.cpp
-    src/devices.h
     src/diag.cpp
     src/diag.h
     src/dsp.cpp
@@ -91,16 +92,34 @@ add_library(zcall_audio_core STATIC
     src/options.h
     src/playout.cpp
     src/playout.h
-    src/pulse_api.cpp
-    src/pulse_api.h
     src/sink.cpp
     src/sink.h
     src/spsc_ring.h
-    src/subprocess.cpp
     src/subprocess.h
     src/wire.cpp
     src/wire.h
 )
+if(WIN32)
+    target_sources(zcall_audio_core PRIVATE
+        src/endpoint_volume.cpp
+        src/wasapi.cpp
+        src/wasapi.h
+        src/wasapi_com.h
+        src/wasapi_mic.cpp
+        src/wasapi_mic.h
+        src/wasapi_sink.cpp
+        src/wasapi_sink.h
+    )
+    target_link_libraries(zcall_audio_core PUBLIC ole32 avrt winmm strmiids)
+else()
+    target_sources(zcall_audio_core PRIVATE
+        src/devices.cpp
+        src/devices.h
+        src/pulse_api.cpp
+        src/pulse_api.h
+        src/subprocess.cpp
+    )
+endif()
 target_include_directories(zcall_audio_core PUBLIC src)
 target_compile_features(zcall_audio_core PUBLIC cxx_std_17)
 target_compile_options(zcall_audio_core PRIVATE -Wall -Wextra)
@@ -113,7 +132,12 @@ add_executable(zalos-call-audio src/main.cpp)
 set_target_properties(zalos-call-audio PROPERTIES OUTPUT_NAME ${APP_SLUG}-call-audio)
 target_compile_options(zalos-call-audio PRIVATE -Wall -Wextra)
 target_link_libraries(zalos-call-audio PRIVATE zcall_audio_core)
-target_link_options(zalos-call-audio PRIVATE -Wl,--exclude-libs,ALL)
+if(WIN32)
+    enable_language(RC)
+    target_sources(zalos-call-audio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../win/call.rc)
+else()
+    target_link_options(zalos-call-audio PRIVATE -Wl,--exclude-libs,ALL)
+endif()
 
 install(TARGETS zalos-call-audio RUNTIME DESTINATION "${ZCALL_LIBEXEC_DIR}")
 

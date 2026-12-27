@@ -12,6 +12,7 @@
 
 namespace zcall::audio {
 
+#ifndef _WIN32
 std::unique_ptr<PulseOut> PulseOut::open(const std::optional<std::string>& device, std::string* error) {
     auto lib = PulseSimpleApi::load(error);
     if (!lib) return nullptr;
@@ -165,6 +166,7 @@ void PipeSink::abort() {
     const int pid = m_childPid.load();
     if (pid > 0) ::kill(pid, SIGKILL);
 }
+#endif
 
 namespace {
 void putU32(unsigned char* p, uint32_t v) {
@@ -241,6 +243,7 @@ void FileSink::close() {
     m_file = nullptr;
 }
 
+#ifndef _WIN32
 std::vector<std::string> speakerCommand(const std::optional<std::string>& sink) {
     std::vector<std::string> cmd{"pacat"};
     if (sink) {
@@ -255,5 +258,6 @@ std::vector<std::string> fallbackPlayerCommand(const std::optional<std::string>&
     if (!device && pulse) return {"pacat", "--raw", "--rate=16000", "--channels=1", "--format=s16le", "--latency-msec=60"};
     return {"aplay", "-q", "-D", device ? *device : std::string("default"), "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1"};
 }
+#endif
 
 }

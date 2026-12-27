@@ -48,8 +48,8 @@ private:
     std::array<int64_t, size_t(Stat::Count)> m_prevStats{};
     std::map<std::string, int> m_prevErr;
     double m_since;
-    bool m_pw;
-    bool m_journal;
+    bool m_pw{false};
+    bool m_journal{false};
     std::mutex m_stopLock;
     std::condition_variable m_stopCv;
     bool m_stop{false};

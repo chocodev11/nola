@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #include "clip_guard.h"
+#ifdef _WIN32
+#include "wasapi.h"
+#else
 #include "devices.h"
+#endif
 #include "diag.h"
 #include "dsp.h"
 #include "log.h"
@@ -261,11 +265,24 @@ private slots:
         QVERIFY(!nodes[1].second.driver);
         QCOMPARE(countResyncs("spa.alsa: resync\nother\nspa.alsa: resync (suppressed 4 times)\n"), 2);
         QCOMPARE(countResyncs("spa.alsa: resync (4 suppressed)\n"), 5);
+#ifndef _WIN32
         std::string stat = "123 (data-loop.0) S 1 2 3";
         for (int i = 0; i < 40; ++i) stat += " " + std::to_string(i == 34 ? 2 : 0);
         QCOMPARE(*parseSchedPolicy(stat), 2);
+#endif
     }
 
+#ifdef _WIN32
+    void endpointVolumeTextRoundTrips() {
+        for (int pct : {0, 1, 40, 80, 100}) {
+            const std::string text = volumeText(pct / 100.0f);
+            QCOMPARE(*parseVolumePercent(text), pct);
+            QVERIFY(std::abs(volumeScalar(rawFromPercent(pct)) - pct / 100.0f) < 1e-4f);
+            QVERIFY(std::abs(volumeScalar(rawFromDb(*parseVolumeDb(text))) - pct / 100.0f) < 1e-3f);
+        }
+        QCOMPARE(volumeScalar(rawFromDb(3.0)), 1.0f);
+    }
+#else
     void echoCancelConfigMatchesTemplate() {
         const std::string conf = ecConfig("zcall_ec_9", std::string("alsa_input.mic"), std::nullopt, true, false, false);
         QVERIFY(conf.find("node.name = \"zcall_ec_9.capture\" node.passive = true node.force-quantum = 256 target.object = \"alsa_input.mic\" }") != std::string::npos);
@@ -278,6 +295,7 @@ private slots:
         QVERIFY(conf.find("@") == std::string::npos);
         QCOMPARE(parsePulseNames("1\talsa_input.a\tmodule\ts16le\n2\tzcall_ec_1_source\tx\n").size(), size_t(2));
     }
+#endif
 };
 
 QTEST_GUILESS_MAIN(TestCallAudioDsp)

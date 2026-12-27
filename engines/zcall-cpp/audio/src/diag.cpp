@@ -2,9 +2,13 @@
 #include "diag.h"
 
 #include "clip_guard.h"
-#include "devices.h"
 #include "playout.h"
+#ifdef _WIN32
+#include "wasapi_mic.h"
+#else
+#include "devices.h"
 #include "subprocess.h"
+#endif
 
 #include <chrono>
 #include <cstdlib>
@@ -102,8 +106,10 @@ int countResyncs(const std::string& journal) {
 
 Diag::Diag(Playout& playout, Mic* mic, std::string tag)
     : m_playout(playout), m_mic(mic), m_tag(std::move(tag)), m_since(static_cast<double>(std::time(nullptr))) {
+#ifndef _WIN32
     m_pw = which("pw-top").has_value();
     m_journal = which("journalctl").has_value();
+#endif
     m_thread = std::thread([this] { loop(); });
 }
 
@@ -172,11 +178,12 @@ void Diag::loop() {
             if (m_stopCv.wait_for(lock, std::chrono::seconds(kDiagSec), [this] { return m_stop; })) return;
         }
         std::vector<std::pair<std::string, PwNode>> nodes;
+        int rs = -1;
+#ifndef _WIN32
         if (m_pw) {
             const RunResult r = run({"pw-top", "-b", "-n", "2"}, 5000);
             if (r.ok()) nodes = parsePwTop(r.out);
         }
-        int rs = -1;
         const double now = static_cast<double>(std::time(nullptr));
         if (m_journal) {
             const RunResult r = run({"journalctl", "--user", "-u", "pipewire", "--since",
@@ -185,6 +192,7 @@ void Diag::loop() {
             rs = r.ok() ? countResyncs(r.out) : -1;
         }
         m_since = now;
+#endif
         if (stopRequested()) return;
         logLine(line(m_pw ? &nodes : nullptr, rs, rtSummary()));
     }
