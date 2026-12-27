@@ -27,7 +27,7 @@ Nola is an unofficial Zalo client for Windows and Linux, built with C++20 and Qt
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/disk-en-dark.png">
-  <img src="docs/images/disk-en-light.png" alt="Installed: Zalo PC 739 MB, Nola 211 MB. Next to Zalo PC, sample JPEG photos take 93% with shrinking off and 58% with it on, and sample videos 61% with it on.">
+  <img src="docs/images/disk-en-light.png" alt="Installed: Zalo PC 739 MB, Nola 212 MB. Next to Zalo PC, sample JPEG photos take 93% with shrinking off and 58% with it on, and sample videos 61% with it on.">
 </picture>
 
 Turn shrinking on in **Settings → Data**. Equal photos take up space once, with nothing to turn on.
@@ -36,6 +36,8 @@ Turn shrinking on in **Settings → Data**. Equal photos take up space once, wit
 
 - **Everyday chat:** one-to-one and group chats, stickers, reactions, polls, photos, files, and videos that play inside
   the conversation.
+- **Voice and video calls,** with one person or a group. Share your screen, and change the microphone, speaker and camera
+  during the call.
 - **A look you can change:** light or dark, accent colour, corners, avatar shape, list width and text size.
 - **Several accounts at once,** each in its own window with its own name and colour, like browser profiles.
 - **Copy text and tables from pictures,** read on your computer. Tables keep their rows and columns when copied.
@@ -63,7 +65,7 @@ Turn shrinking on in **Settings → Data**. Equal photos take up space once, wit
 | Text and tables from pictures | Yes | With ONNX Runtime installed | No |
 | PDF inside the app | Yes | With PDFium installed | No |
 | Screen recording | Yes | No | No |
-| Voice and video calls | No | Yes | No |
+| Voice and video calls, screen sharing | Yes | Yes, video with OpenH264 installed | No |
 
 ## Install on Windows
 

@@ -27,7 +27,7 @@ từ [Zalos](https://github.com/cpfriend1721994/zalos). Dự án không liên qu
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/disk-vi-dark.png">
-  <img src="docs/images/disk-vi-light.png" alt="Cài vào máy: Zalo PC 739 MB, Nola 211 MB. So với Zalo PC, ảnh JPEG mẫu chiếm 93% khi tắt nén và 58% khi bật nén, video mẫu còn 61% khi bật nén.">
+  <img src="docs/images/disk-vi-light.png" alt="Cài vào máy: Zalo PC 739 MB, Nola 212 MB. So với Zalo PC, ảnh JPEG mẫu chiếm 93% khi tắt nén và 58% khi bật nén, video mẫu còn 61% khi bật nén.">
 </picture>
 
 Bật nén trong **Cài đặt → Dữ liệu**. Ảnh trùng nhau thì chỉ chiếm chỗ một lần, không cần bật gì.
@@ -35,6 +35,7 @@ Bật nén trong **Cài đặt → Dữ liệu**. Ảnh trùng nhau thì chỉ c
 ## Có gì
 
 - **Nhắn tin đủ món:** chat riêng và nhóm, nhãn dán, thả cảm xúc, bình chọn, ảnh, tệp, video phát ngay trong khung chat.
+- **Gọi thoại và gọi hình,** một người hay cả nhóm. Chia sẻ màn hình, đổi mic, loa và camera ngay trong cuộc gọi.
 - **Giao diện chỉnh được:** sáng hoặc tối, màu nhấn, góc bo, kiểu ảnh đại diện, độ rộng danh sách, cỡ chữ.
 - **Mở nhiều tài khoản cùng lúc,** mỗi tài khoản một cửa sổ, có tên và màu riêng, giống hồ sơ trong trình duyệt.
 - **Chép chữ và bảng từ ảnh,** đọc ngay trên máy bạn. Bảng chép ra vẫn giữ hàng và cột.
@@ -62,7 +63,7 @@ Bật nén trong **Cài đặt → Dữ liệu**. Ảnh trùng nhau thì chỉ c
 | Chép chữ và bảng từ ảnh | Có | Cần cài ONNX Runtime | Chưa |
 | Xem PDF trong app | Có | Cần cài PDFium | Chưa |
 | Quay màn hình | Có | Chưa | Chưa |
-| Gọi thoại, gọi video | Chưa | Có | Chưa |
+| Gọi thoại, gọi hình, chia sẻ màn hình | Có | Có, gọi hình cần OpenH264 | Chưa |
 
 ## Cài trên Windows
 
