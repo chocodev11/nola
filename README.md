@@ -23,6 +23,15 @@ Nola is an unofficial Zalo client for Windows and Linux, built with C++20 and Qt
 
 <sub>Taken from the real app, with invented names and messages.</sub>
 
+## Easy on your disk
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/disk-en-dark.png">
+  <img src="docs/images/disk-en-light.png" alt="Installed: Zalo PC 739 MB, Nola 211 MB. Next to Zalo PC, sample JPEG photos take 93% with shrinking off and 58% with it on, and sample videos 61% with it on.">
+</picture>
+
+Turn shrinking on in **Settings → Data**. Equal photos take up space once, with nothing to turn on.
+
 ## Features
 
 - **Everyday chat:** one-to-one and group chats, stickers, reactions, polls, photos, files, and videos that play inside
@@ -49,6 +58,7 @@ Nola is an unofficial Zalo client for Windows and Linux, built with C++20 and Qt
 | --- | :---: | :---: | :---: |
 | Messages, photos, files, videos | Yes | Yes | No |
 | Encrypted backup | Yes | Yes | No |
+| Shrinking saved photos and videos | Yes | With libavif at build time, and ffmpeg | No |
 | Several accounts at once | Yes | Yes | No |
 | Text and tables from pictures | Yes | With ONNX Runtime installed | No |
 | PDF inside the app | Yes | With PDFium installed | No |

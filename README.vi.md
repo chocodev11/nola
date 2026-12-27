@@ -23,6 +23,15 @@ từ [Zalos](https://github.com/cpfriend1721994/zalos). Dự án không liên qu
 
 <sub>Ảnh chụp từ app thật, tên người và tin nhắn là bịa.</sub>
 
+## Đỡ tốn ổ đĩa
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/disk-vi-dark.png">
+  <img src="docs/images/disk-vi-light.png" alt="Cài vào máy: Zalo PC 739 MB, Nola 211 MB. So với Zalo PC, ảnh JPEG mẫu chiếm 93% khi tắt nén và 58% khi bật nén, video mẫu còn 61% khi bật nén.">
+</picture>
+
+Bật nén trong **Cài đặt → Dữ liệu**. Ảnh trùng nhau thì chỉ chiếm chỗ một lần, không cần bật gì.
+
 ## Có gì
 
 - **Nhắn tin đủ món:** chat riêng và nhóm, nhãn dán, thả cảm xúc, bình chọn, ảnh, tệp, video phát ngay trong khung chat.
@@ -48,6 +57,7 @@ từ [Zalos](https://github.com/cpfriend1721994/zalos). Dự án không liên qu
 | --- | :---: | :---: | :---: |
 | Nhắn tin, ảnh, tệp, video | Có | Có | Chưa |
 | Sao lưu có mã hóa | Có | Có | Chưa |
+| Nén ảnh, video đã lưu | Có | Cần libavif lúc build, và ffmpeg | Chưa |
 | Nhiều tài khoản cùng lúc | Có | Có | Chưa |
 | Chép chữ và bảng từ ảnh | Có | Cần cài ONNX Runtime | Chưa |
 | Xem PDF trong app | Có | Cần cài PDFium | Chưa |
