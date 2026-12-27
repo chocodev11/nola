@@ -201,7 +201,8 @@ QString ZaloClient::suggestedMediaSaveUrl(const QString& url) const {
 
 QString ZaloClient::suggestedPhotoFileName(const QString& url) const {
     const QFileInfo name(suggestedMediaFileName(url));
-    if (name.suffix().compare(QLatin1String("jxl"), Qt::CaseInsensitive) != 0) return name.fileName();
+    const QString suffix = name.suffix().toLower();
+    if (suffix != QLatin1String("jxl") && suffix != QLatin1String("avif")) return name.fileName();
     return name.completeBaseName() + QStringLiteral(".jpg");
 }
 
@@ -574,7 +575,8 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
     }
     const QString archivedFile = m_mediaArchive ? m_mediaArchive->localPathForUrl(url) : QString();
     const bool hasArchived = !archivedFile.isEmpty() && QFileInfo::exists(archivedFile);
-    if (hasArchived && openAfter) {
+    const bool avif = hasArchived && Media::MediaUtils::imageFormatOf(archivedFile) == "avif";
+    if (hasArchived && openAfter && !avif) {
         openLocalFile(archivedFile, fileName);
         return;
     }
@@ -622,7 +624,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
         });
         if (canceller && m_downloadsInFlight.contains(key)) m_downloadCancels.insert(url, canceller);
     };
-    if (!hasArchived || m_mediaArchive->isReencoded(url)) {
+    if (!hasArchived || (!avif && m_mediaArchive->isReencoded(url))) {
         startDownload();
         return;
     }
@@ -634,9 +636,25 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
     QDir().mkpath(dir);
     QString safe = QFileInfo(fileName).fileName();
     if (safe.isEmpty()) safe = suggestedMediaFileName(url);
+    if (avif) safe = QFileInfo(safe).completeBaseName() + QStringLiteral(".jpg");
     const QString destPath = Fs::FileUtils::uniqueFilePath(dir, safe);
     m_downloadsInFlight.insert(key);
     QPointer<ZaloClient> self(this);
+    if (avif) {
+        exportPhoto(url, destPath, [self, url, fileName, key, openAfter](const PhotoExport& result) {
+            if (!self) return;
+            self->m_downloadsInFlight.remove(key);
+            if (!result.error.isEmpty()) {
+                emit self->notice(self->L("Tải tệp thất bại", "Download failed") + " (" + self->friendlyError(result.error) + ")");
+                return;
+            }
+            self->rememberDownload(key, result.path);
+            self->refreshFileState(url, true);
+            if (openAfter) self->openLocalFile(result.path, fileName);
+            else emit self->notice(self->L("Đã tải về ", "Downloaded to ") + result.path);
+        });
+        return;
+    }
     runOffThread([archivedFile, destPath]() { return QFile::copy(archivedFile, destPath); },
                  [self, url, key, destPath, startDownload](bool copied) {
                      if (!self) return;

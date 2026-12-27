@@ -105,6 +105,7 @@ pkg_check_modules(LZMA REQUIRED liblzma)
 pkg_check_modules(ZSTD REQUIRED IMPORTED_TARGET libzstd)
 pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
 pkg_check_modules(TURBOJPEG IMPORTED_TARGET libturbojpeg>=3.0)
+pkg_check_modules(AVIF IMPORTED_TARGET libavif>=1.0)
 
 include(CheckIncludeFileCXX)
 check_include_file_cxx(wels/codec_api.h ZALOS_HAVE_OPENH264)
@@ -131,6 +132,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/fs/file_utils.cpp
     src/core/media/media_utils.h
     src/core/media/media_utils.cpp
+    src/core/media/avif_image.h
+    src/core/media/avif_image.cpp
     src/core/call/camera_sender.h
     src/core/call/camera_sender.cpp
     src/core/call/h264_codec.h
@@ -513,6 +516,11 @@ target_link_libraries(zalos_core_common PUBLIC
 if(TURBOJPEG_FOUND)
     target_link_libraries(zalos_core_common PUBLIC PkgConfig::TURBOJPEG)
     set_source_files_properties(src/core/offline/media_slim.cpp PROPERTIES COMPILE_DEFINITIONS ZALOS_HAS_TURBOJPEG)
+endif()
+if(AVIF_FOUND)
+    target_link_libraries(zalos_core_common PUBLIC PkgConfig::AVIF)
+    target_compile_definitions(zalos_core_common PRIVATE ZALOS_HAS_AVIF)
+    set_source_files_properties(src/core/media/avif_image.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 endif()
 if(ZALOS_LINUX)
     target_link_libraries(zalos_core_common PUBLIC Qt6::DBus)

@@ -4,6 +4,7 @@
 #include "core/network/json_view.h"
 #include "core/network/url_policy.h"
 #include "core/network/media_caption.h"
+#include "core/media/media_utils.h"
 #include "core/db/sqlite_db.h"
 #include "core/fs/file_utils.h"
 #include <QDateTime>
@@ -531,12 +532,17 @@ bool stageExport(const QString& snapshot, const QString& mediaIndex, const QStri
                     continue;
                 }
                 const QString dst = QDir(directory).filePath(relative);
+                QDir().mkpath(QFileInfo(dst).absolutePath());
+                const bool avif = kind == QLatin1String("photos") && Media::MediaUtils::imageFormatOf(src) == "avif";
+                if (avif && !Media::MediaUtils::transcodeImage(src, dst)) {
+                    omit(relative, present);
+                    continue;
+                }
                 destinations.insert(relative);
                 omitted.remove(relative);
-                QDir().mkpath(QFileInfo(dst).absolutePath());
-                const auto size = QFileInfo(src).size();
+                const auto size = QFileInfo(avif ? dst : src).size();
                 if (destinations.size() > maxBackupEntries || size > maxBackupBytes - stagedMediaBytes
-                    || !Fs::FileUtils::linkOrCopy(src, dst))
+                    || (!avif && !Fs::FileUtils::linkOrCopy(src, dst)))
                     return fail(error, QStringLiteral("Cannot stage media export."));
                 stagedMediaBytes += size;
             }

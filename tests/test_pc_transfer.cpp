@@ -6,6 +6,8 @@
 #include <QFile>
 #include <QDir>
 #include <QDirIterator>
+#include <QImage>
+#include <QImageReader>
 #include <QJsonDocument>
 #include <QScopeGuard>
 #include "core/offline/pc_backup.h"
@@ -13,6 +15,7 @@
 #include "core/offline/media_archive.h"
 #include "core/offline/data_transfer.h"
 #include "core/models/message_model.h"
+#include "core/media/avif_image.h"
 #include "core/db/sqlite_db.h"
 
 using namespace Zalos::Core::Offline;
@@ -473,6 +476,39 @@ private slots:
         for (const auto& item : store.loadMessages("42")) byId.insert(item.id, item);
         QCOMPARE(byId.value("7181097191712_000").href, shared);
         QCOMPARE(byId.value("7181097191713_000").href, normal);
+    }
+    void aShrunkPhotoReachesZaloPcAsJpeg() {
+        if (!Zalos::Core::Media::canEncodeAvif()) QSKIP("built without libavif");
+        QTemporaryDir tmp;
+        QImage picture(64, 48, QImage::Format_RGB32);
+        picture.fill(Qt::darkGreen);
+        const auto avif = Zalos::Core::Media::encodeAvif(picture, 60);
+        QVERIFY(avif.has_value());
+        const QString url = "https://example.test/shrunk.jpg";
+        const QJsonObject photo{{"msgId", "7181097191801_000"}, {"cliMsgId", "6201"}, {"fromUid", "42"}, {"toUid", "42"},
+            {"msgType", 2}, {"originMsgType", "chat.photo"}, {"message", QJsonObject{{"oriUrl", url}, {"thumbUrl", url}}},
+            {"dName", "Friend"}, {"sendDttm", QString::number(QDateTime::currentMSecsSinceEpoch())}};
+        const auto content = tmp.filePath("input");
+        QVERIFY(write(PcBackup::extractedPath(content, PcBackup::databasePath({}, "7", "zmessage")),
+                      QJsonDocument(photo).toJson(QJsonDocument::Compact) + '\n'));
+        QVERIFY(write(PcBackup::extractedPath(content, PcBackup::databasePath({}, "7", "zconversation")), "{\"userId\":\"42\",\"isGroup\":0}\n"));
+        QVERIFY(write(PcBackup::extractedPath(content, PcBackup::resourcePath(photo, url, "photos", "7")), *avif));
+        std::atomic<bool> cancel{false}; QString error;
+        QVERIFY2(PcBackup::stageImport(content, "7", cancel, &error), qPrintable(error));
+        ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath("live.db")));
+        store.bindOwner("7");
+        const auto merge = store.mergePcSnapshot(QDir(content).filePath("offline.db"));
+        QVERIFY2(merge.ok, qPrintable(merge.error));
+        const auto snapshot = tmp.filePath("snapshot.db");
+        QVERIFY(store.snapshotTo(snapshot));
+        const auto exported = tmp.filePath("output");
+        QVERIFY2(PcBackup::stageExport(snapshot, QDir(content).filePath("media_index.db"), QDir(content).filePath("media"),
+                                       exported, "7", cancel, &error), qPrintable(error));
+        QImageReader reader(QDir(exported).filePath(PcBackup::resourcePath(photo, url, "photos", "7")));
+        reader.setDecideFormatFromContent(true);
+        QCOMPARE(reader.format(), QByteArray("jpeg"));
+        QCOMPARE(reader.size(), picture.size());
     }
     void importExportMerge() {
         QTemporaryDir tmp;

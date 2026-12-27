@@ -1,5 +1,6 @@
 #include "media_utils.h"
 #include "app_identity.h"
+#include "avif_image.h"
 
 #include "fs/file_utils.h"
 
@@ -117,7 +118,7 @@ bool MediaUtils::isJxlSupported() {
 }
 
 bool MediaUtils::isAllowedImageFormat(const QByteArray& format) {
-    static const QSet<QByteArray> allowed{"jpeg", "png", "gif", "webp", "jxl"};
+    static const QSet<QByteArray> allowed{"jpeg", "png", "gif", "webp", "jxl", "avif"};
     return allowed.contains(format.toLower());
 }
 
@@ -132,9 +133,10 @@ bool MediaUtils::isAllowedImageBytes(const QByteArray& bytes) {
 QByteArray MediaUtils::imageFormatOf(const QString& path) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) return {};
-    const QByteArray head = file.read(12);
+    const QByteArray head = file.read(kAvifHeadBytes);
     file.close();
-    if (head.startsWith(QByteArrayLiteral("\xFF\x0A")) || head == QByteArray("\x00\x00\x00\x0CJXL \r\n\x87\n", 12)) return "jxl";
+    if (head.startsWith(QByteArrayLiteral("\xFF\x0A")) || head.startsWith(QByteArray("\x00\x00\x00\x0CJXL \r\n\x87\n", 12))) return "jxl";
+    if (isAvif(head)) return "avif";
     return QImageReader::imageFormat(path);
 }
 
@@ -175,11 +177,15 @@ QString MediaUtils::matchPhotoToSuffix(const QString& path) {
     const QString suffix = info.suffix().toLower();
     const QByteArray wanted = suffix == QLatin1String("jpg") ? QByteArrayLiteral("jpeg") : suffix.toLatin1();
     if (format.isEmpty() || format == wanted) return path;
-    const bool readable = format == "jxl" || format == "png" || format == "jpeg";
+    const bool readable = format == "jxl" || format == "avif" || format == "png" || format == "jpeg";
     if (readable && (wanted == "jpeg" || wanted == "png") && transcodeImage(path, path)) return path;
-    const QString realSuffix = format == "jpeg" ? QStringLiteral("jpg") : QString::fromLatin1(format);
+    const bool avif = format == "avif";
+    const QString realSuffix = avif || format == "jpeg" ? QStringLiteral("jpg") : QString::fromLatin1(format);
     const QString kept = Fs::FileUtils::uniqueFilePath(info.absolutePath(), info.completeBaseName() + QLatin1Char('.') + realSuffix);
-    return QFile::rename(path, kept) ? kept : path;
+    if (!avif) return QFile::rename(path, kept) ? kept : path;
+    if (!transcodeImage(path, kept)) return path;
+    QFile::remove(path);
+    return kept;
 }
 
 bool MediaUtils::isIrCamera(const QString& deviceLabel) {

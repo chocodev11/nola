@@ -1350,11 +1350,13 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                 archivedPath.clear();
             }
         }
+        const bool avif = !archivedPath.isEmpty() && Media::MediaUtils::imageFormatOf(archivedPath) == "avif";
+        const bool webSource = sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://");
         if (!localPath.isEmpty()) {
             m_apiClient->session()->sendAttachment(targetThreadId, isGroup, localPath, cleanCaption,
                 [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
                 cliId);
-        } else if (!archivedPath.isEmpty()
+        } else if (!archivedPath.isEmpty() && !avif
                    && !(msgType == QLatin1String("image") && UrlPolicy::isWebUrl(sourceUrl)
                         && Media::MediaUtils::imageFormatOf(archivedPath) == "jxl")
                    && !(msgType == QLatin1String("video") && UrlPolicy::isWebUrl(sourceUrl)
@@ -1362,12 +1364,15 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
             m_apiClient->session()->sendAttachment(targetThreadId, isGroup, archivedPath, cleanCaption,
                 [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
                 cliId);
-        } else if (!sourceUrl.isEmpty() && (sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://"))) {
+        } else if (webSource || avif) {
+            const bool photo = msgType == QLatin1String("image") || avif;
             QString name = msgType == QLatin1String("file") ? QFileInfo(text.trimmed()).fileName() : QString();
             if (name.isEmpty()) {
-                name = msgType == QLatin1String("image") ? suggestedPhotoFileName(sourceUrl) : suggestedMediaFileName(sourceUrl);
+                name = photo ? suggestedPhotoFileName(sourceUrl) : suggestedMediaFileName(sourceUrl);
             }
-            if (QFileInfo(name).suffix().isEmpty()) {
+            if (avif) {
+                name = QFileInfo(name).completeBaseName() + QStringLiteral(".jpg");
+            } else if (QFileInfo(name).suffix().isEmpty()) {
                 name += msgType == QLatin1String("image") ? QStringLiteral(".jpg")
                       : msgType == QLatin1String("video") ? QStringLiteral(".mp4")
                                                           : QString();
@@ -1394,8 +1399,9 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                     },
                     cliId);
             };
-            if (msgType == QLatin1String("image")) {
-                exportPhoto(sourceUrl, tempPath, [this, guard, archivedPath, tempPath, sendFile](const PhotoExport& result) {
+            if (photo) {
+                const QString from = webSource ? sourceUrl : QUrl::fromLocalFile(archivedPath).toString();
+                exportPhoto(from, tempPath, [this, guard, archivedPath, tempPath, sendFile](const PhotoExport& result) {
                     if (!guard) return;
                     if (result.error.isEmpty() || archivedPath.isEmpty()) {
                         sendFile(result.error, result.path);
