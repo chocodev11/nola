@@ -95,6 +95,15 @@ ColumnLayout {
         }
     }
 
+    SettingsSectionTitle {
+        Layout.topMargin: Theme.dp(8)
+        text: I18n.t("Tiết kiệm ổ đĩa", "Save disk space")
+    }
+    SettingsSectionHint {
+        text: I18n.t("Ảnh trùng nhau chỉ chiếm chỗ một lần, ảnh JPEG được nén lại mà không mất nét. Bật thêm hai mục dưới đây để nhẹ hơn nữa",
+                     "Equal photos take up space once, and JPEG photos are packed tighter without losing a pixel. The two switches below save more")
+    }
+
     SettingsRow {
         objectName: "slimPhotosRow"
         iconName: "image"
