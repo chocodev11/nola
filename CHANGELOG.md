@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-27
+
 ### Added
 
 - **Copy text and tables from pictures:** open a photo or screenshot and choose "Chép chữ" (Ctrl+Shift+T), then drag over the words or copy everything. A table opens as an editable grid with doubtful cells in yellow, and pastes into Excel or Google Sheets. Pictures are read on your computer and are not sent anywhere. On Linux this needs ONNX Runtime installed.
