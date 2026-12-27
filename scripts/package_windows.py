@@ -27,6 +27,9 @@ UNUSED = [
     "qml/QtQuick/Dialogs", "qml/QtQuick/NativeStyle", "qml/QtTest",
 ]
 
+# Linked into the program or shipped as ffmpeg.exe, so no DLL name leads to their licences.
+STATIC_LICENSES = ["libavif", "aom", "dav1d", "libyuv", "ffmpeg", "ffnvcodec-headers"]
+
 MSVC_RUNTIME = re.compile(r"(msvcp|vcruntime|concrt)140\w*\.dll$", re.IGNORECASE)
 
 LICENSE_OF = {
@@ -152,7 +155,7 @@ def licenses_for(stage, toolchain):
             unknown.append(binary.name)
     if unknown:
         sys.exit("No licence entry for: " + ", ".join(sorted(unknown)))
-    for owner in sorted(owners - {""}):
+    for owner in sorted((owners | set(STATIC_LICENSES)) - {""}):
         source = toolchain / "share/licenses" / owner
         if owner == "icu":
             source = next((toolchain / "share/icu").glob("*/LICENSE")).parent
@@ -186,6 +189,7 @@ def stage_files(build, stage, toolchain):
         path.unlink()
     # Without this a relocated MSYS2 Qt looks for QML modules next to the folder it was installed to.
     (stage / "qt.conf").write_text("[Paths]\nPrefix=.\nPlugins=.\nQmlImports=qml\n", encoding="utf-8")
+    shutil.copy2(toolchain / "libexec/nola/ffmpeg.exe", stage / "ffmpeg.exe")
     add_dependencies(stage, toolchain_bin)
     licenses_for(stage, toolchain)
     shutil.copytree(ROOT / "licenses", stage / "licenses", dirs_exist_ok=True)

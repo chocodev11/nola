@@ -12,8 +12,13 @@ toolchain the app was built with and NSIS (`mingw-w64-ucrt-x86_64-nsis`).
 The program, Qt and its plugins and QML modules (collected by `windeployqt`), every DLL those import, libcurl, ONNX
 Runtime, PDFium, the text recognition models, the bundled fonts and the licence texts. Run
 `scripts/fetch_windows_libs.py` once on the toolchain first. ONNX Runtime needs the Visual C++ runtime, which the script
-takes from an installed Visual Studio or Build Tools. The script fails if a DLL has no licence entry. OpenH264 is not
-shipped.
+takes from an installed Visual Studio or Build Tools. The script fails if a DLL has no licence entry. OpenH264
+is not shipped.
+
+`packaging/windows/build-media-libs.sh <UCRT64 prefix> <work folder>` builds two more things, once per toolchain: the static
+AVIF library the program links, and the small LGPL `ffmpeg.exe` that shrinks saved videos. It has no H.265 encoder of its
+own and uses the one in the graphics card or in Windows. Needed packages: `aom`, `dav1d`, `libyuv`, `ffnvcodec-headers`,
+`nasm` and `make`.
 
 ## Installer
 
