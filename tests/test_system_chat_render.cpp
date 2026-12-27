@@ -1170,7 +1170,13 @@ private slots:
         QVERIFY(list != nullptr);
         const auto atEnd = [list]() { return list->property("atYEnd").toBool(); };
         const auto scrollAway = [list]() { list->setProperty("contentY", list->property("contentY").toDouble() - 300); };
+        const auto opened = [window]() {
+            QList<QQuickItem*> rows;
+            findVisual(window->contentItem(), QStringLiteral("messageRow"), rows);
+            return !rows.isEmpty() && !rows.first()->property("settling").toBool();
+        };
         QTRY_VERIFY(atEnd());
+        QTRY_VERIFY(opened());
 
         scrollAway();
         QVERIFY(!list->property("stickToBottom").toBool());

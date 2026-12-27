@@ -238,6 +238,7 @@ private slots:
             for (QQuickItem* item : std::as_const(rows)) if (item->property("msgId").toString() == id) return item;
             return nullptr;
         };
+        QTRY_VERIFY(row(QStringLiteral("m-11")) && !row(QStringLiteral("m-11"))->property("settling").toBool());
         for (int added = 12; added < 15; ++added) {
             const QString id = QStringLiteral("m-%1").arg(added);
             client.messageModel()->mergeMessages(chat, {message(added)});
