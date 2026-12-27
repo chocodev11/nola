@@ -7,7 +7,12 @@ else()
 endif()
 option(BUILD_TESTING "Build unit tests" ON)
 option(ZALOS_USE_MIMALLOC "Embed static mimalloc allocator in the app" ${ZALOS_LINUX})
-option(ZALOS_WITH_CALLS "Build the call engine and Wayland screen sharing" ${ZALOS_LINUX})
+if(ZALOS_LINUX OR WIN32)
+    set(ZALOS_CALLS_DEFAULT ON)
+else()
+    set(ZALOS_CALLS_DEFAULT OFF)
+endif()
+option(ZALOS_WITH_CALLS "Build the call engine (with Wayland screen sharing on Linux)" ${ZALOS_CALLS_DEFAULT})
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
 option(ZALOS_COVERAGE "Instrument every target for gcov coverage" OFF)
 set(ZALOS_PGO_MODE "OFF" CACHE STRING "Profile-Guided Optimization mode: OFF, GENERATE, or USE")
@@ -408,7 +413,7 @@ elseif(WIN32)
 elseif(APPLE)
     set(ZALOS_PLATFORM_APP_SOURCES)
 endif()
-if(ZALOS_WITH_CALLS)
+if(ZALOS_WITH_CALLS AND ZALOS_LINUX)
     list(APPEND ZALOS_COMMON_SOURCES
         src/core/call/portal_screen_cast.h
         src/core/call/portal_screen_cast.cpp
@@ -543,6 +548,9 @@ elseif(WIN32)
 endif()
 if(ZALOS_WITH_CALLS)
     target_compile_definitions(zalos_core_common PUBLIC ZALOS_WITH_CALLS)
+    if(ZALOS_LINUX)
+        target_compile_definitions(zalos_core_common PUBLIC ZALOS_WITH_SCREEN_PORTAL)
+    endif()
 endif()
 
 set(ZALOS_APP_SOURCES
@@ -1065,10 +1073,14 @@ install(TARGETS zalos
 if(ZALOS_WITH_CALLS)
     set(ZCALL_BUILD_TESTS ${BUILD_TESTING} CACHE BOOL "" FORCE)
     add_subdirectory(engines/zcall-cpp)
-    add_custom_target(zalos_call_audio_beside_engine ALL
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:zalos-call-audio> $<TARGET_FILE_DIR:zalos-call>
-        DEPENDS zalos-call zalos-call-audio
-        VERBATIM)
+    if(WIN32)
+        set_target_properties(zalos-call zalos-call-audio PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    else()
+        add_custom_target(zalos_call_audio_beside_engine ALL
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:zalos-call-audio> $<TARGET_FILE_DIR:zalos-call>
+            DEPENDS zalos-call zalos-call-audio
+            VERBATIM)
+    endif()
 endif()
 
 install(FILES assets/${APP_SLUG}.desktop
@@ -1342,6 +1354,10 @@ if(BUILD_TESTING)
             endif()
         endforeach()
         target_link_libraries(ram_probe PRIVATE zalos_test_isolation)
+        if(ZALOS_WITH_CALLS)
+            target_link_libraries(test_call_wire PRIVATE zalos_test_isolation)
+            target_link_libraries(test_call_engine PRIVATE zalos_test_isolation)
+        endif()
     endif()
 endif()
 

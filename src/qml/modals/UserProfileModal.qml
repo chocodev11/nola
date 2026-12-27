@@ -697,7 +697,7 @@ Item {
                     }
 
                     ProfileIconButton {
-                        visible: TextUtils.callsSupported && !ZaloClient.profileIsSelf && ZaloClient.profileIsFriend && !ZaloClient.profileIsOfficial
+                        visible: TextUtils.videoCallsSupported && !ZaloClient.profileIsSelf && ZaloClient.profileIsFriend && !ZaloClient.profileIsOfficial
                                  && ZaloClient.profileUserId !== ZaloClient.myCloudId
                         iconName: "video"
                         tooltipText: I18n.t("Gọi video", "Video call")

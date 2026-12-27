@@ -88,6 +88,7 @@ private:
 private Q_SLOTS:
     void initTestCase() {
         qputenv("ZCALL_TEST_ALLOW_PRIVATE_RELAYS", "1");
+        qputenv("ZCALL_AUDIO_ARGS", "--tone --out " + QProcess::nullDevice().toLocal8Bit());
         QVERIFY(m_dir.isValid());
         m_key = QByteArray::fromBase64(QByteArray(kKeyB64));
         QFile keyFile(m_dir.filePath(QStringLiteral("transport.key")));

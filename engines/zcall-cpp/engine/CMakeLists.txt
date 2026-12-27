@@ -64,7 +64,7 @@ set_target_properties(zcall_core PROPERTIES AUTOMOC ON)
 add_executable(zalos-call src/main.cpp)
 target_link_libraries(zalos-call PRIVATE zcall_core)
 set_target_properties(zalos-call PROPERTIES AUTOMOC ON OUTPUT_NAME ${APP_SLUG}-call)
-target_compile_definitions(zcall_core PRIVATE ZCALL_AUDIO_NAME="${APP_SLUG}-call-audio")
+target_compile_definitions(zcall_core PRIVATE ZCALL_AUDIO_NAME="${APP_SLUG}-call-audio${CMAKE_EXECUTABLE_SUFFIX}")
 install(TARGETS zalos-call RUNTIME DESTINATION "${ZCALL_LIBEXEC_DIR}")
 
 if(ZCALL_BUILD_TESTS)

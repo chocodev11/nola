@@ -10,23 +10,46 @@
 
 #include <QCoreApplication>
 #include <QDir>
-#include <QSocketNotifier>
 #include <QStringList>
 #include <QTimer>
+#ifdef Q_OS_WIN
+#include <QAbstractNativeEventFilter>
+#include <qt_windows.h>
+#else
+#include <QSocketNotifier>
 
 #include <csignal>
-#include <cstdio>
 #include <fcntl.h>
-#include <memory>
 #ifdef __linux__
 #include <sys/prctl.h>
 #endif
 #include <unistd.h>
+#endif
+
+#include <cstdio>
+#include <functional>
+#include <memory>
 
 using namespace zcall;
 
 namespace {
 
+#ifdef Q_OS_WIN
+class CloseRequestFilter : public QAbstractNativeEventFilter {
+public:
+    explicit CloseRequestFilter(std::function<void()> onClose) : m_onClose(std::move(onClose)) {}
+
+    bool nativeEventFilter(const QByteArray&, void* message, qintptr*) override {
+        const MSG* msg = static_cast<const MSG*>(message);
+        if (msg->hwnd || msg->message != WM_CLOSE) return false;
+        m_onClose();
+        return true;
+    }
+
+private:
+    std::function<void()> m_onClose;
+};
+#else
 int g_sigFd[2]{-1, -1};
 
 void handleExitSignal(int) {
@@ -35,6 +58,7 @@ void handleExitSignal(int) {
     const ssize_t ignored = ::write(g_sigFd[1], &b, 1);
     (void)ignored;
 }
+#endif
 
 }
 
@@ -127,6 +151,14 @@ int main(int argc, char** argv) {
     });
     ipc.connectAll();
 
+    auto quitAfterHangup = [&core, &app] {
+        core.hangup(QStringLiteral("engine-exit"));
+        QTimer::singleShot(250, &app, [] { QCoreApplication::exit(0); });
+    };
+#ifdef Q_OS_WIN
+    CloseRequestFilter closeRequest(quitAfterHangup);
+    app.installNativeEventFilter(&closeRequest);
+#else
     QSocketNotifier* sigNotifier = nullptr;
 #ifdef __linux__
     const bool pipeOk = ::pipe2(g_sigFd, O_NONBLOCK | O_CLOEXEC) == 0;
@@ -141,19 +173,21 @@ int main(int argc, char** argv) {
         std::signal(SIGINT, handleExitSignal);
         std::signal(SIGTERM, handleExitSignal);
         sigNotifier = new QSocketNotifier(g_sigFd[0], QSocketNotifier::Read, &app);
-        QObject::connect(sigNotifier, &QSocketNotifier::activated, &app, [&core, &app, sigNotifier]() {
+        QObject::connect(sigNotifier, &QSocketNotifier::activated, &app, [quitAfterHangup, sigNotifier]() {
             sigNotifier->setEnabled(false);
             char buf[32];
             while (::read(g_sigFd[0], buf, sizeof(buf)) > 0) {}
-            core.hangup(QStringLiteral("engine-exit"));
-            QTimer::singleShot(250, &app, [] { QCoreApplication::exit(0); });
+            quitAfterHangup();
         });
     }
+#endif
 
     const int code = app.exec();
     ipcPtr = nullptr;
+#ifndef Q_OS_WIN
     if (g_sigFd[0] >= 0) ::close(g_sigFd[0]);
     if (g_sigFd[1] >= 0) ::close(g_sigFd[1]);
     g_sigFd[0] = g_sigFd[1] = -1;
+#endif
     return code;
 }

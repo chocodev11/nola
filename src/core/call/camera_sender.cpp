@@ -1,5 +1,5 @@
 #include "camera_sender.h"
-#ifdef ZALOS_WITH_CALLS
+#ifdef ZALOS_WITH_SCREEN_PORTAL
 #include "portal_screen_cast.h"
 #endif
 #include "platform/multimedia_support.h"
@@ -126,7 +126,7 @@ bool CameraSender::cameraAvailable() {
 }
 
 bool CameraSender::screenAvailable() {
-#ifdef ZALOS_WITH_CALLS
+#ifdef ZALOS_WITH_SCREEN_PORTAL
     return QGuiApplication::primaryScreen() != nullptr || PortalScreenCast::available();
 #else
     return QGuiApplication::primaryScreen() != nullptr;
@@ -603,7 +603,7 @@ bool CameraSender::startScreen(QString* error) {
 }
 
 bool CameraSender::startPortalScreen(QString* error) {
-#ifdef ZALOS_WITH_CALLS
+#ifdef ZALOS_WITH_SCREEN_PORTAL
     if (m_portalCast) return true;
     if (!encoderAvailable()) {
         if (error) *error = QStringLiteral("no_encoder");
@@ -694,7 +694,7 @@ bool CameraSender::startPortalScreen(QString* error) {
 void CameraSender::stopPortalCast() {
     m_portalPending = false;
     m_portalStreaming = false;
-#ifdef ZALOS_WITH_CALLS
+#ifdef ZALOS_WITH_SCREEN_PORTAL
     if (m_portalCast) {
         PortalScreenCast* cast = m_portalCast;
         m_portalCast = nullptr;
@@ -806,7 +806,7 @@ void CameraSender::setScreenProfile(int maxSide, int maxShort, int fps, int bitr
     m_screenMaxShort = maxShort;
     m_screenFps = fps;
     m_screenBitrate = bitrate;
-#ifdef ZALOS_WITH_CALLS
+#ifdef ZALOS_WITH_SCREEN_PORTAL
     if (m_portalCast) m_portalCast->setMaxFrameSize(maxSide, maxShort);
 #endif
     if (m_screenContent) {

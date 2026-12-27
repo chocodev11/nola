@@ -41,7 +41,7 @@
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
 #include "core/media/software_video_item.h"
-#ifdef ZALOS_WITH_CALLS
+#ifdef ZALOS_WITH_SCREEN_PORTAL
 #include "core/call/portal_screen_cast.h"
 #endif
 #include <QPainter>

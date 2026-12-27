@@ -867,6 +867,9 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 text: {
                     const c = ZaloClient.calls;
+                    if (!TextUtils.videoCallsSupported)
+                        return c.peerVideoActive ? "" : I18n.t("Nola cho Windows chưa hiện được hình, nên cuộc gọi này chỉ có âm thanh.",
+                                                               "Nola for Windows doesn't show pictures yet, so this call has sound only.");
                     if (!c.videoSupported)
                         return I18n.t("Máy chưa có OpenH264 nên không gửi và xem được hình. Cài gói openh264 (Fedora) hoặc libopenh264 (Ubuntu/Debian) rồi mở lại Nola. Cuộc gọi này chỉ có âm thanh.",
                                       "OpenH264 is not installed, so no pictures are sent or shown. Install openh264 (Fedora) or libopenh264 (Ubuntu/Debian) and restart Nola. This call is audio only.");
@@ -951,7 +954,7 @@ Item {
                 onClicked: ZaloClient.calls.setRecording(!ZaloClient.calls.recording)
             }
             MiniButton {
-                visible: !!(ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
+                visible: TextUtils.videoCallsSupported && !!(ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
                 enabled: !!(ZaloClient.calls.cameraAvailable || ZaloClient.calls.cameraOn)
                 icon: ZaloClient.calls.cameraOn ? "camera" : "camera_off"
                 on: !(ZaloClient.calls.cameraOn)
@@ -959,7 +962,7 @@ Item {
                 onClicked: ZaloClient.calls.setCamera(!ZaloClient.calls.cameraOn)
             }
             MiniButton {
-                visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
+                visible: TextUtils.videoCallsSupported && !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
                 enabled: !!(ZaloClient.calls.screenShareAvailable || ZaloClient.calls.screenShareOn || ZaloClient.calls.screenSharePending)
                 icon: (root.screenShareOn || root.screenSharePending) ? "stop_screen_share" : "screen_share"
                 on: root.screenShareOn || root.screenSharePending

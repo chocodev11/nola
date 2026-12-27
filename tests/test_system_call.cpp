@@ -2,6 +2,7 @@
 #include "test_settle.h"
 #include "core/platform/vulkan_probe.h"
 #include "network/error_catalog.h"
+#include "platform/text_utils.h"
 #include <QRandomGenerator>
 
 class TestSystemCall : public QObject {
@@ -403,7 +404,7 @@ private slots:
         auto* process = bridge.findChild<QProcess*>();
         QVERIFY(process != nullptr);
         QVERIFY(process->waitForStarted(5000));
-        QCOMPARE(QFileInfo(process->program()).fileName(), QStringLiteral("nola-call"));
+        QCOMPARE(QFileInfo(process->program()).completeBaseName(), QStringLiteral("nola-call"));
     }
 #endif
 
@@ -411,10 +412,10 @@ private slots:
     void testCallEngineDiscovery() {
         const QString engine = CallBridge::findEngine();
         QVERIFY(!engine.isEmpty());
-        QCOMPARE(QFileInfo(engine).fileName(), QStringLiteral("nola-call"));
+        QCOMPARE(QFileInfo(engine).completeBaseName(), QStringLiteral("nola-call"));
         const QString audio = CallBridge::audioEngineFor(engine);
         QVERIFY(!audio.isEmpty());
-        QCOMPARE(QFileInfo(audio).fileName(), QStringLiteral("nola-call-audio"));
+        QCOMPARE(QFileInfo(audio).completeBaseName(), QStringLiteral("nola-call-audio"));
         QVERIFY(CallBridge::audioEngineFor(QString()).isEmpty());
         QVERIFY(CallBridge::audioEngineFor(QStringLiteral("/nonexistent/nola-call")).isEmpty());
     }
@@ -1176,7 +1177,7 @@ private slots:
         QVERIFY(trayCtrl.callStatusAction()->isVisible());
         QVERIFY(trayCtrl.callMuteAction()->isVisible());
         QVERIFY(trayCtrl.callSpeakerAction()->isVisible());
-        QVERIFY(trayCtrl.callCameraAction()->isVisible());
+        QCOMPARE(trayCtrl.callCameraAction()->isVisible(), TextUtils::videoCallsSupported());
         QVERIFY(trayCtrl.callHangupAction()->isVisible());
 
         trayCtrl.callMuteAction()->trigger();
@@ -1592,7 +1593,7 @@ private slots:
         QCOMPARE(allMap.value(QStringLiteral("height")).toInt(), 1200);
         QCOMPARE(allMap.value(QStringLiteral("screenCount")).toInt(), 2);
 
-#ifdef ZALOS_WITH_CALLS
+#ifdef ZALOS_WITH_SCREEN_PORTAL
         using Zalos::Core::Call::PortalScreenCast;
 
         const QByteArray fmtPod = PortalScreenCast::buildVideoFormatPod();

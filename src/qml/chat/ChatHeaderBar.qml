@@ -196,7 +196,7 @@ Rectangle {
 
             ZIconButton {
                 id: btnVideoCall
-                visible: TextUtils.callsSupported && ZaloClient.currentConversationCanCall
+                visible: TextUtils.videoCallsSupported && ZaloClient.currentConversationCanCall
                 iconName: "video"
                 iconSize: 22
                 tooltip: ZaloClient.currentConversationIsGroup

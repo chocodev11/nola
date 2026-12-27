@@ -171,9 +171,11 @@ def stage_files(build, stage, toolchain):
     slug = cmake_value("APP_SLUG")
     toolchain_bin = toolchain / "bin"
     stage.mkdir(parents=True)
-    program = stage / f"{slug}.exe"
-    shutil.copy2(build / program.name, program)
-    subprocess.run([str(toolchain_bin / "strip.exe"), str(program)], check=True)
+    programs = [stage / f"{slug}{part}.exe" for part in ("", "-call", "-call-audio")]
+    for binary in programs:
+        shutil.copy2(build / binary.name, binary)
+        subprocess.run([str(toolchain_bin / "strip.exe"), str(binary)], check=True)
+    program = programs[0]
     env = dict(os.environ, PATH=str(toolchain_bin) + os.pathsep + os.environ["PATH"])
     subprocess.run([str(toolchain_bin / "windeployqt6.exe"), "--release", "--no-translations",
                     "--no-system-d3d-compiler", "--no-opengl-sw", "--no-compiler-runtime",
@@ -193,11 +195,12 @@ def stage_files(build, stage, toolchain):
     add_dependencies(stage, toolchain_bin)
     licenses_for(stage, toolchain)
     shutil.copytree(ROOT / "licenses", stage / "licenses", dirs_exist_ok=True)
+    shutil.copy2(ROOT / "engines/zcall-cpp/LICENSE", stage / "licenses/zcall-cpp.LICENSE")
     shutil.copy2(ROOT / "LICENSE", stage / "LICENSE.txt")
     shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", stage / "THIRD_PARTY_NOTICES.md")
     shutil.copytree(ROOT / "assets/fonts", stage / "assets/fonts")
     shutil.copytree(ROOT / "assets/ocr", stage / "assets/ocr")
-    sign([program])
+    sign(programs)
 
 
 def windows_path(path):

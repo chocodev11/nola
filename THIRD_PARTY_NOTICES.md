@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Nola is released under the MIT License (see `LICENSE`). The packages (`.deb`, `.rpm`, AppImage, Snap, Flatpak, Nix) also ship the third-party components below. Each component keeps its own license. Full license texts are installed with the package in `/usr/share/licenses/nola/` (the `licenses/` folder of this repository).
+Nola is released under the MIT License (see `LICENSE`). The packages (`.deb`, `.rpm`, AppImage, Snap, Flatpak, Nix) also ship the third-party components below. Each component keeps its own license. Full license texts are installed with the package in `/usr/share/licenses/nola/` (the `licenses/` folder of this repository). The Windows package keeps them in its `licenses/` folder.
 
 ## Components shipped in the packages
 
@@ -22,8 +22,8 @@ Nola is released under the MIT License (see `LICENSE`). The packages (`.deb`, `.
 | Highway (static in `kimg_jxl.so`) | 1.4.0 | Apache-2.0 | `kimg_jxl.so` | Copyright (c) the Highway Project Authors |
 | Brotli (static in `kimg_jxl.so`) | 1.2.1 | MIT | `kimg_jxl.so` | Copyright (c) the Brotli Authors |
 | skcms (static in `kimg_jxl.so`) | commit pinned in `packaging/common/build-libjxl.sh` | BSD-3-Clause | `kimg_jxl.so` | Copyright (c) Google Inc. |
-| Opus (static in `nola-call-audio`) | 1.6.1 | BSD-3-Clause | `usr/libexec/nola/nola-call-audio` | Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, and others (`licenses/opus-COPYING.txt`) |
-| Nola call engine (`zcall-cpp`) | in this repository | BSD-3-Clause | `usr/libexec/nola/nola-call`, `nola-call-audio` | Copyright (c) 2024-now doandat943 and Việt Nam Linux Family (`zcall-cpp.LICENSE`) |
+| Opus (static in `nola-call-audio`) | 1.6.1 | BSD-3-Clause | `usr/libexec/nola/nola-call-audio`; `nola-call-audio.exe` on Windows | Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, and others (`licenses/opus-COPYING.txt`) |
+| Nola call engine (`zcall-cpp`) | in this repository | BSD-3-Clause | `usr/libexec/nola/nola-call`, `nola-call-audio`; `nola-call.exe`, `nola-call-audio.exe` on Windows | Copyright (c) 2024-now doandat943 and Việt Nam Linux Family (`zcall-cpp.LICENSE`) |
 | Be Vietnam Pro (Regular, Italic, Medium, SemiBold, Bold; vertical metrics changed for stacked Vietnamese marks, family name changed to "Nola Sans") | 1.002 | OFL-1.1 | `usr/share/nola/fonts/BeVietnamPro-*.ttf`, `usr/share/nola/fonts/BeVietnamPro-OFL.txt` | Copyright 2021 The Be Vietnam Pro Project Authors (https://github.com/bettergui/BeVietnamPro) |
 | Noto Sans, Noto Sans CJK, Noto Sans Thai, Noto Sans Lao, Noto Sans Khmer (letter outlines of the language icons) | — | OFL-1.1 | `usr/bin/nola` (in `ZIcon.qml`) | Copyright 2022 The Noto Project Authors; Copyright 2014-2021 Adobe (Noto Sans CJK) |
 | Twemoji Mozilla (COLR v0 emoji font, Twemoji emoji art) | Twemoji 17.0.3 (`jdecked/twemoji`), COLR built with `mozilla/twemoji-colr` 0.7.0 tooling, base glyphs given an invisible outline of the size of their emoji so that DirectWrite draws them, joined emoji also match without U+FE0F (the join table of Zalos `6138c1b2`) | CC-BY-4.0 (art); Apache-2.0 (font build code) | `usr/share/nola/fonts/TwemojiMozilla.ttf`, `usr/share/nola/fonts/TwemojiMozilla-CC-BY-4.0.txt` | Copyright 2014–2021 Twitter; 2022–present Jason Sofonia & Justine De Caires (`jdecked/twemoji` LICENSE) |

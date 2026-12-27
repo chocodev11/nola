@@ -1,11 +1,12 @@
 #include "network/epoch_time.h"
 #include "call_bridge.h"
 #include "platform/multimedia_support.h"
+#include "platform/text_utils.h"
 #include "app_identity.h"
 
 #include "h264_codec.h"
 #include "peer_video.h"
-#ifdef ZALOS_WITH_CALLS
+#ifdef ZALOS_WITH_SCREEN_PORTAL
 #include "portal_screen_cast.h"
 #endif
 #include "core/media/media_utils.h"
@@ -619,7 +620,11 @@ void CallBridge::requestKeyFrame(const QString& why, int src) {
 
 QString CallBridge::findEngine() {
     const QString app = QCoreApplication::applicationDirPath();
+#ifdef Q_OS_WIN
+    QStringList candidates{app + QStringLiteral("/" ZALOS_APP_SLUG "-call.exe")};
+#else
     QStringList candidates{app + QStringLiteral("/../libexec/" ZALOS_APP_SLUG "/" ZALOS_APP_SLUG "-call")};
+#endif
 #ifdef ZALOS_CALL_BUILD_PATH
     candidates << QStringLiteral(ZALOS_CALL_BUILD_PATH);
 #endif
@@ -631,7 +636,11 @@ QString CallBridge::findEngine() {
 
 QString CallBridge::audioEngineFor(const QString& callEnginePath) {
     if (callEnginePath.isEmpty()) return {};
+#ifdef Q_OS_WIN
+    const QString candidate = QFileInfo(callEnginePath).absolutePath() + QStringLiteral("/" ZALOS_APP_SLUG "-call-audio.exe");
+#else
     const QString candidate = QFileInfo(callEnginePath).absolutePath() + QStringLiteral("/" ZALOS_APP_SLUG "-call-audio");
+#endif
     return QFileInfo(candidate).isExecutable() ? candidate : QString();
 }
 
@@ -642,7 +651,11 @@ void CallBridge::refreshAvailability() {
         QByteArray key(16, '\0');
         QRandomGenerator::system()->generate(reinterpret_cast<quint32*>(key.data()),
                                              reinterpret_cast<quint32*>(key.data() + key.size()));
+#ifdef Q_OS_WIN
+        const QString dir = QDir::tempPath();
+#else
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+#endif
         m_keyFile = std::make_unique<QTemporaryFile>((dir.isEmpty() ? QDir::tempPath() : dir)
                                                      + "/" ZALOS_APP_SLUG "-callv2-XXXXXX.key");
         if (writeKeyFile(m_keyFile.get(), key)) {
@@ -1578,7 +1591,8 @@ void CallBridge::startGroupCall(const QString& groupId, const QString& groupName
 }
 
 bool CallBridge::cameraAvailable() const {
-    return CameraSender::encoderAvailable() && CameraSender::cameraAvailable();
+    return Platform::TextUtils::videoCallsSupported() && CameraSender::encoderAvailable()
+        && CameraSender::cameraAvailable();
 }
 
 bool CallBridge::screenShareAvailable() const {
@@ -1767,7 +1781,7 @@ void CallBridge::requestScreenShare() {
     closeScreenPicker();
 
     const bool isWayland = QGuiApplication::platformName().contains(QLatin1String("wayland"));
-#ifdef ZALOS_WITH_CALLS
+#ifdef ZALOS_WITH_SCREEN_PORTAL
     if (isWayland && PortalScreenCast::available()) {
         applyScreenShareTarget(QStringLiteral("portal"));
         return;

@@ -9,13 +9,13 @@ Platform code is selected at build time. Headers are shared and there is no virt
 the Linux file behind `Q_OS_WIN`; whole backends go in `src/core/platform/win/` and `src/core/platform/mac/` under
 the same names, and `CMakeLists.txt` adds them to the matching per-OS source list.
 
-`ZALOS_WITH_CALLS` and `ZALOS_USE_MIMALLOC` default to `ON` only on Linux. With calls off, `engines/zcall-cpp`
-(which holds the PulseAudio code) and Wayland screen sharing are not built, call buttons are hidden through
-`TextUtils.callsSupported` and an incoming call shows a notice.
+`ZALOS_WITH_CALLS` defaults to `ON` on Linux and Windows, `ZALOS_USE_MIMALLOC` only on Linux. With calls off,
+`engines/zcall-cpp` is not built, call buttons are hidden through `TextUtils.callsSupported` and an incoming call shows
+a notice. Wayland screen sharing (`ZALOS_WITH_SCREEN_PORTAL`) is built on Linux only.
 
 ## Windows
 
-Toolchain: MSYS2 UCRT64 (GCC 16.2, Qt 6.12.1, OpenSSL 4.1.1), linked with lld, calls and mimalloc off. Every part
+Toolchain: MSYS2 UCRT64 (GCC 16.2, Qt 6.12.1, OpenSSL 4.1.1), linked with lld, mimalloc off. Every part
 must come from one C runtime: the official Qt MinGW package links `msvcrt.dll` and cannot be mixed with a UCRT
 compiler. GNU ld needs several gigabytes for each link; lld does not.
 
@@ -31,6 +31,15 @@ again after fetching. Without `onnxruntime.dll` the program still runs and "Ché
 `scripts/package_windows.py` builds the installer and the portable zip; see `packaging/windows/README.md`.
 
 The secret store uses DPAPI for the current user, so a saved backup unlocks without a passphrase after a restart.
+
+### Calls
+
+Windows has voice calls between two people. Video calls, screen sharing and the group call buttons are hidden through
+`TextUtils.videoCallsSupported`; an incoming video or group call can be answered with sound only.
+
+`nola-call.exe` and `nola-call-audio.exe` sit next to `nola.exe`, in the build tree and in the package. The app stops
+the engine with `QProcess::terminate()`, which arrives as `WM_CLOSE`. If the app dies, the engine exits when its sockets
+close. The key file the app shares with the engine is in the temp folder.
 
 ### Desktop integration
 
@@ -58,7 +67,7 @@ Qt picks the renderer and sign-in is by QR only. What only a person can check is
 - SQLite databases at paths longer than 260 characters open only where Windows long paths are enabled. The program
   declares itself long path aware in `cmake/win_app.manifest`.
 - File permissions cannot restrict other users through Qt; the user profile's access list does.
-- Tests of D-Bus, portals, AppImage, XDG autostart and the call engine are compiled out. `cppcheck_core` runs on
+- Tests of D-Bus, portals, AppImage and XDG autostart are compiled out. `cppcheck_core` runs on
   Linux only.
 
 ## macOS (from reading, unverified)
