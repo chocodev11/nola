@@ -28,12 +28,14 @@ từ [Zalos](https://github.com/cpfriend1721994/zalos). Dự án không liên qu
 - **Nhắn tin đủ món:** chat riêng và nhóm, nhãn dán, thả cảm xúc, bình chọn, ảnh, tệp, video phát ngay trong khung chat.
 - **Giao diện chỉnh được:** sáng hoặc tối, màu nhấn, góc bo, kiểu ảnh đại diện, độ rộng danh sách, cỡ chữ.
 - **Mở nhiều tài khoản cùng lúc,** mỗi tài khoản một cửa sổ, có tên và màu riêng, giống hồ sơ trong trình duyệt.
-- **Chép chữ và bảng từ ảnh,** đọc ngay trên máy bạn. Tệp PDF mở thẳng trong app.
-- **Quay màn hình** kèm tiếng của máy tính, cắt gọn rồi gửi luôn (Windows).
-- **Hẹn giờ gửi, hoãn gửi và giờ yên lặng.**
+- **Chép chữ và bảng từ ảnh,** đọc ngay trên máy bạn. Bảng chép ra vẫn giữ hàng và cột.
+- **Xem PDF ngay trong app,** phóng to, tìm chữ và chép được.
+- **Quay màn hình** kèm tiếng của máy tính, cắt gọn rồi gửi luôn (Windows 10 bản 2004 trở lên).
+- **Hẹn giờ gửi** vào lúc bạn chọn, hoặc **hoãn gửi** 5, 10 hay 30 giây để kịp lấy lại tin.
+- **Giờ yên lặng** theo giờ và theo ngày. Tin nhắc tên bạn, cuộc gọi và hội thoại bạn chọn vẫn báo được.
 - **Dịch tin nhắn** ngay bên dưới, chỉ mình bạn thấy. Nội dung được gửi sang Google, app hỏi trước lần đầu.
-- **Sao lưu có mã hóa** vào thư mục Google Drive hay OneDrive, thư mục bất kỳ, hoặc kho loại S3 của riêng bạn. Dữ liệu
-  được khóa trên máy trước khi gửi đi ([chi tiết, tiếng Anh](docs/BACKUP.md)).
+- **Sao lưu có mã hóa** vào thư mục mà Google Drive hay OneDrive đồng bộ trên máy, thư mục bất kỳ, hoặc kho loại S3 của
+  riêng bạn. Dữ liệu được khóa trên máy trước khi gửi đi ([chi tiết, tiếng Anh](docs/BACKUP.md)).
 - **Riêng tư:** chống nhìn trộm, mã khóa ứng dụng, ẩn hội thoại bằng mã PIN.
 - **Cài chung máy với Zalos được.** Hai ứng dụng không dùng chung cài đặt hay tin nhắn.
 - **Cho công ty:** đặt sẵn cài đặt bằng Group Policy hoặc một tệp ([hướng dẫn](docs/DEPLOYMENT.md)).
@@ -42,6 +44,9 @@ từ [Zalos](https://github.com/cpfriend1721994/zalos). Dự án không liên qu
 | --- | :---: | :---: | :---: |
 | Nhắn tin, ảnh, tệp, video | Có | Có | Chưa |
 | Sao lưu có mã hóa | Có | Có | Chưa |
+| Nhiều tài khoản cùng lúc | Có | Có | Chưa |
+| Chép chữ và bảng từ ảnh | Có | Cần cài ONNX Runtime | Chưa |
+| Xem PDF trong app | Có | Cần cài PDFium | Chưa |
 | Quay màn hình | Có | Chưa | Chưa |
 | Gọi thoại, gọi video | Chưa | Có | Chưa |
 

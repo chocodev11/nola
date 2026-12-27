@@ -29,12 +29,14 @@ Nola is an unofficial Zalo client for Windows and Linux, built with C++20 and Qt
   the conversation.
 - **A look you can change:** light or dark, accent colour, corners, avatar shape, list width and text size.
 - **Several accounts at once,** each in its own window with its own name and colour, like browser profiles.
-- **Copy text and tables from pictures,** read on your computer. PDF files open inside the app.
-- **Screen recording** with the computer's sound, ready to trim and send (Windows).
-- **Send later, undo send and quiet hours.**
+- **Copy text and tables from pictures,** read on your computer. Tables keep their rows and columns when copied.
+- **PDF files open inside the app,** with zoom, search and copy.
+- **Screen recording** with the computer's sound, ready to trim and send (Windows 10 version 2004 or newer).
+- **Send later** at a time you pick, or **undo send** within 5, 10 or 30 seconds.
+- **Quiet hours** by time and day. Mentions, calls and chosen chats can still get through.
 - **Message translation** right under the message, visible only to you. The text goes to Google, and the app asks first.
-- **Encrypted backup** to a Google Drive or OneDrive folder, any other folder, or your own S3-compatible storage. Data is
-  locked on your computer before it is sent ([details](docs/BACKUP.md)).
+- **Encrypted backup** to the folder that Google Drive or OneDrive syncs on your computer, any other folder, or your own
+  S3-compatible storage. Data is locked on your computer before it is sent ([details](docs/BACKUP.md)).
 - **Privacy:** anti-peeking mode, an app lock, and chats hidden behind a PIN.
 - **Installs next to Zalos.** The two apps share no settings or messages.
 - **For organisations:** settings through Group Policy or a file ([guide, in Vietnamese](docs/DEPLOYMENT.md)).
@@ -43,6 +45,9 @@ Nola is an unofficial Zalo client for Windows and Linux, built with C++20 and Qt
 | --- | :---: | :---: | :---: |
 | Messages, photos, files, videos | Yes | Yes | No |
 | Encrypted backup | Yes | Yes | No |
+| Several accounts at once | Yes | Yes | No |
+| Text and tables from pictures | Yes | With ONNX Runtime installed | No |
+| PDF inside the app | Yes | With PDFium installed | No |
 | Screen recording | Yes | No | No |
 | Voice and video calls | No | Yes | No |
 
