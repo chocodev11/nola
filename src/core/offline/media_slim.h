@@ -10,6 +10,8 @@
 namespace Zalos::Core::Offline::Slim {
 
 enum State { Untouched = 0, Checked = 1, Reencoded = 2, Kept = 3 };
+enum class Task { Check, Photo, Video };
+enum class Encoder { None, Nvenc, MediaFoundation, X265 };
 
 struct Job {
     QString urlHash;
@@ -17,8 +19,9 @@ struct Job {
     QString accountDir;
     QString path;
     QString tempPath;
-    QString encoder;
-    bool nvenc{false};
+    Task task{Task::Check};
+    QString ffmpeg;
+    Encoder encoder{Encoder::None};
 };
 
 struct Result {
@@ -28,8 +31,8 @@ struct Result {
 };
 
 struct VideoTools {
-    QString encoder;
-    bool nvenc{false};
+    QString ffmpeg;
+    Encoder encoder{Encoder::None};
     bool plays{false};
 };
 

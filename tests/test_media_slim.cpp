@@ -1,14 +1,18 @@
 #include "backup/backup_media.h"
 #include "db/sqlite_db.h"
+#include "media/avif_image.h"
+#include "media/media_utils.h"
 #include "offline/media_archive.h"
 #include "offline/media_slim.h"
 
 #include <QBuffer>
+#include <QColorSpace>
 #include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
 #include <QPainter>
 #include <QProcess>
+#include <QRandomGenerator>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -16,6 +20,7 @@
 #include <filesystem>
 
 using namespace Zalos::Core;
+using Media::MediaUtils;
 using Offline::MediaArchive;
 namespace Slim = Offline::Slim;
 
@@ -40,6 +45,57 @@ QByteArray photo(int seed) {
     return bytes;
 }
 
+QByteArray saved(const QImage& image, const char* format, int quality = -1) {
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, format, quality);
+    return bytes;
+}
+
+QImage scene() {
+    QImage image(640, 480, QImage::Format_RGB32);
+    QPainter painter(&image);
+    QLinearGradient sky(0, 0, image.width(), image.height());
+    sky.setColorAt(0, QColor(30, 90, 200));
+    sky.setColorAt(1, QColor(240, 180, 90));
+    painter.fillRect(image.rect(), sky);
+    painter.fillRect(0, 0, 160, 160, QColor(220, 30, 30));
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(40, 160, 70));
+    painter.drawEllipse(QPoint(320, 240), 150, 110);
+    painter.end();
+    return image;
+}
+
+QImage noise() {
+    QImage image(320, 240, QImage::Format_RGB32);
+    QRandomGenerator random(1);
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x)
+            image.setPixel(x, y, 0xFF000000u | random.generate());
+    }
+    return image;
+}
+
+bool closeAt(const QImage& a, const QImage& b, const QList<QPoint>& points) {
+    for (const QPoint& point : points) {
+        const QColor first = a.pixelColor(point);
+        const QColor second = b.pixelColor(point);
+        if (qAbs(first.red() - second.red()) > 20 || qAbs(first.green() - second.green()) > 20
+            || qAbs(first.blue() - second.blue()) > 20) {
+            return false;
+        }
+    }
+    return true;
+}
+
+QByteArray turnedRight(QByteArray jpeg) {
+    static const char kExif[] = "\xFF\xE1\x00\x22" "Exif\x00\x00" "MM\x00\x2A\x00\x00\x00\x08" "\x00\x01"
+                                "\x01\x12\x00\x03\x00\x00\x00\x01\x00\x06\x00\x00" "\x00\x00\x00\x00";
+    return jpeg.insert(2, QByteArray(kExif, sizeof(kExif) - 1));
+}
+
 QByteArray contentAt(const QString& path) {
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
@@ -56,10 +112,14 @@ struct Kept {
 
     Kept() {
         archive.setBaseDirectoryForTesting(dir.filePath("media"));
+        archive.setSlimPhotos(false);
         archive.setSlimVideos(false);
         archive.bindAccount(QStringLiteral("u-slim"));
     }
-    ~Kept() { archive.setSlimVideos(false); }
+    ~Kept() {
+        archive.setSlimPhotos(false);
+        archive.setSlimVideos(false);
+    }
 
     QString add(const QString& name, const QByteArray& bytes, const QString& kind = QStringLiteral("photos"),
                 const QString& conv = kThread) {
@@ -211,12 +271,125 @@ private slots:
         QCOMPARE(QImage(file.fileName()), QImage::fromData(bytes));
     }
 
-    void videosGetSmallerOnlyOnceStoredElsewhere() {
-        const Slim::VideoTools tools = Slim::findVideoTools();
-        if (tools.encoder.isEmpty() || !tools.plays) QSKIP("needs ffmpeg with an H.265 encoder and VMAF");
+    void aPhotoTurnsIntoAvifOnlyWithTheSwitchOn() {
+        if (!Media::canEncodeAvif()) QSKIP("built without libavif");
+        QImage source = scene();
+        source.setColorSpace(QColorSpace(QColorSpace::DisplayP3));
+        Kept kept;
+        const QString path = kept.add("a.jpg", saved(source, "JPEG", 95));
+        QVERIFY(kept.settles("a.jpg", Slim::Checked));
+        const QByteArray checked = contentAt(path);
+        kept.archive.slimNowForTesting();
+        QTest::qWait(400);
+        QCOMPARE(contentAt(path), checked);
+        const QImage whole = QImage::fromData(checked);
+
+        kept.archive.setSlimPhotos(true);
+        QVERIFY(kept.settles("a.jpg", Slim::Reencoded));
+        QVERIFY(kept.archive.isReencoded(urlOf("a.jpg")));
+        QCOMPARE(MediaUtils::imageFormatOf(path), QByteArray("avif"));
+        QVERIFY(QFileInfo(path).size() <= checked.size() * 8 / 10);
+        QCOMPARE(kept.number("a.jpg", "size_bytes"), QFileInfo(path).size());
+
+        QImageReader reader(path);
+        QCOMPARE(reader.size(), source.size());
+        const QImage shrunk = reader.read();
+        QCOMPARE(shrunk.size(), source.size());
+        QVERIFY(closeAt(shrunk, whole, {{60, 60}, {320, 240}, {600, 60}, {60, 420}, {580, 420}}));
+        QVERIFY(!whole.colorSpace().iccProfile().isEmpty());
+        QCOMPARE(shrunk.colorSpace().iccProfile(), whole.colorSpace().iccProfile());
+
+        const QString out = kept.dir.filePath("out.jpg");
+        QVERIFY(QFile::copy(path, out));
+        QCOMPARE(MediaUtils::matchPhotoToSuffix(out), out);
+        QCOMPARE(MediaUtils::imageFormatOf(out), QByteArray("jpeg"));
+        QCOMPARE(QImage(out).size(), source.size());
+    }
+
+    void aTurnedPhotoComesOutUpright() {
+        if (!Media::canEncodeAvif()) QSKIP("built without libavif");
+        Kept kept;
+        const QString path = kept.add("a.jpg", turnedRight(saved(scene(), "JPEG", 95)));
+        kept.archive.setSlimPhotos(true);
+        QVERIFY(kept.settles("a.jpg", Slim::Reencoded));
+        const QImage shrunk = QImageReader(path).read();
+        QCOMPARE(shrunk.size(), QSize(480, 640));
+        const QColor corner = shrunk.pixelColor(420, 60);
+        QVERIFY(corner.red() > 180 && corner.green() < 80 && corner.blue() < 80);
+    }
+
+    void aPhotoThatWouldNotShrinkStaysAsItIs() {
+        if (!Media::canEncodeAvif()) QSKIP("built without libavif");
+        const auto avif = Media::encodeAvif(scene(), 90);
+        QVERIFY(avif.has_value());
+        Kept kept;
+        const QStringList names{"a.jpg", "b.jpg", "c.jpg"};
+        const QList<QByteArray> contents{saved(noise(), "JPEG", 20), saved(scene(), "PNG"), *avif};
+        QStringList paths;
+        QList<QByteArray> checked;
+        for (int i = 0; i < names.size(); ++i) {
+            paths.append(kept.add(names.at(i), contents.at(i)));
+            QVERIFY(kept.settles(names.at(i), Slim::Checked));
+            checked.append(contentAt(paths.at(i)));
+        }
+        kept.archive.setSlimPhotos(true);
+        for (int i = 0; i < names.size(); ++i) {
+            QVERIFY(kept.settles(names.at(i), Slim::Kept));
+            QCOMPARE(contentAt(paths.at(i)), checked.at(i));
+            QVERIFY(!kept.archive.isReencoded(urlOf(names.at(i))));
+        }
+        QVERIFY(QDir(kept.archive.accountDirectory() + "/slim").isEmpty());
+    }
+
+    void photosWaitForTheBackupAndTwinsStayOneFile() {
+        if (!Media::canEncodeAvif()) QSKIP("built without libavif");
+        const QByteArray bytes = saved(scene(), "JPEG", 95);
+        Kept kept;
+        const QString first = kept.add("a.jpg", bytes);
+        const QString second = kept.add("b.jpg", bytes, "photos", "c-2");
+        QVERIFY(kept.settles("a.jpg", Slim::Checked) && kept.settles("b.jpg", Slim::Checked));
+        QVERIFY(sameFile(first, second));
+        const QByteArray checked = contentAt(first);
+
+        QSet<QString> stored;
+        kept.archive.setStoredCheck([&stored](const QString& hash) { return stored.contains(hash); });
+        kept.archive.setSlimPhotos(true);
+        kept.archive.slimNowForTesting();
+        QTest::qWait(400);
+        QCOMPARE(contentAt(first), checked);
+
+        stored.insert(MediaArchive::urlHashOf(urlOf("a.jpg")));
+        stored.insert(MediaArchive::urlHashOf(urlOf("b.jpg")));
+        QVERIFY(kept.settles("a.jpg", Slim::Reencoded) && kept.settles("b.jpg", Slim::Reencoded));
+        QVERIFY(sameFile(first, second));
+        QCOMPARE(MediaUtils::imageFormatOf(second), QByteArray("avif"));
+    }
+
+    void aFullRangeVideoIsKeptFromTheWindowsEncoder() {
+        const QString maker = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
         QTemporaryDir made;
         const QString clip = made.filePath("clip.mp4");
-        QCOMPARE(QProcess::execute(tools.encoder, {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=2", "-f", "lavfi",
+        if (maker.isEmpty() || QProcess::execute(maker, {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=2",
+                                                         "-pix_fmt", "yuvj420p", "-c:v", "libx264", "-crf", "12", clip}) != 0) {
+            QSKIP("needs a full ffmpeg on PATH to make the clip");
+        }
+        const QByteArray bytes = contentAt(clip);
+        Kept kept;
+        const QString path = kept.add("a.mp4", bytes, "videos");
+        kept.archive.setVideoToolsForTesting({maker, Slim::Encoder::MediaFoundation, true});
+        kept.archive.setSlimVideos(true);
+        QVERIFY(kept.settles("a.mp4", Slim::Kept));
+        QCOMPARE(contentAt(path), bytes);
+    }
+
+    void videosGetSmallerOnlyOnceStoredElsewhere() {
+        const Slim::VideoTools tools = Slim::findVideoTools();
+        if (tools.encoder == Slim::Encoder::None || !tools.plays) QSKIP("needs ffmpeg with an H.265 encoder");
+        const QString maker = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+        if (maker.isEmpty()) QSKIP("needs a full ffmpeg on PATH to make the clip");
+        QTemporaryDir made;
+        const QString clip = made.filePath("clip.mp4");
+        QCOMPARE(QProcess::execute(maker, {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=2", "-f", "lavfi",
                                                    "-i", "sine=f=440:d=2", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "12",
                                                    "-c:a", "aac", clip}), 0);
         const QByteArray bytes = contentAt(clip);
@@ -251,7 +424,7 @@ private slots:
         QVERIFY(kept.archive.isReencoded(urlOf("b.mp4")));
 
         QProcess about;
-        about.start(tools.encoder, {"-hide_banner", "-i", second});
+        about.start(tools.ffmpeg, {"-hide_banner", "-i", second});
         QVERIFY(about.waitForFinished());
         const QByteArray streams = about.readAllStandardError();
         QVERIFY2(streams.contains("Video: hevc") && streams.contains("Audio: aac"), streams.constData());
@@ -259,7 +432,7 @@ private slots:
 
     void aBrokenVideoStaysAsItIs() {
         const Slim::VideoTools tools = Slim::findVideoTools();
-        if (tools.encoder.isEmpty() || !tools.plays) QSKIP("needs ffmpeg with an H.265 encoder and VMAF");
+        if (tools.encoder == Slim::Encoder::None || !tools.plays) QSKIP("needs ffmpeg with an H.265 encoder");
         Kept kept;
         const QByteArray bytes = QByteArray("not a video").repeated(5000);
         const QString path = kept.add("a.mp4", bytes, "videos");

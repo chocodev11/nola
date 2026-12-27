@@ -72,6 +72,7 @@ MediaArchive::MediaArchive(QObject* parent) : QObject(parent) {
     m_autoSaveVideos = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveVideos"), true);
     m_autoSaveFiles = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/autoSaveFiles"), true);
     m_maxAutoSaveMb = qBound(0, Zalos::Core::Platform::AppSettings::readInt(QStringLiteral("mediaArchive/maxAutoSaveMb"), 25), 500);
+    m_slimPhotos = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/slimPhotos"), false);
     m_slimVideos = Zalos::Core::Platform::AppSettings::readBool(QStringLiteral("mediaArchive/slimVideos"), false);
 
     m_nam = new Zalos::Core::Network::SafeNetworkAccessManager(this);

@@ -40,6 +40,8 @@ class MediaArchive : public QObject {
     Q_PROPERTY(bool autoSaveVideos READ autoSaveVideos WRITE setAutoSaveVideos NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool autoSaveFiles READ autoSaveFiles WRITE setAutoSaveFiles NOTIFY settingsChanged FINAL)
     Q_PROPERTY(int maxAutoSaveMb READ maxAutoSaveMb WRITE setMaxAutoSaveMb NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool slimPhotos READ slimPhotos WRITE setSlimPhotos NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool photoEncoderFound READ photoEncoderFound CONSTANT)
     Q_PROPERTY(bool slimVideos READ slimVideos WRITE setSlimVideos NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool videoEncoderFound READ videoEncoderFound NOTIFY videoToolsChanged FINAL)
     Q_PROPERTY(bool slimVideoPlays READ slimVideoPlays NOTIFY videoToolsChanged FINAL)
@@ -80,9 +82,12 @@ public:
     void setAutoSaveFiles(bool enabled);
     int maxAutoSaveMb() const { return m_maxAutoSaveMb; }
     void setMaxAutoSaveMb(int mb);
+    bool slimPhotos() const { return m_slimPhotos; }
+    void setSlimPhotos(bool enabled);
+    bool photoEncoderFound() const;
     bool slimVideos() const { return m_slimVideos; }
     void setSlimVideos(bool enabled);
-    bool videoEncoderFound() const { return !m_videoTools || !m_videoTools->encoder.isEmpty(); }
+    bool videoEncoderFound() const { return !m_videoTools || m_videoTools->encoder != Slim::Encoder::None; }
     bool slimVideoPlays() const { return !m_videoTools || m_videoTools->plays; }
     Q_INVOKABLE void findVideoTools();
 
@@ -244,6 +249,7 @@ private:
     bool m_autoSaveVideos{true};
     bool m_autoSaveFiles{true};
     int m_maxAutoSaveMb{25};
+    bool m_slimPhotos{false};
     bool m_slimVideos{false};
 
     qint64 m_totalBytes{0};
@@ -286,6 +292,7 @@ private:
     std::optional<Slim::VideoTools> m_videoTools;
     bool m_findingVideoTools{false};
     bool m_slimming{false};
+    Slim::Task m_slimTask{Slim::Task::Check};
     QSet<QString> m_slimPostponed;
     Slim::Cancelled m_slimCancelled{std::make_shared<std::atomic_bool>(false)};
     QThreadPool m_slimPool;

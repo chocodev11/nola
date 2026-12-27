@@ -1,8 +1,11 @@
 #include "media_slim.h"
+#include "core/media/avif_image.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QLibrary>
 #include <QProcess>
 #include <QRegularExpression>
@@ -10,7 +13,6 @@
 
 #include <filesystem>
 #include <system_error>
-#include <utility>
 
 #ifdef ZALOS_HAS_TURBOJPEG
 #include <turbojpeg.h>
@@ -30,8 +32,8 @@ namespace {
 
 constexpr qint64 kMaxPhotoBytes = 32LL * 1024 * 1024;
 constexpr double kWorthwhileRatio = 0.85;
-constexpr double kMinVmaf = 93.0;
-constexpr int kQualitySteps = 3;
+constexpr double kPhotoWorthwhileRatio = 0.8;
+constexpr int kPhotoQuality = 60;
 
 struct ToolRun {
     bool ok{false};
@@ -65,26 +67,24 @@ QStringList inputArguments(const QString& path) {
             QStringLiteral("-noautorotate"), QStringLiteral("-threads"), QStringLiteral("2"), QStringLiteral("-i"), path};
 }
 
-QStringList encoderArguments(bool nvenc, int step) {
-    static constexpr int kNvencQuality[kQualitySteps] = {34, 31, 29};
-    static constexpr int kX265Quality[kQualitySteps] = {26, 24, 22};
+QStringList encoderArguments(Encoder encoder) {
     const QStringList timing{QStringLiteral("-fps_mode"), QStringLiteral("passthrough"),
                              QStringLiteral("-enc_time_base"), QStringLiteral("demux")};
-    if (nvenc) {
+    if (encoder == Encoder::Nvenc) {
         return QStringList{QStringLiteral("-c:v"), QStringLiteral("hevc_nvenc"), QStringLiteral("-preset"), QStringLiteral("p7"),
                            QStringLiteral("-tune"), QStringLiteral("uhq"), QStringLiteral("-multipass"), QStringLiteral("fullres"),
                            QStringLiteral("-spatial-aq"), QStringLiteral("1"), QStringLiteral("-temporal-aq"), QStringLiteral("1"),
                            QStringLiteral("-rc"), QStringLiteral("vbr"), QStringLiteral("-b:v"), QStringLiteral("0"),
-                           QStringLiteral("-cq"), QString::number(kNvencQuality[step])} + timing;
+                           QStringLiteral("-cq"), QStringLiteral("34")} + timing;
+    }
+    if (encoder == Encoder::MediaFoundation) {
+        return QStringList{QStringLiteral("-c:v"), QStringLiteral("hevc_mf"), QStringLiteral("-hw_encoding"), QStringLiteral("1"),
+                           QStringLiteral("-rate_control"), QStringLiteral("quality"), QStringLiteral("-quality"), QStringLiteral("50"),
+                           QStringLiteral("-pix_fmt"), QStringLiteral("nv12")} + timing;
     }
     return QStringList{QStringLiteral("-c:v"), QStringLiteral("libx265"), QStringLiteral("-preset"), QStringLiteral("medium"),
                        QStringLiteral("-x265-params"), QStringLiteral("pools=2:log-level=error"),
-                       QStringLiteral("-crf"), QString::number(kX265Quality[step])} + timing;
-}
-
-QString vmafFilter() {
-    return QStringLiteral("[0:v]setpts=N/30/TB[slim];[1:v]setpts=N/30/TB[whole];"
-                          "[slim][whole]libvmaf=n_threads=2:n_subsample=3");
+                       QStringLiteral("-crf"), QStringLiteral("26")} + timing;
 }
 
 bool playsHevc() {
@@ -105,7 +105,6 @@ bool playsHevc() {
 #endif
 }
 
-#ifdef ZALOS_HAS_TURBOJPEG
 bool endsWithPicture(const QByteArray& jpeg) {
     const auto at = [&jpeg](qsizetype i) { return static_cast<unsigned char>(jpeg.at(i)); };
     qsizetype i = 2;
@@ -124,7 +123,24 @@ bool endsWithPicture(const QByteArray& jpeg) {
     }
     return false;
 }
-#endif
+
+Result shrinkPhoto(const Job& job) {
+    QFile file(job.path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    Result result;
+    result.originalSize = file.size();
+    if (result.originalSize > kMaxPhotoBytes) return result;
+    const QByteArray bytes = file.readAll();
+    if (!bytes.startsWith("\xFF\xD8\xFF") || !endsWithPicture(bytes)) return result;
+    file.seek(0);
+    QImageReader reader(&file, "jpeg");
+    reader.setAutoTransform(true);
+    const auto slim = Media::encodeAvif(reader.read(), kPhotoQuality);
+    if (!slim || double(slim->size()) > double(result.originalSize) * kPhotoWorthwhileRatio) return result;
+    QFile out(job.tempPath);
+    if (out.open(QIODevice::WriteOnly) && out.write(*slim) == slim->size() && out.flush()) result.slimSize = slim->size();
+    return result;
+}
 
 Result checkContent(const Job& job) {
     QFile file(job.path);
@@ -153,34 +169,24 @@ Result reencode(const Job& job, const Cancelled& cancelled) {
     const QStringList quiet{QStringLiteral("-hide_banner"), QStringLiteral("-nostdin"), QStringLiteral("-nostats")};
     static const QRegularExpression h264(QStringLiteral("Video: h264\\b"));
     static const QRegularExpression underTwentyMinutes(QStringLiteral("Duration: 00:[01]\\d:"));
-    const QString about = runTool(job.encoder, quiet + inputArguments(job.path), cancelled).log;
+    const QString about = runTool(job.ffmpeg, quiet + inputArguments(job.path), cancelled).log;
     if (!about.contains(h264) || !about.contains(underTwentyMinutes)) return result;
-
-    static const QRegularExpression score(QStringLiteral("VMAF score: ([\\d.]+)"));
-    bool nvenc = job.nvenc;
-    const auto encode = [&](int step) {
-        return runTool(job.encoder, quiet
-            + QStringList{QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-xerror"), QStringLiteral("-y")}
-            + inputArguments(job.path)
-            + QStringList{QStringLiteral("-map"), QStringLiteral("0:v:0"), QStringLiteral("-map"), QStringLiteral("0:a?"),
-                          QStringLiteral("-c:a"), QStringLiteral("copy")}
-            + encoderArguments(nvenc, step)
-            + QStringList{QStringLiteral("-tag:v"), QStringLiteral("hvc1"), QStringLiteral("-movflags"),
-                          QStringLiteral("+faststart"), QStringLiteral("-f"), QStringLiteral("mp4"), job.tempPath},
-            cancelled).ok;
-    };
-    for (int step = 0; step < kQualitySteps && !cancelled->load(); ++step) {
-        if (!encode(step) && (!std::exchange(nvenc, false) || !encode(step))) return result;
-        const qint64 slimSize = QFileInfo(job.tempPath).size();
-        if (slimSize <= 0 || double(slimSize) > double(result.originalSize) * kWorthwhileRatio) return result;
-        const ToolRun compared = runTool(job.encoder, quiet + inputArguments(job.tempPath) + inputArguments(job.path)
-            + QStringList{QStringLiteral("-lavfi"), vmafFilter(), QStringLiteral("-f"), QStringLiteral("null"), QStringLiteral("-")},
-            cancelled);
-        if (!compared.ok) return result;
-        if (score.match(compared.log).captured(1).toDouble() < kMinVmaf) continue;
-        result.slimSize = slimSize;
+    if (job.encoder == Encoder::MediaFoundation
+        && (about.contains(QLatin1String("yuvj420p")) || about.contains(QLatin1String("(pc")))) {
         return result;
     }
+
+    const bool encoded = runTool(job.ffmpeg, quiet
+        + QStringList{QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-xerror"), QStringLiteral("-y")}
+        + inputArguments(job.path)
+        + QStringList{QStringLiteral("-map"), QStringLiteral("0:v:0"), QStringLiteral("-map"), QStringLiteral("0:a?"),
+                      QStringLiteral("-c:a"), QStringLiteral("copy")}
+        + encoderArguments(job.encoder)
+        + QStringList{QStringLiteral("-tag:v"), QStringLiteral("hvc1"), QStringLiteral("-movflags"),
+                      QStringLiteral("+faststart"), QStringLiteral("-f"), QStringLiteral("mp4"), job.tempPath},
+        cancelled).ok;
+    const qint64 slimSize = QFileInfo(job.tempPath).size();
+    if (encoded && slimSize > 0 && double(slimSize) <= double(result.originalSize) * kWorthwhileRatio) result.slimSize = slimSize;
     return result;
 }
 
@@ -217,21 +223,34 @@ std::optional<QByteArray> optimizedJpeg(const QByteArray& jpeg) {
 VideoTools findVideoTools() {
     VideoTools tools;
     tools.plays = playsHevc();
-    const QString encoder = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
-    if (encoder.isEmpty()) return tools;
+#ifdef Q_OS_WIN
+    const QStringList programs{QCoreApplication::applicationDirPath() + QStringLiteral("/ffmpeg.exe"),
+                               QStandardPaths::findExecutable(QStringLiteral("ffmpeg"))};
+    constexpr Encoder kEncoders[] = {Encoder::Nvenc, Encoder::MediaFoundation, Encoder::X265};
+#else
+    const QStringList programs{QStandardPaths::findExecutable(QStringLiteral("ffmpeg"))};
+    constexpr Encoder kEncoders[] = {Encoder::Nvenc, Encoder::X265};
+#endif
     const auto never = std::make_shared<std::atomic_bool>(false);
     const QStringList quiet{QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-nostdin")};
     const QStringList picture{QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"), QStringLiteral("color=s=256x256:d=0.2")};
     const QStringList discard{QStringLiteral("-f"), QStringLiteral("null"), QStringLiteral("-")};
-    const auto works = [&](const QStringList& arguments) { return runTool(encoder, quiet + arguments + discard, never).ok; };
-    if (!works(picture + picture + QStringList{QStringLiteral("-lavfi"), vmafFilter()})) return tools;
-    tools.nvenc = works(picture + encoderArguments(true, 0));
-    if (tools.nvenc || works(picture + encoderArguments(false, 0))) tools.encoder = encoder;
+    for (const QString& program : programs) {
+        if (!QFileInfo(program).isFile()) continue;
+        for (const Encoder encoder : kEncoders) {
+            if (!runTool(program, quiet + picture + encoderArguments(encoder) + discard, never).ok) continue;
+            tools.ffmpeg = program;
+            tools.encoder = encoder;
+            return tools;
+        }
+    }
     return tools;
 }
 
 Result shrink(const Job& job, const Cancelled& cancelled) {
-    const Result result = job.encoder.isEmpty() ? checkContent(job) : reencode(job, cancelled);
+    const Result result = job.task == Task::Video ? reencode(job, cancelled)
+        : job.task == Task::Photo ? shrinkPhoto(job)
+                                  : checkContent(job);
     if (result.slimSize == 0) QFile::remove(job.tempPath);
     return result;
 }

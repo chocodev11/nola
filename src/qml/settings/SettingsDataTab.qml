@@ -96,17 +96,32 @@ ColumnLayout {
     }
 
     SettingsRow {
+        objectName: "slimPhotosRow"
+        iconName: "image"
+        title: I18n.t("Nén ảnh đã lưu", "Shrink saved photos")
+        subtitle: ZaloClient.mediaArchive.photoEncoderFound
+            ? I18n.t("Nhẹ đi khoảng một phần ba, mất chút chi tiết nhỏ. Khi lưu ra ngoài hay gửi đi vẫn là JPEG",
+                     "About a third smaller, losing a little fine detail. Copies you save or send are still JPEG")
+            : I18n.t("Bản này không nén được ảnh", "This version cannot shrink photos")
+        ZSwitch {
+            objectName: "slimPhotosSwitch"
+            enabled: ZaloClient.mediaArchive.photoEncoderFound
+            checked: ZaloClient.mediaArchive.slimPhotos
+            onToggled: function(v: bool): void { ZaloClient.mediaArchive.slimPhotos = v; }
+        }
+    }
+
+    SettingsRow {
         id: slimVideosRow
         objectName: "slimVideosRow"
         readonly property bool possible: ZaloClient.mediaArchive.videoEncoderFound && ZaloClient.mediaArchive.slimVideoPlays
         iconName: "video"
         title: I18n.t("Nén video đã lưu", "Shrink saved videos")
         subtitle: !ZaloClient.mediaArchive.videoEncoderFound
-            ? I18n.t("Cần cài ffmpeg bản đầy đủ trên máy này", "Needs the full ffmpeg build on this computer")
+            ? I18n.t("Máy này không có bộ nén H.265", "This computer has no H.265 encoder")
             : !ZaloClient.mediaArchive.slimVideoPlays
             ? I18n.t("Máy này chưa phát được H.265 nên không nén", "This computer cannot play H.265, so videos stay as they are")
-            : I18n.t("Chạy ngầm khi cắm sạc. Video nào nén xong bị kém nét thì giữ bản gốc",
-                     "Runs in the background while plugged in. A video that would lose detail keeps its original")
+            : I18n.t("Chạy ngầm khi cắm sạc", "Runs in the background while plugged in")
         ZSwitch {
             objectName: "slimVideosSwitch"
             enabled: slimVideosRow.possible

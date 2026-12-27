@@ -1,4 +1,5 @@
 #include "media_archive.h"
+#include "core/media/avif_image.h"
 #include "network/background_job.h"
 #include "../platform/app_settings.h"
 
@@ -17,13 +18,26 @@ constexpr int kSlimRetryMs = 10 * 60 * 1000;
 
 }
 
+void MediaArchive::setSlimPhotos(bool enabled) {
+    if (m_slimPhotos == enabled) return;
+    m_slimPhotos = enabled;
+    Platform::AppSettings::writeBool(QStringLiteral("mediaArchive/slimPhotos"), enabled);
+    emit settingsChanged();
+    if (enabled) scheduleSlim(kSlimGapMs);
+    else if (m_slimTask == Slim::Task::Photo) m_slimCancelled->store(true);
+}
+
+bool MediaArchive::photoEncoderFound() const {
+    return Media::canEncodeAvif();
+}
+
 void MediaArchive::setSlimVideos(bool enabled) {
     if (m_slimVideos == enabled) return;
     m_slimVideos = enabled;
     Platform::AppSettings::writeBool(QStringLiteral("mediaArchive/slimVideos"), enabled);
     emit settingsChanged();
     if (enabled) scheduleSlim(kSlimGapMs);
-    else m_slimCancelled->store(true);
+    else if (m_slimTask == Slim::Task::Video) m_slimCancelled->store(true);
 }
 
 void MediaArchive::findVideoTools() {
@@ -65,17 +79,27 @@ void MediaArchive::slimNext() {
         startSlim(job);
         return;
     }
+    bool waiting = !m_slimPostponed.isEmpty();
+    if (m_slimPhotos && photoEncoderFound()) {
+        if (Slim::runningOnBattery()) {
+            waiting = true;
+        } else if (pickSlimJob(QStringLiteral("slim = 1 AND kind = 'photos'"), &job)) {
+            job.task = Slim::Task::Photo;
+            startSlim(job);
+            return;
+        }
+    }
     if (m_slimVideos && !m_videoTools) {
         findVideoTools();
         return;
     }
-    bool waiting = !m_slimPostponed.isEmpty();
-    if (m_slimVideos && m_videoTools->plays && !m_videoTools->encoder.isEmpty()) {
+    if (m_slimVideos && m_videoTools->plays && m_videoTools->encoder != Slim::Encoder::None) {
         if (Slim::runningOnBattery()) {
             waiting = true;
         } else if (pickSlimJob(QStringLiteral("slim = 1 AND kind = 'videos'"), &job)) {
+            job.task = Slim::Task::Video;
+            job.ffmpeg = m_videoTools->ffmpeg;
             job.encoder = m_videoTools->encoder;
-            job.nvenc = m_videoTools->nvenc;
             startSlim(job);
             return;
         }
@@ -108,6 +132,7 @@ bool MediaArchive::pickSlimJob(const QString& where, Slim::Job* job) {
 
 void MediaArchive::startSlim(const Slim::Job& job) {
     m_slimming = true;
+    m_slimTask = job.task;
     m_slimCancelled = std::make_shared<std::atomic_bool>(false);
     m_slimPool.start([self = QPointer<MediaArchive>(this), job, cancelled = m_slimCancelled]() {
         const Slim::Result result = Slim::shrink(job, cancelled);
@@ -131,7 +156,7 @@ void MediaArchive::finishSlim(const Slim::Job& job, const Slim::Result& result) 
     const QString contentHash = row.textAt(1);
     row.finish();
 
-    const bool reencodes = !job.encoder.isEmpty();
+    const bool reencodes = job.task != Slim::Task::Check;
     if (result.originalSize <= 0 || (!reencodes && shareWithTwin(job, result))) {
         if (result.originalSize <= 0) m_slimPostponed.insert(job.urlHash);
         return;
