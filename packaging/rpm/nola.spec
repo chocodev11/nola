@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           nola
-Version:        1.10.0
+Version:        1.11.0
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-3.0
@@ -98,6 +98,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/TwemojiMozilla-CC-BY-4.0.txt
 
 %changelog
+* Sun Dec 27 2026 Nola Contributors <noreply@nola.invalid> - 1.11.0-1
+- Calls are now also available on Windows. Nothing changes on Linux.
+
 * Sun Dec 27 2026 Nola Contributors <noreply@nola.invalid> - 1.10.0-1
 - Shrink saved photos to AVIF.
 

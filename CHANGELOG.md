@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-27
+
+### Added
+
+- **Calls on Windows:** Nola for Windows now has voice and video calls, screen sharing and group calls. The microphone, speaker and camera can be changed during a call, and a shared screen includes the mouse pointer. Pictures use the H.264 codec that is part of Windows, so there is nothing to install. Windows N editions need Microsoft's Media Feature Pack for pictures; without it a call has sound only.
+
 ## [1.10.0] - 2026-12-27
 
 ### Added

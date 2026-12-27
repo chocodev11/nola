@@ -28,7 +28,7 @@ SYSTEM sẽ cài vào hồ sơ của SYSTEM và người dùng không thấy gì
 Script đăng nhập mẫu, chỉ cài khi chưa có:
 
     if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Nola\nola.exe")) {
-        Start-Process "\\may-chu\phanmem\Nola-1.10.0-windows-x86_64-setup.exe" -ArgumentList "/S" -Wait
+        Start-Process "\\may-chu\phanmem\Nola-1.11.0-windows-x86_64-setup.exe" -ArgumentList "/S" -Wait
     }
 
 Nếu cài vào thư mục mà người dùng không ghi được (bằng `/D=`), Nola không tự cập nhật được ở đó: hãy bật
