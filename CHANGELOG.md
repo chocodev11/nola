@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-31
+
 ### Added
 
 - **Recent searches:** click the search box to see the people, groups and words you looked for last. Remove one, or clear them all. They stay on this computer, one list per account, and hidden chats and their PIN are never kept.
@@ -22,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Recalled photos and files stay in the cloud backup:** a recall still removes the message, but its file is no longer deleted from your own storage.
 - **Copy text straight from a picture:** no button needed any more. Point at a word and drag; double-click takes a word, a third click the line, and a small bar above the selection copies it. The "Chép chữ" button, now an icon, and Ctrl+Shift+T show where the text is.
 - **Easier picture viewer:** zoom stays on the pointer, the picture can no longer be dragged out of sight, the next picture is ready before you get to it, and a right-click menu copies, saves, rotates or annotates. Double-click a video, or press F, for full screen.
+
+### Fixed
+
+- **Google Drive sign-in on Windows:** the packages up to 1.11.0 were built without the Google client, so backing up to Google Drive could never sign in.
 
 ## [1.11.0] - 2026-12-27
 

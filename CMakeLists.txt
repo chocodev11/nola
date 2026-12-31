@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.11.0 LANGUAGES C CXX)
+project(zalos VERSION 1.12.0 LANGUAGES C CXX)
 if(UNIX AND NOT APPLE)
     set(ZALOS_LINUX ON)
 else()
