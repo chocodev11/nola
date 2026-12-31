@@ -3,6 +3,7 @@
 #include "call/call_bridge.h"
 #include "models/cloud_items_model.h"
 #include "models/message_search_model.h"
+#include "models/search_history_model.h"
 #include "models/text_fold.h"
 #include "network/bank_directory.h"
 #include "network/business_tools.h"
@@ -1630,8 +1631,19 @@ void ZaloClient::openSearchResult(const QString& id, const QString& name, const 
         ensureConversation(id, isGroup);
         m_conversationModel->updateProfile(id, name, avatar);
     }
+    rememberSearchedChat(id);
     setCurrentNavigationTab("messages");
     selectConversation(id, name, avatar);
+}
+
+void ZaloClient::rememberSearchedChat(const QString& convId) {
+    if (m_hiddenChats->contains(convId)) return;
+    const Models::ConversationItem conv = m_conversationModel->conversation(convId);
+    m_searchHistory->add({convId, conv.name, conv.avatarUrl, conv.isGroup});
+}
+
+void ZaloClient::rememberSearchedText(const QString& query) {
+    if (!m_hiddenChats->looksLikePin(query)) m_searchHistory->add({{}, query, {}, false});
 }
 
 void ZaloClient::openMessageFromSearch(const QString& convId, const QString& msgId) {

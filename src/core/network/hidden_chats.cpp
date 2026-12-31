@@ -56,8 +56,12 @@ bool HiddenChats::attemptPin(const QString& pin) {
     return checkPin(pin);
 }
 
+bool HiddenChats::looksLikePin(const QString& query) const {
+    return isPinShaped(query) && !m_pinHash.isEmpty();
+}
+
 bool HiddenChats::revealForQuery(const QString& query) {
-    if (!isPinShaped(query) || m_pinHash.isEmpty()) {
+    if (!looksLikePin(query)) {
         m_lastRevealKey.clear();
         return false;
     }

@@ -228,6 +228,121 @@ private slots:
         QCOMPARE(client.currentConversationId(), QString("g-search"));
     }
 
+    void testSearchHistoryIsKeptPerAccount() {
+        {
+            ZaloOfflineStore owner;
+            owner.bindOwner("u-history-owner");
+            owner.clearCache();
+            owner.bindOwner("u-history-owner");
+        }
+        const auto titles = [](SearchHistoryModel* history) {
+            QStringList out;
+            for (int row = 0; row < history->count(); ++row)
+                out << history->data(history->index(row), SearchHistoryModel::TitleRole).toString();
+            return out;
+        };
+        {
+            ZaloClient client;
+            client.openOfflineCacheForTesting("u-history-owner");
+            client.setHiddenPinHashForTesting(HiddenChats::pinDigest("2468"));
+            client.openSearchResult("g-history", QStringLiteral("Hội bạn thân"), "", true);
+            client.openSearchResult("u-history", QStringLiteral("Quang Huy"), "", false);
+            client.rememberSearchedText(QStringLiteral("cầu lông"));
+            client.rememberSearchedText(QStringLiteral("2468"));
+            client.rememberSearchedText(QStringLiteral("Cầu Lông"));
+            client.openSearchResult("g-history", QStringLiteral("Hội bạn thân"), "", true);
+            client.openSearchResult("u-secret", QStringLiteral("Bí mật"), "", false);
+            client.setHiddenThreadsForTesting({"u-secret"});
+            client.rememberSearchedChat("u-secret");
+            QCOMPARE(titles(client.searchHistory()), QStringList({"Hội bạn thân", "Cầu Lông", "Quang Huy"}));
+        }
+        {
+            ZaloClient client;
+            client.openOfflineCacheForTesting("u-history-owner");
+            QCOMPARE(titles(client.searchHistory()), QStringList({"Hội bạn thân", "Cầu Lông", "Quang Huy"}));
+            client.searchHistory()->remove(1);
+            QCOMPARE(titles(client.searchHistory()), QStringList({"Hội bạn thân", "Quang Huy"}));
+            for (int i = 0; i < 30; ++i) client.rememberSearchedText(QStringLiteral("từ %1").arg(i));
+            QCOMPARE(client.searchHistory()->count(), SearchHistoryModel::kMaxEntries);
+            client.offlineStore()->clearCache();
+            QCOMPARE(client.searchHistory()->count(), 0);
+        }
+        ZaloClient client;
+        client.openOfflineCacheForTesting("u-history-owner");
+        QCOMPARE(client.searchHistory()->count(), 0);
+    }
+
+    void testSearchHistoryInSidebar() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        client.openSearchResult("u-history", QStringLiteral("Quang Huy"), "", false);
+        client.rememberSearchedText(QStringLiteral("cầu lông"));
+        client.openSearchResult("g-history", QStringLiteral("Hội bạn thân"), "", true);
+        TestSupport::waitForUiSettled(window, 300);
+
+        auto* search = window->findChild<QQuickItem*>("sidebarSearchInput");
+        auto* panel = window->findChild<QQuickItem*>("searchHistory");
+        auto* chats = window->findChild<QQuickItem*>("convList");
+        QVERIFY(search && panel && chats);
+        QVERIFY(!panel->isVisible() && chats->isVisible());
+
+        search->forceActiveFocus();
+        QTRY_VERIFY(panel->isVisible() && !chats->isVisible());
+        const int savedMode = themeMgr.themeMode();
+        for (const int mode : {0, 1}) {
+            themeMgr.setThemeMode(mode);
+            TestSupport::waitForUiSettled(window, 200);
+            window->grabWindow().save(mode == 0 ? QStringLiteral(ZALOS_BUILD_DIR "/ui_search_history_light.png")
+                                                : QStringLiteral(ZALOS_BUILD_DIR "/ui_search_history_dark.png"));
+        }
+        themeMgr.setThemeMode(savedMode);
+
+        search->setProperty("text", QStringLiteral("Hội"));
+        QTRY_VERIFY(!panel->isVisible());
+        search->setProperty("text", QString());
+        QTRY_VERIFY(panel->isVisible());
+
+        QTest::keyClick(window, Qt::Key_Down);
+        QVERIFY(panel->isVisible() && !search->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(search->property("text").toString(), QStringLiteral("cầu lông"));
+        search->setProperty("text", QString());
+
+        auto* list = window->findChild<QQuickItem*>("searchHistoryList");
+        QVERIFY(list != nullptr);
+        QTRY_VERIFY(list->isVisible());
+        QQuickItem* lastRow = nullptr;
+        QVERIFY(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, lastRow), Q_ARG(int, 2)));
+        QVERIFY(lastRow != nullptr);
+        QCOMPARE(client.currentConversationId(), QStringLiteral("g-history"));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, lastRow->mapToScene(QPointF(80, lastRow->height() / 2)).toPoint());
+        QTRY_COMPARE(client.currentConversationId(), QStringLiteral("u-history"));
+        QTRY_VERIFY(!panel->isVisible() && chats->isVisible());
+
+        search->forceActiveFocus();
+        QTRY_VERIFY(panel->isVisible());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!panel->isVisible());
+        client.searchHistory()->clear();
+        search->forceActiveFocus();
+        QTest::qWait(50);
+        QVERIFY(!panel->isVisible());
+    }
+
     void testSearchFieldsClearButton() {
         ZaloClient client;
         ThemeManager themeMgr;

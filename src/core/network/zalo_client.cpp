@@ -6,6 +6,7 @@
 #include "models/cloud_items_model.h"
 #include "models/emoji_catalog.h"
 #include "models/message_search_model.h"
+#include "models/search_history_model.h"
 #include "models/message_splitter.h"
 #include "platform/risk_notice.h"
 #include "models/poll_view.h"
@@ -693,6 +694,11 @@ void ZaloClient::wireSocialServices() {
             std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.ts > b.ts; });
             return out;
         }, this, 4);
+        m_searchHistory = new Models::SearchHistoryModel([this](const QString& json) {
+            if (cacheUsable()) m_offlineStore->setMetaValue(QStringLiteral("search_history"), json);
+        }, this);
+        connect(m_hiddenChats, &HiddenChats::threadsChanged, this, [this]() { m_searchHistory->drop(m_hiddenChats->threads()); });
+        connect(m_offlineStore, &Offline::ZaloOfflineStore::cacheClearing, this, [this]() { m_searchHistory->load({}); });
         auto syncHiddenReveal = [this]() {
             m_conversationModel->setHiddenPinReveal(m_hiddenChats->revealForQuery(m_conversationModel->searchQuery().trimmed()));
         };

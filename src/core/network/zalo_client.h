@@ -39,6 +39,7 @@ Q_MOC_INCLUDE("media/voice_recorder.h")
 Q_MOC_INCLUDE("models/cloud_items_model.h")
 Q_MOC_INCLUDE("models/emoji_catalog.h")
 Q_MOC_INCLUDE("models/message_search_model.h")
+Q_MOC_INCLUDE("models/search_history_model.h")
 Q_MOC_INCLUDE("models/poll_view.h")
 Q_MOC_INCLUDE("models/rich_composer.h")
 Q_MOC_INCLUDE("network/bank_directory.h")
@@ -70,7 +71,7 @@ Q_MOC_INCLUDE("views/social_views.h")
 
 namespace Zalos::Core::Call { class CallBridge; }
 namespace Zalos::Core::Media { class VoiceRecorder; class VoicePlayback; }
-namespace Zalos::Core::Models { class PollView; class PollVoteDraft; class RichComposer; class MessageSearchModel; class CloudItemsModel; class EmojiCatalog; struct MessagePiece; }
+namespace Zalos::Core::Models { class PollView; class PollVoteDraft; class RichComposer; class MessageSearchModel; class SearchHistoryModel; class CloudItemsModel; class EmojiCatalog; struct MessagePiece; }
 namespace Zalos::Core::Offline { class MediaArchive; class DataTransfer; }
 namespace Zalos::Core::Platform {
 class DesktopNotifications; class SystemTrayController; class BackgroundPortal; class PrintPortal; class SoundEngine;
@@ -126,6 +127,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* messageSearch READ messageSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* peopleSearch READ peopleSearch CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::MessageSearchModel* hiddenSearch READ hiddenSearch CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Models::SearchHistoryModel* searchHistory READ searchHistory CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Models::CloudItemsModel* cloudItems READ cloudItems CONSTANT FINAL)
     Q_PROPERTY(bool sidebarLookupBusy READ sidebarLookupBusy NOTIFY sidebarLookupChanged FINAL)
     Q_PROPERTY(QString sidebarLookupError READ sidebarLookupError NOTIFY sidebarLookupChanged FINAL)
@@ -430,6 +432,7 @@ public:
     Models::MessageSearchModel* messageSearch() const { return m_messageSearch; }
     Models::MessageSearchModel* peopleSearch() const { return m_peopleSearch; }
     Models::MessageSearchModel* hiddenSearch() const { return m_hiddenSearch; }
+    Models::SearchHistoryModel* searchHistory() const { return m_searchHistory; }
     Models::CloudItemsModel* cloudItems() const { return m_cloudItems; }
     HiddenChats* hiddenChats() const { return m_hiddenChats; }
     static bool isReparsedOnLoad(const QString& msgType);
@@ -970,6 +973,8 @@ public:
     QString revealTooFarText() const;
     Q_INVOKABLE void openMessageFromSearch(const QString& convId, const QString& msgId);
     Q_INVOKABLE void openSearchResult(const QString& id, const QString& name, const QString& avatar, bool isGroup);
+    Q_INVOKABLE void rememberSearchedChat(const QString& convId);
+    Q_INVOKABLE void rememberSearchedText(const QString& query);
     Q_INVOKABLE bool openFirstPeopleHit();
     Q_INVOKABLE void markMediaBroken(const QString& url);
     Q_INVOKABLE bool isMediaBroken(const QString& url) const { return !url.isEmpty() && m_brokenMedia.contains(url); }
@@ -1784,6 +1789,7 @@ private:
     Models::MessageSearchModel* m_messageSearch{nullptr};
     Models::MessageSearchModel* m_peopleSearch{nullptr};
     Models::MessageSearchModel* m_hiddenSearch{nullptr};
+    Models::SearchHistoryModel* m_searchHistory{nullptr};
     Models::CloudItemsModel* m_cloudItems{nullptr};
     Views::SocialUserView* m_sidebarLookupUser{nullptr};
     bool m_sidebarLookupBusy{false};

@@ -1,5 +1,7 @@
 #include "../db/sqlite_db.h"
 #include "epoch_time.h"
+#include "models/search_history_model.h"
+#include "network/hidden_chats.h"
 #include "network/label_manager.h"
 #include "network/url_policy.h"
 #include "offline/data_transfer.h"
@@ -120,6 +122,8 @@ bool ZaloClient::hydrateConversations() {
             if (doc.isObject()) m_labelManager->applyCached(doc.object());
         }
     }
+    m_searchHistory->load(m_offlineStore->metaValue(QStringLiteral("search_history")));
+    m_searchHistory->drop(m_hiddenChats->threads());
     rebuildContacts();
     purgeExpiredMessages();
     return !convs.isEmpty();

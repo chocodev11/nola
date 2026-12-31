@@ -55,6 +55,7 @@ public:
 
     int retryAfterSeconds() const;
     Q_INVOKABLE bool attemptPin(const QString& pin);
+    bool looksLikePin(const QString& query) const;
     bool revealForQuery(const QString& query);
     Q_INVOKABLE void resetPin();
     Q_INVOKABLE void dismissUnread();

@@ -77,6 +77,7 @@
 #include "core/models/cloud_items_model.h"
 #include "core/models/emoji_catalog.h"
 #include "core/models/message_search_model.h"
+#include "core/models/search_history_model.h"
 #include "core/models/poll_view.h"
 #include "core/models/message_splitter.h"
 #include "core/network/bank_directory.h"

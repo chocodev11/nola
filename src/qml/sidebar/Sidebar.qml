@@ -61,6 +61,8 @@ Rectangle {
 
     readonly property string trimmedSearchQuery: TextUtils.trimmed(ZaloClient.conversationModel.searchQuery)
     readonly property bool searching: root.trimmedSearchQuery !== ""
+    readonly property bool historyShown: (searchInput.activeFocus || searchHistory.listFocused) && !root.searching
+                                         && searchInput.effectiveQuery() === "" && ZaloClient.searchHistory.count > 0
     readonly property bool lookupEligible: root.searching && (ZaloClient.social.looksLikePhone(root.trimmedSearchQuery)
                                                               || TextUtils.startsWith(root.trimmedSearchQuery, "@"))
     property string searchTab: "chats"
@@ -282,6 +284,7 @@ Rectangle {
                     Keys.onReturnPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); searchInput.syncQuery(); root.openFirstPersonHit(); }
                     Keys.onEnterPressed: function(event: KeyEvent) { event.accepted = true; InputMethodControl.commit(); searchInput.syncQuery(); root.openFirstPersonHit(); }
                     Keys.onDownPressed: function(event: KeyEvent) {
+                        if (root.historyShown) { searchHistory.focusList(); event.accepted = true; return; }
                         if (!convList.visible || convList.count <= 0) { event.accepted = false; return; }
                         convList.forceActiveFocus();
                         if (ZaloClient.currentConversationId === "") convList.selectRow(0);
@@ -676,7 +679,7 @@ Rectangle {
 
         Item {
             id: tabBar
-            visible: !root.searching
+            visible: !root.searching && !root.historyShown
             Layout.fillWidth: true
             readonly property list<string> tabTitles: [
                 ZaloClient.splitPriorityInbox ? I18n.t("Ưu tiên", "Priority") : I18n.t("Tất cả", "All"),
@@ -882,7 +885,7 @@ Rectangle {
 
         SidebarFilterStrip {
             id: filterStrip
-            visible: !root.searching && filterStrip.active
+            visible: !root.searching && !root.historyShown && filterStrip.active
             Layout.fillWidth: true
             Layout.leftMargin: Theme.dp(16)
             Layout.rightMargin: Theme.dp(10)
@@ -940,7 +943,7 @@ Rectangle {
         UpdateBanner {
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
-            visible: !root.searching && (ZaloClient.updates.updateBannerVisible || ZaloClient.updates.whatsNewVersion !== "")
+            visible: !root.searching && !root.historyShown && (ZaloClient.updates.updateBannerVisible || ZaloClient.updates.whatsNewVersion !== "")
         }
 
         ZText {
@@ -995,6 +998,19 @@ Rectangle {
             font.weight: Font.DemiBold
         }
 
+        SidebarSearchHistory {
+            id: searchHistory
+            visible: root.historyShown
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            onChatPicked: { root.forceActiveFocus(); root.focusChatRequested(); }
+            onCloseRequested: searchInput.forceActiveFocus()
+            onTextPicked: function(query: string): void {
+                searchInput.forceActiveFocus();
+                searchInput.text = query;
+            }
+        }
+
         ZKeyList {
             id: convList
             objectName: "convList"
@@ -1003,13 +1019,17 @@ Rectangle {
             pageOverlap: 1
             onRowRequested: function(row: int) { if (!convSelection.selectionMode) convList.selectRow(row); }
             onExtendRequested: function(delta: int): void { convSelection.extendBy(delta, convList.count); }
-            onActivated: function(index: int) { if (!convSelection.selectionMode && ZaloClient.currentConversationId !== "") root.focusChatRequested(); }
+            onActivated: function(index: int) {
+                if (convSelection.selectionMode || ZaloClient.currentConversationId === "") return;
+                if (root.searching) ZaloClient.rememberSearchedChat(ZaloClient.currentConversationId);
+                root.focusChatRequested();
+            }
             Keys.onEscapePressed: function(event: KeyEvent) {
                 event.accepted = convSelection.selectionMode;
                 if (convSelection.selectionMode) convSelection.exit();
             }
             T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-            visible: convList.count > 0 && (!root.searching || root.searchTab === "chats")
+            visible: !root.historyShown && convList.count > 0 && (!root.searching || root.searchTab === "chats")
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -1095,7 +1115,10 @@ Rectangle {
                 onOpenRequested: function(convId: string, convName: string, convAvatar: string): void {
                     convList.forceActiveFocus();
                     if (ZaloClient.needsHiddenPin(convId)) ZaloClient.requestHiddenFlow("open", convId, false);
-                    else ZaloClient.selectConversation(convId, convName, convAvatar);
+                    else {
+                        if (root.searching) ZaloClient.rememberSearchedChat(convId);
+                        ZaloClient.selectConversation(convId, convName, convAvatar);
+                    }
                 }
                 onPickToggled: function(convId: string): void {
                     convList.forceActiveFocus();
@@ -1136,7 +1159,7 @@ Rectangle {
 
         Item {
             id: conversationEmptyArea
-            visible: root.searching ? root.searchTabCount(root.searchTab) === 0 : convList.count === 0
+            visible: !root.historyShown && (root.searching ? root.searchTabCount(root.searchTab) === 0 : convList.count === 0)
             Layout.fillWidth: true
             Layout.fillHeight: true
 

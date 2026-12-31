@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Recent searches:** click the search box to see the people, groups and words you looked for last. Remove one, or clear them all. They stay on this computer, one list per account, and hidden chats and their PIN are never kept.
+
+### Changed
+
+- **Faster cloud backup:** small photos and files now go to Google Drive and OneDrive many in one upload instead of one by one. Update every computer that shares the backup: older versions cannot open the packed ones. Deleting a backup is faster too, and shows how far it is.
+- **New welcome page:** five slides with new pictures instead of fourteen, and they no longer change by themselves.
+- **Recalled photos and files stay in the cloud backup:** a recall still removes the message, but its file is no longer deleted from your own storage.
+- **Copy text straight from a picture:** no button needed any more. Point at a word and drag; double-click takes a word, a third click the line, and a small bar above the selection copies it. The "Chép chữ" button, now an icon, and Ctrl+Shift+T show where the text is.
+- **Easier picture viewer:** zoom stays on the pointer, the picture can no longer be dragged out of sight, the next picture is ready before you get to it, and a right-click menu copies, saves, rotates or annotates. Double-click a video, or press F, for full screen.
+
 ## [1.11.0] - 2026-12-27
 
 ### Added

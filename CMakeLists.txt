@@ -257,6 +257,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/deep_link.cpp
     src/core/models/message_search_model.h
     src/core/models/message_search_model.cpp
+    src/core/models/search_history_model.h
+    src/core/models/search_history_model.cpp
     src/core/models/cloud_items_model.h
     src/core/models/cloud_items_model.cpp
     src/core/models/variant_row_model.h
@@ -712,6 +714,7 @@ qt_add_qml_module(zalos_app
         src/qml/sidebar/SidebarFilterStrip.qml
         src/qml/sidebar/SidebarSearchHitDelegate.qml
         src/qml/sidebar/SidebarSearchResults.qml
+        src/qml/sidebar/SidebarSearchHistory.qml
         src/qml/sidebar/ConversationRow.qml
         src/qml/auth/WelcomeArea.qml
         src/qml/chat/ChatArea.qml

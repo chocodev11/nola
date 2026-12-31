@@ -76,7 +76,10 @@ Item {
             hitSubtitle: (hitRow.senderName !== "" ? hitRow.senderName + ": " : "") + hitRow.text
             hitDate: TextUtils.formatLocalTime(hitRow.ts, "dd/MM/yy")
             hitIsGroup: hitRow.isGroup
-            onActivated: ZaloClient.openMessageFromSearch(hitRow.convId, hitRow.msgId)
+            onActivated: {
+                ZaloClient.rememberSearchedText(TextUtils.trimmed(ZaloClient.conversationModel.searchQuery));
+                ZaloClient.openMessageFromSearch(hitRow.convId, hitRow.msgId);
+            }
             onContextRequested: function(x: real, y: real): void {
                 results.messageMenuRequested(hitRow.msgId, hitRow.convId, hitRow.text, hitRow, x, y);
             }

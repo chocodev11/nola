@@ -12,6 +12,7 @@
 #include "models/cloud_items_model.h"
 #include "models/emoji_catalog.h"
 #include "models/message_search_model.h"
+#include "models/search_history_model.h"
 #include "models/rich_composer.h"
 #include "platform/account_profiles.h"
 #include "platform/app_lock.h"
@@ -729,6 +730,12 @@ struct MessageKindsForeign {
 struct MessageSearchModelForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Models::MessageSearchModel)
+    QML_ANONYMOUS
+};
+
+struct SearchHistoryModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Models::SearchHistoryModel)
     QML_ANONYMOUS
 };
 
