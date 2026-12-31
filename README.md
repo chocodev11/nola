@@ -40,13 +40,15 @@ Turn shrinking on in **Settings → Data**. Equal photos take up space once, wit
   during the call.
 - **A look you can change:** light or dark, accent colour, corners, avatar shape, list width and text size.
 - **Several accounts at once,** each in its own window with its own name and colour, like browser profiles.
-- **Copy text and tables from pictures,** read on your computer. Tables keep their rows and columns when copied.
+- **Chats in their own windows,** several side by side next to the main one.
+- **Copy text and tables from pictures:** open a picture and drag over its text. It is read on your computer, and tables
+  keep their rows and columns when copied.
 - **PDF files open inside the app,** with zoom, search and copy.
 - **Screen recording** with the computer's sound, ready to trim and send (Windows 10 version 2004 or newer).
 - **Send later** at a time you pick, or **undo send** within 5, 10 or 30 seconds.
 - **Quiet hours** by time and day. Mentions, calls and chosen chats can still get through.
 - **Message translation** right under the message, visible only to you. The text goes to Google, and the app asks first.
-- **Encrypted backup** to the folder that Google Drive or OneDrive syncs on your computer, any other folder, or your own
+- **Encrypted backup** to Google Drive, the folder that OneDrive syncs on your computer, any other folder, or your own
   S3-compatible storage. Data is locked on your computer before it is sent ([details](docs/BACKUP.md)).
 - **Privacy:** anti-peeking mode, an app lock, and chats hidden behind a PIN.
 - **Installs next to Zalos.** The two apps share no settings or messages.

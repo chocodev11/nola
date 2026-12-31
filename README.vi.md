@@ -38,13 +38,15 @@ Bật nén trong **Cài đặt → Dữ liệu**. Ảnh trùng nhau thì chỉ c
 - **Gọi thoại và gọi hình,** một người hay cả nhóm. Chia sẻ màn hình, đổi mic, loa và camera ngay trong cuộc gọi.
 - **Giao diện chỉnh được:** sáng hoặc tối, màu nhấn, góc bo, kiểu ảnh đại diện, độ rộng danh sách, cỡ chữ.
 - **Mở nhiều tài khoản cùng lúc,** mỗi tài khoản một cửa sổ, có tên và màu riêng, giống hồ sơ trong trình duyệt.
-- **Chép chữ và bảng từ ảnh,** đọc ngay trên máy bạn. Bảng chép ra vẫn giữ hàng và cột.
+- **Mở riêng từng cuộc trò chuyện** ra một cửa sổ, đặt cạnh nhau để theo dõi.
+- **Chép chữ và bảng từ ảnh:** mở ảnh, kéo chuột qua chữ là chép được. Đọc ngay trên máy bạn, bảng chép ra vẫn giữ hàng
+  và cột.
 - **Xem PDF ngay trong app,** phóng to, tìm chữ và chép được.
 - **Quay màn hình** kèm tiếng của máy tính, cắt gọn rồi gửi luôn (Windows 10 bản 2004 trở lên).
 - **Hẹn giờ gửi** vào lúc bạn chọn, hoặc **hoãn gửi** 5, 10 hay 30 giây để kịp lấy lại tin.
 - **Giờ yên lặng** theo giờ và theo ngày. Tin nhắc tên bạn, cuộc gọi và hội thoại bạn chọn vẫn báo được.
 - **Dịch tin nhắn** ngay bên dưới, chỉ mình bạn thấy. Nội dung được gửi sang Google, app hỏi trước lần đầu.
-- **Sao lưu có mã hóa** vào thư mục mà Google Drive hay OneDrive đồng bộ trên máy, thư mục bất kỳ, hoặc kho loại S3 của
+- **Sao lưu có mã hóa** lên Google Drive, vào thư mục mà OneDrive đồng bộ trên máy, thư mục bất kỳ, hoặc kho loại S3 của
   riêng bạn. Dữ liệu được khóa trên máy trước khi gửi đi ([chi tiết, tiếng Anh](docs/BACKUP.md)).
 - **Riêng tư:** chống nhìn trộm, mã khóa ứng dụng, ẩn hội thoại bằng mã PIN.
 - **Cài chung máy với Zalos được.** Hai ứng dụng không dùng chung cài đặt hay tin nhắn.
