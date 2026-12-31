@@ -6,6 +6,8 @@
 #include <QFile>
 #include <QTest>
 
+#include <utility>
+
 namespace TestSupport {
 
 inline QString writeFile(const QString& path, const QByteArray& content) {
@@ -75,6 +77,19 @@ inline void blobStoreConformance(Zalos::Core::Backup::BlobStore& store, const QS
     QVERIFY2(result.ok, qPrintable(result.error));
     QVERIFY(store.get("conformance/large", out).ok);
     QVERIFY(readFile(out) == content);
+
+    const QString part = dir.filePath("part");
+    const std::pair<qint64, qint64> ranges[]{{0, 7}, {1000, 70000}, {content.size() - 5, 5}};
+    for (const auto& [offset, size] : ranges) {
+        result = store.getRange("conformance/large", offset, size, part);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(readFile(part) == content.mid(offset, size));
+    }
+    QFile::remove(part);
+    QVERIFY(!store.getRange("conformance/large", content.size() - 5, 6, part).ok);
+    QVERIFY(!store.getRange("conformance/large", content.size() + 5, 6, part).ok);
+    QCOMPARE(store.getRange("conformance/missing", 0, 1, part).category, StoreError::NotFound);
+    QVERIFY(!QFile::exists(part));
     result = store.put("conformance/large", large);
     QVERIFY2(result.ok, qPrintable(result.error));
 

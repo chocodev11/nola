@@ -4,8 +4,27 @@
 
 #include <QSet>
 #include <QString>
+#include <QVector>
 
 namespace Zalos::Core::Backup {
+
+struct PackedFile {
+    QString name;
+    qint64 start{0};
+    qint64 length{0};
+};
+
+struct PackIndex {
+    QString pack;
+    qint64 size{0};
+    QVector<PackedFile> files;
+};
+
+struct PackSlice {
+    QString pack;
+    qint64 start{0};
+    qint64 length{0};
+};
 
 class BackupIndex {
 public:
@@ -27,6 +46,17 @@ public:
     QSet<QString> presentMedia() const;
     bool updatePresent(const QSet<QString>& found, const QSet<QString>& lost);
     bool clearMedia();
+    QSet<QString> packIndexes() const;
+    bool addPackIndex(const QString& object, const PackIndex& index);
+    bool forgetPackIndexes(const QSet<QString>& objects);
+    QStringList indexesOf(const QString& pack) const;
+    PackIndex packContents(const QString& pack) const;
+    QSet<QString> indexedPacks() const;
+    QVector<PackSlice> packSlices(const QString& name) const;
+    QSet<QString> packedMedia(const QSet<QString>& objects) const;
+    QSet<QString> pendingPacks() const;
+    bool addPendingPack(const QString& pack);
+    bool forgetPendingPack(const QString& pack);
     int messageCount() const;
     qint64 nextExpiry() const;
 

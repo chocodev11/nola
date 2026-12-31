@@ -42,17 +42,29 @@ OneDriveStore::OneDriveStore(std::shared_ptr<CloudSession> session, QByteArray p
     : CloudStore(std::move(session), std::move(proxy), std::move(cancelled)), m_account(std::move(account)) {}
 
 StoreResult OneDriveStore::get(const QString& name, const QString& destPath) {
+    WebResponse response;
+    return download(name, {}, destPath, &response);
+}
+
+StoreResult OneDriveStore::getRange(const QString& name, qint64 offset, qint64 size, const QString& destPath) {
+    WebResponse response;
+    const StoreResult result = download(name, {rangeHeader(offset, size)}, destPath, &response);
+    return result.ok ? keepRange(response.status, offset, size, destPath) : result;
+}
+
+StoreResult OneDriveStore::download(const QString& name, const QList<QByteArray>& headers, const QString& destPath,
+                                    WebResponse* response) {
     if (!isValidObjectName(name)) return invalidName();
     WebRequest request;
     request.url = api(item(name) + ":/content");
     request.destPath = destPath;
-    WebResponse response;
-    const StoreResult result = call(request, &response);
-    if (!result.ok || response.status != 302) return result;
-    WebRequest download;
-    download.url = response.headers.value("location");
-    download.destPath = destPath;
-    return call(download, &response, false, {});
+    const StoreResult result = call(request, response);
+    if (!result.ok || response->status != 302) return result;
+    WebRequest redirected;
+    redirected.url = response->headers.value("location");
+    redirected.headers = headers;
+    redirected.destPath = destPath;
+    return call(redirected, response, false, {});
 }
 
 StoreResult OneDriveStore::remove(const QString& name) {

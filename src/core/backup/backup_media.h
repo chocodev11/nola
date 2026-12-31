@@ -7,6 +7,8 @@
 
 namespace Zalos::Core::Backup {
 
+class BackupIndex;
+
 struct MediaFile {
     QString hash;
     QString path;
@@ -40,6 +42,7 @@ QHash<QString, MediaMessage> messagesWithMedia(const QString& dbPath, const QStr
 
 Status readMediaList(const Vault& vault, const QString& machine, const MediaList& list,
                      std::optional<QSet<QString>>* hashes);
-Status sweepMedia(const Vault& vault, const QString& machine, const QSet<QString>& released, QSet<QString>* settled);
+Status sweepMedia(const Vault& vault, BackupIndex& index, const QString& machine, const QSet<QString>& released,
+                  QSet<QString>* settled, const std::function<void(double)>& progress = {});
 
 }

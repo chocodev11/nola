@@ -2,6 +2,7 @@
 
 #include "backup_index.h"
 #include "backup_media.h"
+#include "backup_pack.h"
 #include "../offline/offline_store.h"
 
 #include <QCryptographicHash>
@@ -19,6 +20,10 @@ namespace Zalos::Core::Backup {
 using Offline::ZaloOfflineStore;
 
 namespace {
+
+constexpr qint64 kPackedFileLimit = 4 * 1024 * 1024;
+constexpr qint64 kPackLimit = 16 * 1024 * 1024;
+constexpr qsizetype kPackFewest = 3;
 
 const QString kAux = QLatin1String(ZaloOfflineStore::kBackupAuxMonth);
 
@@ -84,6 +89,29 @@ QStringList messageIds(const QString& path) {
     if (!db.isOpen() || !q.exec(QStringLiteral("SELECT id FROM messages;"))) return ids;
     while (q.next()) ids << q.textAt(0);
     return ids;
+}
+
+QVector<QVector<MediaFile>> uploadUnits(const QVector<MediaFile>& files, bool packs) {
+    QVector<QVector<MediaFile>> units;
+    QVector<MediaFile> pack;
+    qint64 bytes = 0;
+    const auto close = [&units, &pack, &bytes] {
+        if (pack.size() >= kPackFewest) units.append(pack);
+        else for (const MediaFile& file : std::as_const(pack)) units.append(QVector<MediaFile>{file});
+        pack.clear();
+        bytes = 0;
+    };
+    for (const MediaFile& file : files) {
+        if (!packs || file.size > kPackedFileLimit) {
+            units.append(QVector<MediaFile>{file});
+            continue;
+        }
+        if (bytes + file.size > kPackLimit) close();
+        pack.append(file);
+        bytes += file.size;
+    }
+    close();
+    return units;
 }
 
 class Run {
@@ -467,7 +495,7 @@ private:
         status = interruptible();
         if (!status.ok()) return status;
         QSet<QString> settled;
-        status = sweepMedia(m_vault, m_state.machine, released, &settled);
+        status = sweepMedia(m_vault, m_index, m_state.machine, released, &settled);
         if (!m_index.forgetReleased(settled)) return {Cause::Local, {}};
         if (status.ok() && !m_index.postponeReleased(released - settled, now)) return {Cause::Local, {}};
         return status;
@@ -475,7 +503,8 @@ private:
 
     Status uploadMedia(bool* finished) {
         const QVector<MediaFile> files = archivedMedia(m_input.mediaIndex, m_input.mediaDirectory);
-        if (files.isEmpty()) return {};
+        const bool unsettled = !m_index.pendingPacks().isEmpty();
+        if (files.isEmpty() && !unsettled) return {};
         const QSet<QString> wanted = m_index.mediaHashes();
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         const MediaPlan plan = planUploads(files, wanted, m_input.maxMediaBytes);
@@ -483,11 +512,11 @@ private:
         const QSet<QString> present = m_index.presentMedia();
         const bool allPresent = std::all_of(plan.uploads.begin(), plan.uploads.end(),
                                             [&present](const MediaFile& file) { return present.contains(file.hash); });
-        if (plan.uploads.isEmpty() || (allPresent && now - m_state.mediaChecked < m_input.fullCheckMs)) return {};
-        QStringList listing;
-        const StoreResult listed = m_vault.store.list(QStringLiteral("b/"), &listing);
-        if (!listed.ok) return storeStatus(listed);
-        const QSet<QString> objects(listing.begin(), listing.end());
+        if (!unsettled && (plan.uploads.isEmpty() || (allPresent && now - m_state.mediaChecked < m_input.fullCheckMs)))
+            return {};
+        QSet<QString> objects;
+        const Status listed = listStored(plan.uploads, unsettled, &objects);
+        if (!listed.ok()) return listed;
         m_state.mediaChecked = now;
         m_listed = true;
         QVector<MediaFile> missing;
@@ -505,21 +534,46 @@ private:
         }
         QElapsedTimer clock;
         clock.start();
-        for (qsizetype i = 0; i < missing.size(); ++i) {
+        qsizetype done = 0;
+        const QVector<QVector<MediaFile>> units = uploadUnits(missing, m_vault.store.packsSmallFiles());
+        for (const QVector<MediaFile>& unit : units) {
             if (m_input.between) m_input.between();
-            if (i > 0 && (clock.elapsed() >= m_input.mediaBudgetMs || recallWaiting())) {
+            if (done > 0 && (clock.elapsed() >= m_input.mediaBudgetMs || recallWaiting())) {
                 *finished = false;
                 return {};
             }
-            if (m_input.progress) m_input.progress(double(i) / double(missing.size()));
-            const MediaFile& file = missing[i];
-            const Status status = uploadSealed(m_vault, ObjectKind::Media,
-                                               mediaObjectName(m_vault.master, file.hash), file.path);
-            if (status.cause == Cause::Local && !QFile::exists(file.path)) continue;
+            if (m_input.progress) m_input.progress(double(done) / double(missing.size()));
+            QSet<QString> stored;
+            const Status status = unit.size() > 1 ? uploadPack(m_vault, m_index, unit, &stored)
+                                                  : uploadFile(unit.first(), &stored);
             if (!status.ok()) return status;
-            if (!m_index.updatePresent({file.hash}, {})) return {Cause::Local, {}};
+            if (!m_index.updatePresent(stored, {})) return {Cause::Local, {}};
+            done += unit.size();
         }
         return {};
+    }
+
+    Status listStored(const QVector<MediaFile>& wanted, bool unsettled, QSet<QString>* stored) {
+        if (!m_vault.store.packsSmallFiles()) {
+            QStringList listing;
+            const StoreResult listed = m_vault.store.list(QStringLiteral("b/"), &listing);
+            if (!listed.ok) return storeStatus(listed);
+            *stored = QSet<QString>(listing.begin(), listing.end());
+            const bool all = std::all_of(wanted.begin(), wanted.end(), [this, stored](const MediaFile& file) {
+                return stored->contains(mediaObjectName(m_vault.master, file.hash));
+            });
+            if (all && !unsettled) return {};
+        }
+        const Status status = syncPacks(m_vault, m_index, stored);
+        if (status.ok()) *stored += m_index.packedMedia(*stored);
+        return status;
+    }
+
+    Status uploadFile(const MediaFile& file, QSet<QString>* stored) const {
+        const Status status = uploadSealed(m_vault, ObjectKind::Media, mediaObjectName(m_vault.master, file.hash), file.path);
+        if (status.cause == Cause::Local && !QFile::exists(file.path)) return {};
+        if (status.ok()) stored->insert(file.hash);
+        return status;
     }
 
     bool recallWaiting() const {
@@ -615,7 +669,8 @@ RunResult runBackup(const Vault& vault, AccountState& state, const RunInput& inp
     return Run(vault, state, input).execute();
 }
 
-Status deleteMachine(const Vault& vault, AccountState& state, const QString& directory) {
+Status deleteMachine(const Vault& vault, AccountState& state, const QString& directory,
+                     const std::function<void(double)>& progress) {
     std::optional<Manifest> remote;
     Status status = readManifest(vault, state.machine, &remote);
     if (!status.ok() && status.cause != Cause::ManifestUnreadable && status.cause != Cause::NewerFormat) return status;
@@ -640,7 +695,7 @@ Status deleteMachine(const Vault& vault, AccountState& state, const QString& dir
         if (!removed.ok) return storeStatus(removed);
     }
     QSet<QString> settled;
-    status = sweepMedia(vault, state.machine, released, &settled);
+    status = sweepMedia(vault, index, state.machine, released, &settled, progress);
     if (!status.ok()) return status;
     takeNewMachine(state);
     state.mediaPending = false;
@@ -668,15 +723,17 @@ Status copyBackup(const Vault& source, BlobStore& target, const QString& machine
     if (!result.ok) return storeStatus(result);
 
     static const QRegularExpression ours(
-        QStringLiteral("^(key|d/[0-9a-f]{32}/(manifest|[0-9a-f]{32})|b/[0-9a-f]{2}/[0-9a-f]{64})$"));
+        QStringLiteral("^(key|d/[0-9a-f]{32}/(manifest|[0-9a-f]{32})|b/[0-9a-f]{2}/[0-9a-f]{64}|[pi]/[0-9a-f]{32})$"));
     const QSet<QString> present(there.cbegin(), there.cend());
     const QString own = manifestName(machine);
     QStringList names;
+    QStringList indexes;
     QStringList manifests;
     for (const QString& name : std::as_const(from)) {
         if (!ours.match(name).hasMatch() || (name != own && present.contains(name))) continue;
         if (!machineOfManifest(name).isEmpty()) manifests << name;
         else if (name == QLatin1String("key")) names.prepend(name);
+        else if (name.startsWith(QLatin1String("i/"))) indexes << name;
         else names << name;
     }
     const QDir temp(source.temp);
@@ -688,7 +745,7 @@ Status copyBackup(const Vault& source, BlobStore& target, const QString& machine
         if (!result.ok) return storeStatus(result);
         held.insert(manifests[i], path);
     }
-    names << manifests;
+    names << indexes << manifests;
 
     const QString copy = temp.filePath(QStringLiteral("copy"));
     for (qsizetype i = 0; i < names.size(); ++i) {

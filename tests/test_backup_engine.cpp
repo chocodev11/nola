@@ -271,6 +271,23 @@ private slots:
         QCOMPARE(m_bucket->calls, calls);
     }
 
+    void aPackedPhotoComesBackOnDemand() {
+        m_bucket->packs = true;
+        App first(m_bucket);
+        QVERIFY(first.setUp());
+        for (const char* id : {"1", "2", "3", "4"}) first.photo(id);
+        QVERIFY2(first.backUp(), qPrintable(first.lastMessage));
+        QCOMPARE(first.stored(), 0);
+        QCOMPARE(m_bucket->objects.keys().filter("/p/").size(), 1);
+
+        App second(m_bucket);
+        QVERIFY2(second.join(), qPrintable(second.lastMessage));
+        QVERIFY(second.restore());
+        QCOMPARE(fileContent(second.fetch(urlOf("1"))), contentOf("1"));
+        QCOMPARE(fileContent(second.fetch(urlOf("3"))), contentOf("3"));
+        QTRY_VERIFY(QDir(second.dir->filePath("backup/fetch")).isEmpty());
+    }
+
     void aDamagedObjectIsRefused() {
         App app(m_bucket);
         QVERIFY(app.setUp());
@@ -340,7 +357,7 @@ private slots:
         QVERIFY(!app.engine->pendingChanges());
     }
 
-    void aRecalledPhotoLeavesAfterAMinute() {
+    void aRecallRunsAfterAMinuteAndKeepsThePhoto() {
         App app(m_bucket);
         QVERIFY(app.setUp());
         app.photo("1");
@@ -352,7 +369,7 @@ private slots:
         app.engine->advanceClockForTesting(61000);
         app.engine->refresh();
         QVERIFY2(app.wait("backup"), qPrintable(app.lastMessage));
-        QCOMPARE(app.stored(), 0);
+        QCOMPARE(app.stored(), 1);
     }
 
     void loggingOutDuringAnUploadIsNotAnError() {
@@ -653,6 +670,7 @@ private slots:
         QVERIFY(!app.wait("delete"));
         QCOMPARE(app.manifests(), 1);
         app.engine->deleteRemoteBackup(true);
+        QCOMPARE(app.engine->state(), State::Deleting);
         QVERIFY2(app.wait("delete"), qPrintable(app.lastMessage));
         QCOMPARE(app.manifests(), 0);
         QVERIFY(m_bucket->objects.contains(prefixOf(kOwner) + "key"));

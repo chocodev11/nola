@@ -29,9 +29,17 @@ Below the place:
 | `d/<machine>/manifest` | The objects this computer relies on. Written last in every run |
 | `d/<machine>/<random name>` | One month of messages, shared tables, or the list of media this computer relies on |
 | `b/<2 hex>/<64 hex>` | One media file, shared by all computers of the account |
+| `p/<random name>` | A pack: small media files, each sealed as it would be in `b/`, one after another |
+| `i/<random name>` | Which file is where in one pack |
 
-Each computer writes only to its own directory, plus `b/`. A restore merges the backups of all computers and never
-replaces messages that are already there.
+Each computer writes only to its own directory, plus the shared `b/`, `p/` and `i/`. A restore merges the backups of all
+computers and never replaces messages that are already there.
+
+Google Drive takes only about two new files a second, so files up to 4 MiB go to Google Drive and OneDrive in packs of up
+to 16 MiB. Larger files, and groups of fewer than three, go into `b/`, as everything does in a folder or in S3 storage.
+One photo is fetched from a pack by asking for its bytes only. A computer that sent a pack but not its index removes the
+pack in a later run. Version 1.11.0 and older do not know packs: they cannot fetch the files in them, send their own
+copies into `b/`, and leave packs behind when they move the backup to another place.
 
 Hidden chats are not uploaded, and hiding a chat later removes it from the backup. Self-destructing messages are
 uploaded without their media and leave the backup once their time is up.
@@ -69,7 +77,7 @@ step, at a USB drive or at a network share. The app proposes `<sync folder>/Nola
 - Files that OneDrive keeps online only are downloaded when read. The app never pins or unpins them.
 - Two computers may use one folder. Each writes to its own `d/<machine>/`, so delayed synchronisation cannot mix their
   manifests. Copies made by the sync program (`name (1)`, `name-PCNAME`) are not part of the backup and are ignored.
-- Because another computer's manifest may arrive late, shared media in `b/` is not deleted from a folder once it holds
+- Because another computer's manifest may arrive late, shared media is not deleted from a folder once it holds
   the backup of more than one computer.
 - Before setting up a second computer, wait until the folder has finished synchronising, so it finds `key`.
 
@@ -99,11 +107,16 @@ is refused. If the move fails or is cancelled, the old place stays in use and th
 
 | Event | Messages | Media |
 | --- | --- | --- |
-| Recall, delete for me, self-destruct time reached | Removed in the next run | Removed when no other message and no other computer needs the file |
+| Recall | Removed in the next run | Kept |
+| Delete for me, self-destruct time reached | Removed in the next run | Removed when no other message and no other computer needs the file |
 | Chat deleted | The app asks first | Follows the answer |
 | Sign out, change account, clear the cache or saved media | Kept | Kept |
 
 Media is deleted only after the lists of all other computers were read. If one cannot be read, nothing is deleted.
+
+A file inside a pack is removed by writing a new index without it. Once less than half of a pack is still needed, the rest
+is copied, still sealed, into a new pack and the old one is deleted. Until then the bytes of a removed file stay in the
+storage, encrypted and named by no index. The new index or pack is always written before the old one is deleted.
 
 ## Saved media that gets smaller
 

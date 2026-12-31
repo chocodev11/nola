@@ -86,8 +86,13 @@ BackupIndex::BackupIndex(const QString& path) {
             "CREATE INDEX IF NOT EXISTS media_refs_hash ON media_refs(hash);"
             "CREATE TABLE IF NOT EXISTS media_released (hash TEXT PRIMARY KEY, tried INTEGER NOT NULL DEFAULT 0);"
             "CREATE TABLE IF NOT EXISTS media_present (hash TEXT PRIMARY KEY);"
-            "CREATE TEMP TABLE excluded (id TEXT PRIMARY KEY);"
-            "CREATE TEMP TABLE recalled (conv TEXT, msg TEXT, PRIMARY KEY (conv, msg)) WITHOUT ROWID;"))) {
+            "CREATE TABLE IF NOT EXISTS pack_indexes (object TEXT PRIMARY KEY, pack TEXT, size INTEGER);"
+            "CREATE INDEX IF NOT EXISTS pack_indexes_pack ON pack_indexes(pack);"
+            "CREATE TABLE IF NOT EXISTS pack_files (name TEXT, object TEXT, start INTEGER, length INTEGER, "
+            "PRIMARY KEY (name, object)) WITHOUT ROWID;"
+            "CREATE INDEX IF NOT EXISTS pack_files_object ON pack_files(object);"
+            "CREATE TABLE IF NOT EXISTS packs_pending (pack TEXT PRIMARY KEY);"
+            "CREATE TEMP TABLE excluded (id TEXT PRIMARY KEY);"))) {
         m_db.close();
         return;
     }
@@ -165,9 +170,7 @@ bool BackupIndex::addMedia() {
             if (!insert.exec()) return false;
         }
     }
-    return read.lastErrorText().isEmpty()
-        && run(m_db, QStringLiteral("INSERT OR IGNORE INTO temp.recalled SELECT conv_id, id FROM content.messages "
-                                    "WHERE is_recalled = 1;"));
+    return read.lastErrorText().isEmpty();
 }
 
 bool BackupIndex::releaseMedia(const QString& tombstonesPath, const QSet<QString>& excluded, qint64 now) {
@@ -177,9 +180,8 @@ bool BackupIndex::releaseMedia(const QString& tombstonesPath, const QSet<QString
         && run(m_db, QStringLiteral(
                    "INSERT INTO temp.gone SELECT conv, msg, hash, cli, sender FROM main.media_refs r "
                    "WHERE conv IN (SELECT id FROM temp.excluded) OR (expire > 0 AND expire <= ?) "
-                   "OR (conv, msg) IN (SELECT conv, msg FROM temp.recalled) "
                    "OR EXISTS (SELECT 1 FROM seg.message_tombstones t WHERE t.conv_id = r.conv AND t.msg_id = r.msg "
-                   "AND t.actor = r.sender);"), {now})
+                   "AND t.actor = r.sender AND t.kind = 'remove');"), {now})
         && run(m_db, QStringLiteral(
                    "INSERT INTO temp.gone SELECT r.conv, r.msg, r.hash, r.cli, r.sender FROM temp.gone g "
                    "JOIN main.media_refs r ON r.hash = g.hash AND r.conv = g.conv AND r.cli = g.cli AND r.sender = g.sender "
@@ -234,7 +236,96 @@ bool BackupIndex::updatePresent(const QSet<QString>& found, const QSet<QString>&
 
 bool BackupIndex::clearMedia() {
     return run(m_db, QStringLiteral("DELETE FROM media_refs;")) && run(m_db, QStringLiteral("DELETE FROM media_released;"))
-        && run(m_db, QStringLiteral("DELETE FROM media_present;"));
+        && run(m_db, QStringLiteral("DELETE FROM media_present;")) && run(m_db, QStringLiteral("DELETE FROM pack_indexes;"))
+        && run(m_db, QStringLiteral("DELETE FROM pack_files;"));
+}
+
+QSet<QString> BackupIndex::packIndexes() const {
+    Db::Query q(m_db);
+    q.prepare(QStringLiteral("SELECT object FROM pack_indexes;"));
+    return firstColumn(q);
+}
+
+bool BackupIndex::addPackIndex(const QString& object, const PackIndex& index) {
+    if (!m_db.transaction()) return false;
+    bool ok = run(m_db, QStringLiteral("INSERT OR REPLACE INTO pack_indexes VALUES (?, ?, ?);"), {object, index.pack, index.size})
+        && run(m_db, QStringLiteral("DELETE FROM pack_files WHERE object = ?;"), {object})
+        && run(m_db, QStringLiteral("DELETE FROM packs_pending WHERE pack = ?;"), {index.pack});
+    for (const PackedFile& file : index.files) {
+        ok = ok && run(m_db, QStringLiteral("INSERT OR REPLACE INTO pack_files VALUES (?, ?, ?, ?);"),
+                       {file.name, object, file.start, file.length});
+    }
+    if (ok && m_db.commit()) return true;
+    m_db.rollback();
+    return false;
+}
+
+bool BackupIndex::forgetPackIndexes(const QSet<QString>& objects) {
+    return forEach(m_db, QStringLiteral("DELETE FROM pack_files WHERE object = ?;"), objects)
+        && forEach(m_db, QStringLiteral("DELETE FROM pack_indexes WHERE object = ?;"), objects);
+}
+
+QStringList BackupIndex::indexesOf(const QString& pack) const {
+    Db::Query q(m_db);
+    q.prepare(QStringLiteral("SELECT object FROM pack_indexes WHERE pack = ?1;"));
+    q.bindText(1, pack);
+    return firstColumn(q).values();
+}
+
+PackIndex BackupIndex::packContents(const QString& pack) const {
+    PackIndex contents{pack, 0, {}};
+    Db::Query q(m_db);
+    q.prepare(QStringLiteral("SELECT DISTINCT f.name, f.start, f.length, i.size FROM pack_indexes i "
+                             "JOIN pack_files f ON f.object = i.object WHERE i.pack = ?1 ORDER BY f.start;"));
+    q.bindText(1, pack);
+    if (!q.exec()) return contents;
+    while (q.next()) {
+        contents.files.append({q.textAt(0), q.int64At(1), q.int64At(2)});
+        contents.size = q.int64At(3);
+    }
+    return contents;
+}
+
+QSet<QString> BackupIndex::indexedPacks() const {
+    Db::Query q(m_db);
+    q.prepare(QStringLiteral("SELECT pack FROM pack_indexes;"));
+    return firstColumn(q);
+}
+
+QVector<PackSlice> BackupIndex::packSlices(const QString& name) const {
+    QVector<PackSlice> slices;
+    Db::Query q(m_db);
+    q.prepare(QStringLiteral("SELECT DISTINCT i.pack, f.start, f.length FROM pack_files f "
+                             "JOIN pack_indexes i ON i.object = f.object WHERE f.name = ?1;"));
+    q.bindText(1, name);
+    if (!q.exec()) return slices;
+    while (q.next()) slices.append({q.textAt(0), q.int64At(1), q.int64At(2)});
+    return slices;
+}
+
+QSet<QString> BackupIndex::packedMedia(const QSet<QString>& objects) const {
+    QSet<QString> names;
+    Db::Query q(m_db);
+    if (!q.exec(QStringLiteral("SELECT f.name, i.pack FROM pack_files f JOIN pack_indexes i ON i.object = f.object;")))
+        return names;
+    while (q.next()) {
+        if (objects.contains(QStringLiteral("p/") + q.textAt(1))) names.insert(q.textAt(0));
+    }
+    return names;
+}
+
+QSet<QString> BackupIndex::pendingPacks() const {
+    Db::Query q(m_db);
+    q.prepare(QStringLiteral("SELECT pack FROM packs_pending;"));
+    return firstColumn(q);
+}
+
+bool BackupIndex::addPendingPack(const QString& pack) {
+    return run(m_db, QStringLiteral("INSERT OR IGNORE INTO packs_pending VALUES (?);"), {pack});
+}
+
+bool BackupIndex::forgetPendingPack(const QString& pack) {
+    return run(m_db, QStringLiteral("DELETE FROM packs_pending WHERE pack = ?;"), {pack});
 }
 
 bool BackupIndex::stale(const QString& tombstonesPath, const QSet<QString>& excluded, qint64 now, QSet<QString>* objects) {

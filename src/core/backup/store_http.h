@@ -44,6 +44,8 @@ StoreResult storeSuccess();
 StoreResult storeFailure(StoreError category, const QString& error, bool retryable = false);
 StoreResult storeCancelled();
 bool isValidObjectName(const QString& name);
+QByteArray rangeHeader(qint64 offset, qint64 size);
+StoreResult keepRange(int status, qint64 offset, qint64 size, const QString& path);
 WebResponse sendWeb(const WebRequest& request, const std::function<bool()>& cancelled,
                     const std::function<void(qint64 sent, qint64 total)>& progress = {});
 bool waitUnlessCancelled(int ms, const std::function<bool()>& cancelled);

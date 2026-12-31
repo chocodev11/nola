@@ -16,6 +16,7 @@ public:
                std::function<bool()> cancelled = {});
 
     StoreResult get(const QString& name, const QString& destPath) override;
+    StoreResult getRange(const QString& name, qint64 offset, qint64 size, const QString& destPath) override;
     StoreResult remove(const QString& name) override;
     StoreResult list(const QString& prefix, QStringList* names) override;
     StoreResult accountName(QString* name);
@@ -35,6 +36,8 @@ private:
     StoreResult findFolder(const QString& parent, const QString& name, bool create, QString* id);
     StoreResult accountFolder(bool create, QString* id);
     StoreResult lookup(const QString& name, QStringList* ids);
+    StoreResult download(const QString& name, const QList<QByteArray>& headers, const QString& destPath,
+                         WebResponse* response);
     StoreResult generateId(QString* id);
     StoreResult sendContent(const QByteArray& method, const QByteArray& path, const QJsonObject& metadata, QFile& data);
     StoreResult removeId(const QString& id);
@@ -42,6 +45,8 @@ private:
     QString m_account;
     QString m_folder;
     QHash<QString, QStringList> m_ids;
+    QStringList m_freshIds;
+    bool m_listed{false};
 };
 
 }

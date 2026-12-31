@@ -42,6 +42,7 @@ SettingsCloudBackupDialog {
     ZProgressBar {
         visible: root.running
         Layout.fillWidth: true
+        indeterminate: CloudBackup.progress <= 0
         value: CloudBackup.progress
     }
 

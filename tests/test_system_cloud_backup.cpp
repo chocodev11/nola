@@ -416,6 +416,15 @@ private slots:
         QVERIFY(ui.item("cloudError"));
         server.refusal.clear();
 
+        server.hold("GET", "list-type");
+        computer.engine->deleteRemoteBackup(true);
+        QTRY_COMPARE(server.api.held(), 1);
+        card("card_deleting", "Đang xóa bản sao lưu trên kho…");
+        QVERIFY(ui.item("cloudProgress"));
+        QVERIFY(ui.click("cloudPrimaryButton"));
+        WAIT_STATE(computer, State::Ready);
+        server.holdMethod.clear();
+
 #ifdef Q_OS_WIN
         computer.engine->sessionChanged(false, {});
         computer.start();

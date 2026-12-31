@@ -17,6 +17,7 @@ namespace {
 
 constexpr qint64 kMultipartLimit = 5 * 1024 * 1024;
 constexpr qint64 kChunkSize = 8 * 1024 * 1024;
+constexpr int kIdBatch = 100;
 const QString kFolderType = QStringLiteral("application/vnd.google-apps.folder");
 
 QString quoted(const QString& value) {
@@ -58,6 +59,18 @@ DriveStore::DriveStore(std::shared_ptr<CloudSession> session, QByteArray proxy, 
     : CloudStore(std::move(session), std::move(proxy), std::move(cancelled)), m_account(std::move(account)) {}
 
 StoreResult DriveStore::get(const QString& name, const QString& destPath) {
+    WebResponse response;
+    return download(name, {}, destPath, &response);
+}
+
+StoreResult DriveStore::getRange(const QString& name, qint64 offset, qint64 size, const QString& destPath) {
+    WebResponse response;
+    const StoreResult result = download(name, {rangeHeader(offset, size)}, destPath, &response);
+    return result.ok ? keepRange(response.status, offset, size, destPath) : result;
+}
+
+StoreResult DriveStore::download(const QString& name, const QList<QByteArray>& headers, const QString& destPath,
+                                 WebResponse* response) {
     if (!isValidObjectName(name)) return invalidName();
     for (int attempt = 0;; ++attempt) {
         QStringList ids;
@@ -66,9 +79,9 @@ StoreResult DriveStore::get(const QString& name, const QString& destPath) {
         if (ids.isEmpty()) return storeFailure(StoreError::NotFound, QStringLiteral("NoSuchKey"));
         WebRequest request;
         request.url = api("/drive/v3/files/" + QUrl::toPercentEncoding(ids.first()) + "?alt=media");
+        request.headers = headers;
         request.destPath = destPath;
-        WebResponse response;
-        const StoreResult result = call(request, &response);
+        const StoreResult result = call(request, response);
         if (result.category != StoreError::NotFound || attempt > 0) return result;
         m_ids.remove(name);
     }
@@ -76,7 +89,7 @@ StoreResult DriveStore::get(const QString& name, const QString& destPath) {
 
 StoreResult DriveStore::remove(const QString& name) {
     if (!isValidObjectName(name)) return invalidName();
-    m_ids.remove(name);
+    if (!m_listed) m_ids.remove(name);
     QStringList ids;
     const StoreResult found = lookup(name, &ids);
     if (!found.ok) return found;
@@ -98,6 +111,7 @@ StoreResult DriveStore::list(const QString& prefix, QStringList* names) {
     if (!listed.ok) return listed;
     m_ids.clear();
     for (const File& file : std::as_const(files)) m_ids[file.name].append(file.id);
+    m_listed = true;
     for (auto it = m_ids.keyBegin(); it != m_ids.keyEnd(); ++it) {
         if (it->startsWith(prefix)) names->append(*it);
     }
@@ -124,9 +138,11 @@ StoreResult DriveStore::upload(const QString& name, const QString& sourcePath, b
     StoreResult result = accountFolder(true, &folder);
     if (!result.ok) return result;
     if (createOnly) m_ids.remove(name);
-    QStringList ids;
-    result = lookup(name, &ids);
-    if (!result.ok) return result;
+    QStringList ids = m_ids.value(name);
+    if (createOnly || (ids.isEmpty() && !m_listed)) {
+        result = lookup(name, &ids);
+        if (!result.ok) return result;
+    }
     if (!ids.isEmpty()) {
         if (createOnly) return alreadyThere();
         return sendContent("PATCH", "/files/" + QUrl::toPercentEncoding(ids.first()), {}, file);
@@ -243,13 +259,21 @@ StoreResult DriveStore::lookup(const QString& name, QStringList* ids) {
 }
 
 StoreResult DriveStore::generateId(QString* id) {
-    WebRequest request;
-    request.url = api("/drive/v3/files/generateIds?count=1&space=drive");
-    WebResponse response;
-    const StoreResult result = call(request, &response);
-    if (!result.ok) return result;
-    *id = jsonOf(response).value(QLatin1String("ids")).toArray().at(0).toString();
-    return id->isEmpty() ? invalidResponse() : result;
+    if (m_freshIds.isEmpty()) {
+        WebRequest request;
+        request.url = api("/drive/v3/files/generateIds?space=drive&count=" + QByteArray::number(kIdBatch));
+        WebResponse response;
+        const StoreResult result = call(request, &response);
+        if (!result.ok) return result;
+        const QJsonArray ids = jsonOf(response).value(QLatin1String("ids")).toArray();
+        for (const QJsonValue& fresh : ids) m_freshIds.append(fresh.toString());
+        if (m_freshIds.isEmpty() || m_freshIds.contains(QString())) {
+            m_freshIds.clear();
+            return invalidResponse();
+        }
+    }
+    *id = m_freshIds.takeFirst();
+    return storeSuccess();
 }
 
 StoreResult DriveStore::sendContent(const QByteArray& method, const QByteArray& path, const QJsonObject& metadata,

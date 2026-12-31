@@ -23,6 +23,8 @@ public:
     virtual StoreResult remove(const QString& name) = 0;
     virtual StoreResult list(const QString& prefix, QStringList* names) = 0;
     virtual bool delayedSync() const { return false; }
+    virtual bool packsSmallFiles() const { return false; }
+    virtual StoreResult getRange(const QString& name, qint64 offset, qint64 size, const QString& destPath);
 };
 
 }

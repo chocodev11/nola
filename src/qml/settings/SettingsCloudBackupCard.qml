@@ -11,7 +11,7 @@ Rectangle {
     readonly property bool signedIn: CloudBackup.kind === "drive" || CloudBackup.kind === "onedrive"
     readonly property string serviceName: CloudBackup.kind === "drive" ? "Google Drive" : "OneDrive"
     readonly property bool running: card.backupState === CloudBackup.BackingUp || card.backupState === CloudBackup.Restoring
-                                    || card.backupState === CloudBackup.Moving
+                                    || card.backupState === CloudBackup.Moving || card.backupState === CloudBackup.Deleting
     readonly property bool working: card.running || card.backupState === CloudBackup.Working
     readonly property bool failing: CloudBackup.lastError !== "" && card.backupState === CloudBackup.Ready
     readonly property bool asking: CloudBackup.waitingDeletedChats > 0 && SettingsCloudBackupUi.unlocked
@@ -30,7 +30,8 @@ Rectangle {
             return card.asking ? I18n.t("Trả lời…", "Answer…") : I18n.t("Sao lưu ngay", "Back up now");
         case CloudBackup.BackingUp:
         case CloudBackup.Restoring:
-        case CloudBackup.Moving: return I18n.t("Hủy", "Cancel");
+        case CloudBackup.Moving:
+        case CloudBackup.Deleting: return I18n.t("Hủy", "Cancel");
         }
         return "";
     }
@@ -56,6 +57,7 @@ Rectangle {
         case CloudBackup.BackingUp: return I18n.t("Đang sao lưu…", "Backing up…");
         case CloudBackup.Restoring: return I18n.t("Đang khôi phục…", "Restoring…");
         case CloudBackup.Moving: return I18n.t("Đang chuyển sang nơi mới…", "Moving to the new place…");
+        case CloudBackup.Deleting: return I18n.t("Đang xóa bản sao lưu trên kho…", "Deleting the backup in storage…");
         case CloudBackup.NotAllowed: return I18n.t("Sao lưu đang tạm dừng", "Backup is paused");
         }
         if (card.failing) return I18n.t("Sao lưu đang gặp lỗi", "Backup is failing");
@@ -104,6 +106,7 @@ Rectangle {
         case CloudBackup.BackingUp:
         case CloudBackup.Restoring:
         case CloudBackup.Moving:
+        case CloudBackup.Deleting:
             return I18n.t("Bạn có thể đóng cửa sổ này, việc đang làm vẫn tiếp tục.", "You can close this window, it keeps going.");
         case CloudBackup.NotAllowed:
             return I18n.t("Tổ chức của bạn không cho sao lưu vào nơi này nữa. Hãy chuyển sang nơi khác; bản cũ vẫn khôi phục được.",
@@ -149,7 +152,8 @@ Rectangle {
             break;
         case CloudBackup.BackingUp:
         case CloudBackup.Restoring:
-        case CloudBackup.Moving: CloudBackup.cancel(); break;
+        case CloudBackup.Moving:
+        case CloudBackup.Deleting: CloudBackup.cancel(); break;
         }
     }
 
@@ -222,8 +226,9 @@ Rectangle {
 
         ZProgressBar {
             objectName: "cloudProgress"
-            visible: card.running
+            visible: card.working
             Layout.fillWidth: true
+            indeterminate: !card.running || CloudBackup.progress <= 0
             value: CloudBackup.progress
         }
 

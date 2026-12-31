@@ -1,5 +1,6 @@
 #include "backup_media.h"
 
+#include "backup_pack.h"
 #include "../db/sqlite_db.h"
 #include "../offline/media_archive.h"
 
@@ -193,7 +194,8 @@ Status readMediaList(const Vault& vault, const QString& machine, const MediaList
     return {};
 }
 
-Status sweepMedia(const Vault& vault, const QString& machine, const QSet<QString>& released, QSet<QString>* settled) {
+Status sweepMedia(const Vault& vault, BackupIndex& index, const QString& machine, const QSet<QString>& released,
+                  QSet<QString>* settled, const std::function<void(double)>& progress) {
     settled->clear();
     if (released.isEmpty()) return {};
     std::optional<QSet<QString>> listed;
@@ -202,10 +204,29 @@ Status sweepMedia(const Vault& vault, const QString& machine, const QSet<QString
     *settled = released;
     settled->intersect(*listed);
     const QSet<QString> unused = deletableMedia(released, {}, listed);
+    if (unused.isEmpty()) return {};
+    QSet<QString> names;
+    for (const QString& hash : unused) names.insert(mediaObjectName(vault.master, hash));
+    QSet<QString> objects;
+    Status removal = syncPacks(vault, index, &objects);
+    if (!removal.ok()) return removal;
+    const qsizetype single = (names & objects).size();
+    const qsizetype packs = std::count_if(objects.begin(), objects.end(),
+                                          [](const QString& name) { return name.startsWith(QLatin1String("p/")); });
+    const auto report = [&progress, total = qMax(qsizetype(1), packs + single)](double done) {
+        if (progress) progress(done / double(total));
+    };
+    removal = removeFromPacks(vault, index, objects, names, [&](double part) { report(part * double(packs)); });
+    if (!removal.ok()) return removal;
+    qsizetype done = packs;
     for (const QString& hash : unused) {
-        if (vault.cancelled()) return {Cause::Cancelled, {}};
-        const StoreResult removed = vault.store.remove(mediaObjectName(vault.master, hash));
-        if (!removed.ok && removed.category != StoreError::NotFound) return storeStatus(removed);
+        const QString name = mediaObjectName(vault.master, hash);
+        if (objects.contains(name)) {
+            if (vault.cancelled()) return {Cause::Cancelled, {}};
+            report(double(done++));
+            const StoreResult removed = vault.store.remove(name);
+            if (!removed.ok && removed.category != StoreError::NotFound) return storeStatus(removed);
+        }
         settled->insert(hash);
     }
     return {};

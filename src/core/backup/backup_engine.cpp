@@ -1,6 +1,8 @@
 #include "backup_engine.h"
 
 #include "app_identity.h"
+#include "backup_index.h"
+#include "backup_pack.h"
 #include "drive_store.h"
 #include "folder_store.h"
 #include "onedrive_store.h"
@@ -397,6 +399,7 @@ BackupEngine::State BackupEngine::state() const {
     if (m_operation == QLatin1String("backup")) return State::BackingUp;
     if (m_operation == QLatin1String("restore")) return State::Restoring;
     if (m_operation == QLatin1String("move")) return State::Moving;
+    if (m_operation == QLatin1String("delete")) return State::Deleting;
     if (busy()) return State::Working;
     if (!m_info.configured) return State::NotConfigured;
     if (!m_host.store || !m_host.store->isDatabaseOpen()) return State::DatabaseUnavailable;
@@ -967,12 +970,12 @@ void BackupEngine::forgetStore(const QString& operation, bool deleteRemote) {
                                                            "Your company requires backup to stay on."));
         return;
     }
-    start(operation, serviceUrl(m_info.store), [deleteRemote](const Job& job, Outcome& outcome) {
+    start(operation, serviceUrl(m_info.store), [deleteRemote, progress = progressReporter()](const Job& job, Outcome& outcome) {
         Account& account = job.account;
         if (deleteRemote) {
             const auto store = job.open(account.state.store, account.secret);
             outcome.status = deleteMachine({*store, account.master, account.temp, job.cancelled}, account.state,
-                                           account.directory);
+                                           account.directory, progress);
             if (!outcome.status.ok()) return;
         }
         account.state.configured = false;
@@ -1012,6 +1015,7 @@ std::function<void()> BackupEngine::fetcher() {
     const QString temp = fetchDirectory();
     return [this, account = m_account, queue = m_fetchQueue, factory = m_factory, apps = m_apps, proxy, temp]() {
         std::unique_ptr<BlobStore> store;
+        std::unique_ptr<BackupIndex> index;
         const std::function<bool()> cancelled = [account]() { return account->gone.load(); };
         QStringList urls;
         QHash<QString, MediaMessage> messages;
@@ -1033,9 +1037,10 @@ std::function<void()> BackupEngine::fetcher() {
             if (found && account->master && makePrivateDir(temp)) {
                 if (!store)
                     store = openFor(*account, account->state.store, account->secret, apps, proxy, factory, cancelled);
+                if (!index) index = std::make_unique<BackupIndex>(indexPath(account->directory));
                 plain = QDir(temp).filePath(randomObjectName());
-                status = downloadSealed({*store, account->master, temp, cancelled}, ObjectKind::Media,
-                                        mediaObjectName(account->master, Offline::MediaArchive::urlHashOf(url)), plain);
+                status = downloadMedia({*store, account->master, temp, cancelled}, *index,
+                                       Offline::MediaArchive::urlHashOf(url), plain, &account->packSync);
             }
             const bool absent = status.cause == Cause::NothingFound || status.cause == Cause::Damaged;
             QMetaObject::invokeMethod(this, [this, account, url, found, absent, ok = status.ok(), plain]() {

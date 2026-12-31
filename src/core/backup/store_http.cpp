@@ -4,6 +4,8 @@
 
 #include <QDeadlineTimer>
 #include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
 #include <QIODevice>
 #include <QSaveFile>
 #include <QSemaphore>
@@ -64,6 +66,31 @@ bool isValidObjectName(const QString& name) {
         return part.isEmpty() || part == QLatin1String(".") || part == QLatin1String("..");
     });
     return !badPart && std::none_of(name.begin(), name.end(), [](QChar c) { return c.unicode() < 0x20 || c.unicode() == 0x7f; });
+}
+
+QByteArray rangeHeader(qint64 offset, qint64 size) {
+    return "Range: bytes=" + QByteArray::number(offset) + '-' + QByteArray::number(offset + size - 1);
+}
+
+StoreResult keepRange(int status, qint64 offset, qint64 size, const QString& path) {
+    if (status == 200) {
+        const QString whole = path + QStringLiteral(".whole");
+        QFile::remove(whole);
+        if (!QFile::rename(path, whole)) return storeFailure(StoreError::Other, QStringLiteral("LocalWriteFailed"));
+        QFile source(whole);
+        QFile part(path);
+        if (source.open(QIODevice::ReadOnly) && source.seek(offset) && part.open(QIODevice::WriteOnly))
+            part.write(source.read(size));
+        source.remove();
+    }
+    if (QFileInfo(path).size() == size) return storeSuccess();
+    QFile::remove(path);
+    return storeFailure(StoreError::Other, QStringLiteral("WrongLength"));
+}
+
+StoreResult BlobStore::getRange(const QString& name, qint64 offset, qint64 size, const QString& destPath) {
+    const StoreResult result = get(name, destPath);
+    return result.ok ? keepRange(200, offset, size, destPath) : result;
 }
 
 WebResponse sendWeb(const WebRequest& request, const std::function<bool()>& cancelled,

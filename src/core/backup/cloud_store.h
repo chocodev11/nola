@@ -12,6 +12,7 @@ class CloudStore : public BlobStore {
 public:
     StoreResult put(const QString& name, const QString& sourcePath) override { return upload(name, sourcePath, false); }
     StoreResult putIfAbsent(const QString& name, const QString& sourcePath) override { return upload(name, sourcePath, true); }
+    bool packsSmallFiles() const override { return true; }
     void setRetryForTesting(const RetryPolicy& retry) { m_retry = retry; }
 
 protected:

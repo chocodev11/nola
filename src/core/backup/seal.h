@@ -11,7 +11,7 @@ namespace Zalos::Core::Backup {
 
 enum class SealResult { Ok, ReadFailed, WriteFailed, Corrupted, Unsupported, WrongKey, TooLarge, InvalidInput, Failed };
 
-enum class ObjectKind : quint8 { Segment = 1, Media = 2, Manifest = 3 };
+enum class ObjectKind : quint8 { Segment = 1, Media = 2, Manifest = 3, PackIndex = 4 };
 
 class SecretKey {
 public:

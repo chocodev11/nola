@@ -54,6 +54,7 @@ public:
     QByteArray access{"access-1"};
     int issued{0};
     bool refreshRefused{false};
+    bool ignoresRange{false};
     std::function<std::optional<HttpReply>(const HttpRequest&)> fault;
     std::function<bool(const HttpRequest&)> lose;
 
@@ -73,6 +74,15 @@ public:
 protected:
     virtual HttpReply api(const HttpRequest& request, const QString& path, const QUrlQuery& query) = 0;
     virtual bool presigned(const QString& path) const = 0;
+
+    HttpReply media(const HttpRequest& request, const QByteArray& content) const {
+        const QByteArray range = request.headers.value("range");
+        if (ignoresRange || !range.startsWith("bytes=")) return {200, content};
+        const QList<QByteArray> ends = range.mid(6).split('-');
+        const qsizetype from = ends.value(0).toLongLong();
+        if (from >= content.size()) return {416};
+        return {206, content.mid(from, ends.value(1).toLongLong() - from + 1)};
+    }
 
 private:
     HttpReply serve(const HttpRequest& request) {
@@ -132,7 +142,7 @@ protected:
         if (path == QLatin1String("/drive/v3/about"))
             return jsonReply({{"user", QJsonObject{{"emailAddress", "synthetic@example.com"}}}});
         if (path == QLatin1String("/drive/v3/files/generateIds"))
-            return jsonReply({{"ids", QJsonArray{QStringLiteral("id-%1").arg(++m_ids)}}});
+            return ids(value("count").toInt());
         if (path == QLatin1String("/drive/v3/files") && request.method == "GET") return search(value("q"), value("pageToken"));
         if (path == QLatin1String("/drive/v3/files")) return create(jsonOf(request.body), {}, true);
         if (path.startsWith(QLatin1String("/upload/session/"))) return chunk(request, path.section(QLatin1Char('/'), 3));
@@ -145,7 +155,7 @@ protected:
             items.erase(item);
             return {204};
         }
-        return {200, item->content};
+        return media(request, item->content);
     }
 
 private:
@@ -154,6 +164,12 @@ private:
         QString target;
         QByteArray received;
     };
+
+    HttpReply ids(int count) {
+        QJsonArray fresh;
+        for (int i = 0; i < count; ++i) fresh.append(QStringLiteral("id-%1").arg(++m_ids));
+        return jsonReply({{"ids", fresh}});
+    }
 
     HttpReply search(const QString& filter, const QString& page) {
         QString name;
@@ -261,7 +277,8 @@ protected:
             return {201, "{}"};
         }
         if (path.startsWith(QLatin1String("/upload/"))) return chunk(request, path.section(QLatin1Char('/'), 2).toInt());
-        if (path.startsWith(QLatin1String("/download/"))) return {200, files.value(keyOf(path.section(QLatin1Char('/'), 2)))};
+        if (path.startsWith(QLatin1String("/download/")))
+            return media(request, files.value(keyOf(path.section(QLatin1Char('/'), 2))));
         if (path.startsWith(QLatin1String("/drives/drive-1/items/")))
             return discard(path.section(QLatin1Char('/'), 4, 4), purged);
         if (path.startsWith(QLatin1String("/me/drive/items/"))) return discard(path.section(QLatin1Char('/'), 4), recycled);
@@ -479,6 +496,44 @@ private slots:
         QCOMPARE(name, QString("synthetic@example.com"));
     }
 
+    void cloudStoresCutOneFileOutOfAPack_data() {
+        QTest::addColumn<bool>("oneDrive");
+        QTest::addRow("drive") << false;
+        QTest::addRow("onedrive") << true;
+    }
+
+    void cloudStoresCutOneFileOutOfAPack() {
+        QFETCH(bool, oneDrive);
+        Cloud<DriveFake> drive;
+        Cloud<GraphFake> graph;
+        CloudFake& fake = oneDrive ? static_cast<CloudFake&>(graph.fake) : drive.fake;
+        HttpServer& server = oneDrive ? graph.server : drive.server;
+        const std::unique_ptr<CloudStore> store =
+            oneDrive ? std::unique_ptr<CloudStore>(new OneDriveStore(graph.session, {}, QStringLiteral("account")))
+                     : std::unique_ptr<CloudStore>(new DriveStore(drive.session, {}, QStringLiteral("account")));
+        store->setRetryForTesting(kQuickRetry);
+        QVERIFY(store->packsSmallFiles());
+        QTemporaryDir scratch;
+        const QByteArray content = patterned(5000);
+        QVERIFY(store->put("p/1", writeFile(scratch.filePath("in"), content)).ok);
+        const QString out = scratch.filePath("out");
+
+        QVERIFY(store->getRange("p/1", 100, 200, out).ok);
+        QVERIFY(readFile(out) == content.mid(100, 200));
+        QCOMPARE(server.requests().last().headers.value("range"), QByteArray("bytes=100-299"));
+
+        fake.ignoresRange = true;
+        QVERIFY(store->getRange("p/1", 100, 200, out).ok);
+        QVERIFY(readFile(out) == content.mid(100, 200));
+
+        fake.fault = [](const HttpRequest& request) -> std::optional<HttpReply> {
+            if (!request.headers.contains("range")) return std::nullopt;
+            return HttpReply{206, "short"};
+        };
+        QVERIFY(!store->getRange("p/1", 100, 200, out).ok);
+        QVERIFY(!QFile::exists(out));
+    }
+
     void driveStoreRenewsAccessToken() {
         Cloud<DriveFake> drive;
         QStringList rotated;
@@ -531,6 +586,33 @@ private slots:
         QVERIFY2(result.ok, qPrintable(result.error));
         QCOMPARE(drive.requestsTo("/upload/drive/v3/files"), 2);
         QCOMPARE(drive.fake.named("key").size(), 1);
+    }
+
+    void driveStoreAsksOnceForManyFiles() {
+        Cloud<DriveFake> drive;
+        DriveStore store(drive.session, {}, QStringLiteral("account"));
+        store.setRetryForTesting(kQuickRetry);
+        QTemporaryDir scratch;
+        QVERIFY(store.put("b/0", writeFile(scratch.filePath("0"), "0")).ok);
+        QStringList names;
+        QVERIFY(store.list({}, &names).ok);
+        const int before = drive.server.count();
+        const int files = 15;
+        for (int i = 0; i < files; ++i) {
+            const QString name = QStringLiteral("b/%1").arg(10 + i);
+            const QString path = writeFile(scratch.filePath(QString::number(10 + i)), name.toUtf8());
+            QVERIFY(store.put(name, path).ok);
+        }
+        QCOMPARE(drive.server.count() - before, files);
+        QVERIFY(store.list("b/", &names).ok);
+        QCOMPARE(names.size(), files + 1);
+        QVERIFY(store.get("b/14", scratch.filePath("out")).ok);
+        QCOMPARE(readFile(scratch.filePath("out")), QByteArray("b/14"));
+
+        const int stored = drive.server.count();
+        for (const QString& name : std::as_const(names)) QVERIFY(store.remove(name).ok);
+        QCOMPARE(drive.server.count() - stored, files + 1);
+        QVERIFY(drive.fake.named("b/14").isEmpty());
     }
 
     void driveStoreResumesAfterDroppedChunk() {

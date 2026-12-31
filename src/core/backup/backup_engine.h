@@ -6,6 +6,7 @@
 #include "oauth_loopback.h"
 #include "s3_store.h"
 
+#include <QDeadlineTimer>
 #include <QHash>
 #include <QMutex>
 #include <QObject>
@@ -92,6 +93,7 @@ public:
         Restoring,
         Moving,
         NotAllowed,
+        Deleting,
     };
     Q_ENUM(State)
 
@@ -205,6 +207,7 @@ private:
         QString secret;
         std::shared_ptr<CloudSession> session;
         PendingKey pending;
+        QDeadlineTimer packSync;
         std::atomic<bool> gone{false};
     };
 

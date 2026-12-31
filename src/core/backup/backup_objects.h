@@ -54,6 +54,8 @@ struct Vault {
 Status storeStatus(const StoreResult& result);
 Status uploadSealed(const Vault& vault, ObjectKind kind, const QString& name, const QString& plainPath);
 Status downloadSealed(const Vault& vault, ObjectKind kind, const QString& name, const QString& plainPath);
+Status openSealed(const Vault& vault, ObjectKind kind, const QString& name, const QString& sealedPath,
+                  const QString& plainPath);
 Status readManifest(const Vault& vault, const QString& machine, std::optional<Manifest>* manifest);
 Status writeManifest(const Vault& vault, const Manifest& manifest);
 

@@ -32,6 +32,7 @@ struct Bucket {
     QMap<QString, QByteArray> objects;
     int calls{0};
     int failAt{0};
+    bool packs{false};
     bool failAfterApply{false};
     bool down{false};
     StoreError failure{StoreError::Network};
@@ -44,6 +45,8 @@ class FakeStore : public Backup::BlobStore {
 public:
     FakeStore(std::shared_ptr<Bucket> bucket, QString root = {})
         : m_bucket(std::move(bucket)), m_root(std::move(root)) {}
+
+    bool packsSmallFiles() const override { return m_bucket->packs; }
 
     StoreResult put(const QString& name, const QString& sourcePath) override { return write(name, sourcePath, false); }
     StoreResult putIfAbsent(const QString& name, const QString& sourcePath) override { return write(name, sourcePath, true); }

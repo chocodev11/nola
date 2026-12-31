@@ -10,6 +10,7 @@ public:
                   std::function<bool()> cancelled = {});
 
     StoreResult get(const QString& name, const QString& destPath) override;
+    StoreResult getRange(const QString& name, qint64 offset, qint64 size, const QString& destPath) override;
     StoreResult remove(const QString& name) override;
     StoreResult list(const QString& prefix, QStringList* names) override;
     StoreResult driveType(QString* type);
@@ -21,6 +22,8 @@ protected:
 private:
     QByteArray item(const QString& name) const;
     StoreResult createFolder();
+    StoreResult download(const QString& name, const QList<QByteArray>& headers, const QString& destPath,
+                         WebResponse* response);
 
     QString m_account;
 };

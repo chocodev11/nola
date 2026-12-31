@@ -108,8 +108,13 @@ Status downloadSealed(const Vault& vault, ObjectKind kind, const QString& name, 
     if (vault.cancelled()) return {Cause::Cancelled, {}};
     if (!result.ok)
         return result.category == StoreError::NotFound ? Status{Cause::NothingFound, result.error} : storeStatus(result);
-    const Status status = sealStatus(openFile(vault.master, kind, name, sealed, plainPath));
-    QFile::remove(sealed);
+    return openSealed(vault, kind, name, sealed, plainPath);
+}
+
+Status openSealed(const Vault& vault, ObjectKind kind, const QString& name, const QString& sealedPath,
+                  const QString& plainPath) {
+    const Status status = sealStatus(openFile(vault.master, kind, name, sealedPath, plainPath));
+    QFile::remove(sealedPath);
     return status.cause == Cause::WrongSecret ? Status{Cause::Damaged, {}} : status;
 }
 

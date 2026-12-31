@@ -609,6 +609,8 @@ set(ZALOS_APP_SOURCES
     src/core/backup/backup_run.cpp
     src/core/backup/backup_media.h
     src/core/backup/backup_media.cpp
+    src/core/backup/backup_pack.h
+    src/core/backup/backup_pack.cpp
     src/core/backup/backup_restore.h
     src/core/backup/backup_restore.cpp
     src/core/backup/backup_engine.h
