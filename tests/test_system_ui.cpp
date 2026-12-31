@@ -878,15 +878,17 @@ private slots:
             client.openWelcomeScreen();
             QQuickItem* welcome = nullptr;
             QTRY_VERIFY((welcome = window->findChild<QQuickItem*>("welcomeArea")) != nullptr);
-            QCOMPARE(welcome->property("totalSlides").toInt(), 14);
-            welcome->setProperty("currentSlide", 5);
-            shot("welcome_keys_" + suffix);
-            QQuickItem* welcomeShortcuts = nullptr;
-            QTRY_VERIFY((welcomeShortcuts = welcomeSlideButton(window, 0)) != nullptr);
-            QVERIFY(QMetaObject::invokeMethod(welcomeShortcuts, "clicked"));
-            QTRY_VERIFY(window->property("shortcutsHelpOpen").toBool());
-            QTest::keyClick(window, Qt::Key_Escape);
-            QTRY_VERIFY(!window->property("shortcutsHelpOpen").toBool());
+            auto* picture = welcome->findChild<QQuickItem*>("welcomePicture");
+            auto* next = welcome->findChild<QQuickItem*>("welcomeNext");
+            QVERIFY(picture != nullptr && next != nullptr);
+            const int slides = welcome->property("totalSlides").toInt();
+            for (int slide = 0; slide < slides; ++slide) {
+                QCOMPARE(welcome->property("currentSlide").toInt(), slide);
+                QCOMPARE(picture->property("status").toInt(), 1);
+                shot(QStringLiteral("welcome_%1_%2").arg(slide).arg(suffix));
+                QVERIFY(QMetaObject::invokeMethod(next, "clicked"));
+            }
+            QCOMPARE(welcome->property("currentSlide").toInt(), 0);
             client.selectConversation("u-gallery", "Fixture Gallery", "");
             client.openShareCard("u-gallery", "Fixture Gallery");
             shot("share_card_" + suffix);
@@ -4806,31 +4808,10 @@ private:
                 client.openWelcomeScreen();
                 audit(QStringLiteral("welcome"), pct, size);
                 if (QQuickItem* welcome = window->findChild<QQuickItem*>(QStringLiteral("welcomeArea"))) {
-                    const int savedSlide = welcome->property("currentSlide").toInt();
-                    for (int slide = 0; slide < welcome->property("totalSlides").toInt(); ++slide) {
+                    for (int slide = 1; slide < welcome->property("totalSlides").toInt(); ++slide) {
                         welcome->setProperty("currentSlide", slide);
-                        TestSupport::waitForUiSettled(window, 50);
-                        QQuickItem* art = window->findChild<QQuickItem*>(QStringLiteral("welcomeIllustration"));
-                        QVERIFY(art != nullptr);
-                        std::function<void(QQuickItem*)> fitCards = [&](QQuickItem* item) {
-                            if (!item->isVisible()) return;
-                            QQuickItem* card = item->parentItem();
-                            if (item->inherits("QQuickLayout") && card && card->inherits("QQuickRectangle")) {
-                                for (QQuickItem* cell : item->childItems()) {
-                                    if (!cell->isVisible() || cell->width() <= 0 || cell->height() <= 0) continue;
-                                    const QRectF r = cell->mapRectToItem(card, QRectF(0, 0, cell->width(), cell->height()));
-                                    if (r.left() < -0.5 || r.top() < -0.5 || r.right() > card->width() + 0.5
-                                        || r.bottom() > card->height() + 0.5)
-                                        report << QStringLiteral("welcome slide %1 @%2 %3x%4 [outside-card] %5")
-                                                      .arg(slide).arg(pct).arg(size.width()).arg(size.height())
-                                                      .arg(QString::fromLatin1(cell->metaObject()->className()));
-                                }
-                            }
-                            for (QQuickItem* child : item->childItems()) fitCards(child);
-                        };
-                        fitCards(art);
+                        audit(QStringLiteral("welcome %1").arg(slide), pct, size);
                     }
-                    welcome->setProperty("currentSlide", savedSlide);
                 }
                 client.setCurrentNavigationTab(QStringLiteral("contacts"));
                 audit(QStringLiteral("contacts"), pct, size);

@@ -954,6 +954,16 @@ qt_add_qml_module(zalos_app
         assets/brand/cat-hello.svg
         assets/brand/wordmark-dark.svg
         assets/brand/wordmark.svg
+        assets/welcome/accounts-dark.webp
+        assets/welcome/accounts-light.webp
+        assets/welcome/backup-dark.webp
+        assets/welcome/backup-light.webp
+        assets/welcome/lock-dark.webp
+        assets/welcome/lock-light.webp
+        assets/welcome/text-dark.webp
+        assets/welcome/text-light.webp
+        assets/welcome/windows-dark.webp
+        assets/welcome/windows-light.webp
         assets/emoticons/annoyed.svg
         assets/emoticons/bandit.svg
         assets/emoticons/bye.svg
