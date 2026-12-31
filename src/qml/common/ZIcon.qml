@@ -25,6 +25,8 @@ Item {
                 return "M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13zM20 20l-4.4-4.4M11 8.5v5M8.5 11h5";
             case "zoom_out":
                 return "M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13zM20 20l-4.4-4.4M8.5 11h5";
+            case "scan_text":
+                return "M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M8.5 9h7M12 9v6.5";
             case "bell":
                 return "M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10zM10 20a2.2 2.2 0 0 0 4 0";
             case "moon":
@@ -477,6 +479,8 @@ Item {
                 return "M11 21h-1l1-7H7.5c-.88 0-.33-.75-.31-.78C8.48 10.94 10.42 7.54 13.01 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z";
             case "file_transfer":
                 return "M3 4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-9.59l-2-2H3zm1 3h5.59l2 2H20v9H4V7zm8 4a2.5 2.5 0 0 1 2.45 2H15a2 2 0 0 1 2 2 2 2 0 0 1-2 2H9a2.5 2.5 0 0 1-2.45-2A2 2 0 0 1 8 13a2.5 2.5 0 0 1 4-2z";
+            case "scan_text":
+                return "M3 5v4h2V5h4V3H5c-1.1 0-2 .9-2 2zm2 10H3v4c0 1.1.9 2 2 2h4v-2H5v-4zm14 4h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4zm0-16h-4v2h4v4h2V5c0-1.1-.9-2-2-2zM8 8v2h3v6h2v-6h3V8z";
             case "screenshot":
                 return "M3 7V4a1 1 0 0 1 1-1h3v2H5v2H3zm14-4h3a1 1 0 0 1 1 1v3h-2V5h-2V3zM3 17v3a1 1 0 0 0 1 1h3v-2H5v-2H3zm14 4h3a1 1 0 0 0 1-1v-3h-2v2h-2v2zM11 8h2v3h3v2h-3v3h-2v-3H8v-2h3V8z";
             case "crop":

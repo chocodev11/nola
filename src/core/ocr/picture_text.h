@@ -4,6 +4,7 @@
 
 #include <QList>
 #include <QObject>
+#include <QRectF>
 #include <QSizeF>
 #include <QStringList>
 
@@ -74,6 +75,9 @@ class PictureText : public QObject {
     Q_PROPERTY(Zalos::Core::Ocr::PictureTable shownTable READ shownTable NOTIFY shownTableChanged FINAL)
     Q_PROPERTY(QList<Zalos::Core::Ocr::PictureBox> selection READ selection NOTIFY selectionChanged FINAL)
     Q_PROPERTY(QString selectedText READ selectedText NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(int selectionStart READ selectionStart NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(QRectF selectionBounds READ selectionBounds NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(QList<Zalos::Core::Ocr::PictureBox> lineBoxes READ lineBoxes NOTIFY changed FINAL)
 
 public:
     explicit PictureText(QObject* parent = nullptr);
@@ -91,6 +95,9 @@ public:
     PictureTable shownTable() const { return m_shownTable; }
     QList<PictureBox> selection() const { return m_selection; }
     QString selectedText() const { return textFor(m_from, m_to); }
+    int selectionStart() const { return m_from; }
+    QRectF selectionBounds() const;
+    QList<PictureBox> lineBoxes() const;
 
     Q_INVOKABLE void read(const QString& url);
     Q_INVOKABLE void clear();
@@ -99,6 +106,7 @@ public:
     Q_INVOKABLE QList<Zalos::Core::Ocr::PictureBox> rectsFor(int from, int to) const;
     Q_INVOKABLE QString textFor(int from, int to) const;
     Q_INVOKABLE void select(int from, int to);
+    Q_INVOKABLE void selectLine(int word);
     PictureTable table(int index) const;
     Q_INVOKABLE void showTable(int index);
     Q_INVOKABLE void setCellText(int table, int cell, const QString& text);

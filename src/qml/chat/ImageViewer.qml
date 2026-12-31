@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import QtMultimedia
 import Zalos
 
@@ -16,10 +17,23 @@ Rectangle {
     readonly property bool isVideo: ImageViewerState.currentIsVideo
     readonly property bool isAnimated: ImageViewerState.currentIsAnimated
     property real zoom: 1.0
-    property real wheelRemainder: 0
     property double lastZoomToggleAt: 0
+    property bool glide: false
+    property real entrance: 1.0
     property bool fullResDecode: false
-    readonly property int decodeSide: Math.max(512, Math.ceil(Math.max(stage.width, stage.height) * Screen.devicePixelRatio))
+    property bool sharpening: false
+    property bool reloading: false
+    property bool slowLoad: false
+    property int lastStep: -1
+    property string aheadUrl: ""
+    property int restoreVisibility: -1
+    property ZPopupMenu menuItem: null
+    readonly property bool quarterTurned: Math.abs(root.angle % 180) === 90
+    readonly property real panLimitX: Math.max(0, ((root.quarterTurned ? photo.paintedHeight : photo.paintedWidth) * root.zoom - stage.width) / 2)
+    readonly property real panLimitY: Math.max(0, ((root.quarterTurned ? photo.paintedWidth : photo.paintedHeight) * root.zoom - stage.height) / 2)
+    readonly property bool mediaLoading: root.isVideo ? root.videoLoading : photo.status === Image.Loading && !root.sharpening
+    readonly property ImageTextLayer textLayer: textLoader.item as ImageTextLayer
+    readonly property int decodeSide: Math.max(512, Math.ceil(Math.max(root.width, root.height) * Screen.devicePixelRatio))
     property real angle: 0
     readonly property real minZoom: 0.25
     readonly property real maxZoom: 8.0
@@ -44,15 +58,13 @@ Rectangle {
         ImageViewerState.readingText = !ImageViewerState.readingText;
     }
     onReadingTextChanged: {
-        if (root.readingText) {
-            root.annotating = false;
-            return;
-        }
-        root.tableOpen = false;
-        root.pictureText.clear();
+        if (root.readingText) root.annotating = false;
+        else root.tableOpen = false;
     }
     onAnnotatingChanged: {
-        if (root.annotating) ImageViewerState.readingText = false;
+        if (!root.annotating) return;
+        ImageViewerState.readingText = false;
+        root.pictureText.select(-1, -1);
     }
     function openSaveDialog(): void {
         saveDialog.currentFile = root.strokeCount > 0 && !root.isVideo
@@ -114,9 +126,8 @@ Rectangle {
             ImageViewerState.toggleSelected(index);
             return;
         }
-        root.stopVideo();
-        ImageViewerState.index = index;
-        root.resetView();
+        root.lastStep = index < ImageViewerState.index ? -1 : 1;
+        root.showIndex(index);
     }
     function downloadSelected(): void {
         ZaloClient.saveMediaBatch(ImageViewerState.entries.saveItems(ImageViewerState.selectedIndexes));
@@ -141,54 +152,111 @@ Rectangle {
     readonly property real videoRectW: root.videoHasRect ? Math.max(0, Math.min(videoOut.width - root.videoRectX, root.videoView.contentWidth)) : 0
     readonly property real videoRectH: root.videoHasRect ? Math.max(0, Math.min(videoOut.height - root.videoRectY, root.videoView.contentHeight)) : 0
 
-    function fitView(): void {
-        zoom = 1.0;
-        angle = 0;
-        photo.x = 0;
-        photo.y = 0;
+    function panTo(x: real, y: real): void {
+        photo.x = Math.max(-root.panLimitX, Math.min(root.panLimitX, x));
+        photo.y = Math.max(-root.panLimitY, Math.min(root.panLimitY, y));
+    }
+    function keepInView(): void {
+        if (Math.abs(photo.x) > root.panLimitX || Math.abs(photo.y) > root.panLimitY) root.panTo(photo.x, photo.y);
+    }
+    onPanLimitXChanged: root.keepInView()
+    onPanLimitYChanged: root.keepInView()
+    function fitView(gliding: bool): void {
+        root.glide = gliding;
+        root.zoom = 1.0;
+        root.angle = 0;
+        root.panTo(0, 0);
     }
     function resetView(): void {
         annotationCanvas.cancelPendingExports();
-        fitView();
-        root.wheelRemainder = 0;
+        root.fitView(false);
         root.currentStroke = null;
         root.strokes.clear();
         annotating = false;
     }
+    function showIndex(index: int): void {
+        root.stopVideo();
+        root.sharpening = false;
+        ImageViewerState.index = index;
+        root.resetView();
+    }
     function go(delta: int): void {
         if (count < 2) return;
-        stopVideo();
-        ImageViewerState.index = (ImageViewerState.index + delta + count) % count;
-        resetView();
+        root.lastStep = delta;
+        root.showIndex((ImageViewerState.index + delta + count) % count);
     }
-    function setZoom(value: real): void {
+    function zoomAt(value: real, x: real, y: real, gliding: bool): void {
         if (root.isVideo) return;
-        zoom = Math.max(minZoom, Math.min(maxZoom, value));
-        if (zoom > 1.0) root.fullResDecode = true;
-        if (zoom <= 1.0) { photo.x = 0; photo.y = 0; }
+        const next = Math.max(root.minZoom, Math.min(root.maxZoom, value));
+        const ratio = next / photo.scale;
+        const dx = x - stage.width / 2;
+        const dy = y - stage.height / 2;
+        const toX = dx - (dx - photo.x) * ratio;
+        const toY = dy - (dy - photo.y) * ratio;
+        root.glide = gliding;
+        if (next > 1.0 && !root.fullResDecode) {
+            root.sharpening = stillPhoto.status === Image.Ready;
+            root.fullResDecode = true;
+        }
+        root.zoom = next;
+        if (next <= 1.0) root.panTo(0, 0);
+        else root.panTo(toX, toY);
     }
     function zoomBy(factor: real): void {
-        root.setZoom(root.zoom * factor);
+        root.zoomAt(root.zoom * factor, stage.width / 2, stage.height / 2, true);
     }
-    function wheelZoom(deltaY: real): void {
+    function wheelZoom(deltaY: real, x: real, y: real): void {
         if (deltaY === 0) return;
-        root.wheelRemainder += deltaY;
-        while (root.wheelRemainder >= 120) {
-            root.wheelRemainder -= 120;
-            root.zoomBy(1.25);
-        }
-        while (root.wheelRemainder <= -120) {
-            root.wheelRemainder += 120;
-            root.zoomBy(0.8);
-        }
-        if (root.zoom >= root.maxZoom || root.zoom <= root.minZoom) root.wheelRemainder = 0;
+        root.zoomAt(root.zoom * Math.pow(1.25, deltaY / 120), x, y, false);
     }
-    function toggleZoom(): void {
+    function toggleZoomAt(x: real, y: real): void {
         const now = TextUtils.nowMs();
         if (now - root.lastZoomToggleAt < 350) return;
         root.lastZoomToggleAt = now;
-        if (root.zoom > 1.0) root.fitView();
-        else root.zoomBy(2.0);
+        if (Math.abs(root.zoom - 1.0) < 0.001) root.zoomAt(2.5, x, y, true);
+        else root.fitView(true);
+    }
+    function doubleTapAt(x: real, y: real): void {
+        if (root.textLayer === null || !root.textLayer.isOverWord(stage, x, y)) root.toggleZoomAt(x, y);
+    }
+    function rotateBy(degrees: int): void {
+        root.glide = true;
+        root.angle += degrees;
+    }
+    function lookAhead(): void {
+        if (root.count < 2 || root.isVideo || photo.status !== Image.Ready) return;
+        const next = ImageViewerState.entries.at((ImageViewerState.index + root.lastStep + root.count) % root.count) as ImageViewerEntry;
+        root.aheadUrl = !next.isVideo && TextUtils.startsWith(next.url, "file:") ? next.url : "";
+    }
+    function armSpinner(): void {
+        root.slowLoad = false;
+        if (root.mediaLoading) spinnerTimer.restart();
+        else spinnerTimer.stop();
+    }
+    onMediaLoadingChanged: root.armSpinner()
+    function openMenu(at: Item, x: real, y: real): void {
+        if (root.menuItem === null) root.menuItem = pictureMenuComponent.createObject(root) as ZPopupMenu;
+        PopupPlacement.placeMenuAtItem(root.menuItem, at, T.Overlay.overlay, x, y);
+        root.menuItem.open();
+    }
+    function toggleFullScreen(): void {
+        if (root.restoreVisibility >= 0) {
+            root.leaveFullScreen();
+            return;
+        }
+        const host = UiWindow.windowItem;
+        if (host === null) return;
+        root.restoreVisibility = host.visibility;
+        host.showFullScreen();
+    }
+    function leaveFullScreen(): void {
+        if (root.restoreVisibility < 0) return;
+        const host = UiWindow.windowItem;
+        if (host !== null) {
+            if (root.restoreVisibility === Window.Maximized) host.showMaximized();
+            else host.showNormal();
+        }
+        root.restoreVisibility = -1;
     }
     function timeText(ts: real): string {
         if (!ts) return "";
@@ -219,12 +287,8 @@ Rectangle {
             root.loadVideo(root.currentUrl);
             return;
         }
-        stillPhoto.source = "";
-        stillPhoto.source = MediaSource.toSource(root.currentUrl);
-        if (root.isAnimated) {
-            animPhoto.source = "";
-            animPhoto.source = root.currentUrl;
-        }
+        root.reloading = true;
+        root.reloading = false;
     }
     function stopVideo(): void { if (videoPlayer) videoPlayer.stop(); }
     function releaseVideo(): void {
@@ -257,6 +321,11 @@ Rectangle {
         annotationCanvas.cancelPendingExports();
         root.stopVideo();
         root.fullResDecode = false;
+        root.sharpening = false;
+        root.tableOpen = false;
+        if (root.pictureText.source !== root.currentUrl) root.pictureText.clear();
+        aheadTimer.restart();
+        root.armSpinner();
         if (ImageViewerState.resumeVideoUrl !== "" && ImageViewerState.resumeVideoUrl !== root.currentUrl) {
             ImageViewerState.clearPendingVideoResume();
         }
@@ -272,9 +341,23 @@ Rectangle {
     Component.onCompleted: {
         forceActiveFocus();
         if (root.isVideo && root.currentUrl) loadVideo(root.currentUrl);
+        aheadTimer.restart();
+        root.armSpinner();
     }
-    Component.onDestruction: releaseVideo()
+    Component.onDestruction: {
+        releaseVideo();
+        root.leaveFullScreen();
+        root.pictureText.clear();
+    }
     Keys.onEscapePressed: {
+        if (root.restoreVisibility >= 0) {
+            root.leaveFullScreen();
+            return;
+        }
+        if (root.textLayer !== null && root.textLayer.hasSelection) {
+            root.pictureText.select(-1, -1);
+            return;
+        }
         if (root.readingText) {
             ImageViewerState.readingText = false;
             return;
@@ -291,16 +374,15 @@ Rectangle {
         else if (event.key === Qt.Key_Down && root.isVideo) { ImageViewerState.setVideoVolume(ImageViewerState.videoVolume - 0.1); event.accepted = true; }
         else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) { zoomBy(1.25); event.accepted = true; }
         else if (event.key === Qt.Key_Minus) { zoomBy(0.8); event.accepted = true; }
-        else if (event.key === Qt.Key_0) { fitView(); event.accepted = true; }
-        else if (event.key === Qt.Key_R && !root.isVideo) { angle += (event.modifiers & Qt.ShiftModifier) ? -90 : 90; event.accepted = true; }
-        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_A && root.readingText) {
-            const layer = textLoader.item as ImageTextLayer;
-            if (layer) layer.selectAll();
+        else if (event.key === Qt.Key_0) { root.fitView(true); event.accepted = true; }
+        else if (event.key === Qt.Key_R && !root.isVideo) { root.rotateBy((event.modifiers & Qt.ShiftModifier) ? -90 : 90); event.accepted = true; }
+        else if (event.key === Qt.Key_F && !(event.modifiers & Qt.ControlModifier) && (root.isVideo || root.restoreVisibility >= 0)) { root.toggleFullScreen(); event.accepted = true; }
+        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_A && root.textLayer !== null && root.textLayer.hasText) {
+            root.textLayer.selectAll();
             event.accepted = true;
         }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && !root.isVideo) {
-            const layer = textLoader.item as ImageTextLayer;
-            if (layer && root.pictureText.selectedText !== "") layer.copy(false);
+            if (root.textLayer !== null && root.textLayer.hasSelection) root.textLayer.copy(false);
             else root.copyCurrentImage();
             event.accepted = true;
         }
@@ -318,6 +400,91 @@ Rectangle {
         sequences: ZaloClient.shortcuts.keySequences("image.readText")
         enabled: !root.isVideo && root.pictureText.supported
         onActivated: root.toggleReadingText()
+    }
+
+    Component {
+        id: pictureMenuComponent
+        ZPopupMenu {
+            id: pictureMenu
+            objectName: "imageViewerMenu"
+            parent: T.Overlay.overlay
+            modal: true
+            dim: false
+            focus: true
+            contentItem: ColumnLayout {
+                spacing: Theme.dp(2)
+                ZMenuRow {
+                    objectName: "viewerMenuCopySelection"
+                    visible: root.textLayer !== null && root.textLayer.hasSelection
+                    icon: "copy"
+                    label: I18n.t("Chép chữ đã chọn", "Copy selected text")
+                    shortcut: root.copyShortcut
+                    onTriggered: { pictureMenu.close(); root.textLayer.copy(false); }
+                }
+                ZMenuRow {
+                    objectName: "viewerMenuCopyText"
+                    visible: root.textLayer !== null && root.textLayer.hasText
+                    icon: "format_text"
+                    label: I18n.t("Chép tất cả chữ", "Copy all text")
+                    onTriggered: { pictureMenu.close(); root.textLayer.copy(true); }
+                }
+                ZMenuDivider { visible: root.textLayer !== null && root.textLayer.hasText }
+                ZMenuRow {
+                    objectName: "viewerMenuCopyPicture"
+                    visible: !root.isVideo
+                    icon: "image"
+                    label: I18n.t("Sao chép ảnh", "Copy picture")
+                    shortcut: root.textLayer !== null && root.textLayer.hasSelection ? "" : root.copyShortcut
+                    onTriggered: { pictureMenu.close(); root.copyCurrentImage(); }
+                }
+                ZMenuRow {
+                    objectName: "viewerMenuSave"
+                    icon: "download"
+                    label: root.isVideo ? I18n.t("Lưu video", "Save video") : I18n.t("Lưu ảnh", "Save picture")
+                    shortcut: "Ctrl+S"
+                    onTriggered: { pictureMenu.close(); root.openSaveDialog(); }
+                }
+                ZMenuRow {
+                    objectName: "viewerMenuRotate"
+                    visible: !root.isVideo
+                    icon: "rotate"
+                    label: I18n.t("Xoay", "Rotate")
+                    shortcut: "R"
+                    onTriggered: { pictureMenu.close(); root.rotateBy(90); }
+                }
+                ZMenuRow {
+                    objectName: "viewerMenuAnnotate"
+                    visible: !root.isVideo
+                    icon: "edit"
+                    label: root.annotating ? I18n.t("Ẩn thanh công cụ vẽ", "Hide drawing tools") : I18n.t("Vẽ & Ghi chú", "Annotate")
+                    onTriggered: { pictureMenu.close(); root.annotating = !root.annotating; }
+                }
+            }
+        }
+    }
+
+    NumberAnimation on opacity { from: 0; to: 1; duration: 120 }
+    NumberAnimation on entrance { from: 0.97; to: 1; duration: 120; easing.type: Easing.OutCubic }
+
+    Timer {
+        id: aheadTimer
+        interval: 60
+        onTriggered: root.lookAhead()
+    }
+    Timer {
+        id: spinnerTimer
+        interval: 300
+        onTriggered: root.slowLoad = true
+    }
+    Image {
+        objectName: "imageViewerAhead"
+        visible: false
+        source: root.aheadUrl
+        asynchronous: true
+        fillMode: Image.PreserveAspectFit
+        autoTransform: true
+        sourceSize.width: root.decodeSide
+        sourceSize.height: root.decodeSide
     }
 
     Component {
@@ -358,6 +525,10 @@ Rectangle {
         onWheel: function(wheel: WheelEvent): void { wheel.accepted = true; }
         onClicked: function(mouse: MouseEvent): void {
             if (mouse.button !== Qt.LeftButton) return;
+            if (root.textLayer !== null && root.textLayer.hasSelection) {
+                root.pictureText.select(-1, -1);
+                return;
+            }
             root.stopVideo();
             ImageViewerState.close();
         }
@@ -370,44 +541,77 @@ Rectangle {
         anchors.left: root.left
         anchors.right: root.right
         anchors.margins: 16
+        anchors.topMargin: root.readingText ? Theme.dp(62) : 16
         clip: true
 
         Item {
             id: photo
+            objectName: "imageViewerPhoto"
             visible: !root.isVideo
             width: stage.width
             height: stage.height
             readonly property string animSourceText: TextUtils.urlText(animPhoto.source)
             readonly property bool animReady: animSourceText !== "" && animPhoto.status === Image.Ready
-            readonly property real paintedWidth: animReady ? animPhoto.paintedWidth : stillPhoto.paintedWidth
-            readonly property real paintedHeight: animReady ? animPhoto.paintedHeight : stillPhoto.paintedHeight
+            readonly property bool placeheld: thumbPhoto.visible && thumbPhoto.status === Image.Ready
+            readonly property real paintedWidth: animReady ? animPhoto.paintedWidth
+                                                 : placeheld ? thumbPhoto.paintedWidth : stillPhoto.paintedWidth
+            readonly property real paintedHeight: animReady ? animPhoto.paintedHeight
+                                                  : placeheld ? thumbPhoto.paintedHeight : stillPhoto.paintedHeight
             readonly property int status: animReady ? Image.Ready
                                           : (animSourceText !== "" && animPhoto.status === Image.Loading) ? Image.Loading
                                           : stillPhoto.status
+            readonly property bool ready: status === Image.Ready || root.sharpening
             scale: root.zoom
             rotation: root.angle
-            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-            Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            transform: Scale {
+                origin.x: photo.width / 2
+                origin.y: photo.height / 2
+                xScale: root.entrance
+                yScale: root.entrance
+            }
+            Behavior on x { enabled: root.glide; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            Behavior on y { enabled: root.glide; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            Behavior on scale { enabled: root.glide; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            Behavior on rotation { enabled: root.glide; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+            Image {
+                id: thumbPhoto
+                objectName: "imageViewerPlaceholder"
+                anchors.fill: parent
+                visible: !root.isVideo && stillPhoto.status === Image.Loading && !photo.animReady && !root.sharpening
+                         && ImageViewerState.currentThumb !== "" && ImageViewerState.currentThumb !== root.currentUrl
+                source: visible ? MediaSource.toSource(ImageViewerState.currentThumb) : ""
+                asynchronous: !TextUtils.startsWith(ImageViewerState.currentThumb, "file:")
+                cache: false
+                fillMode: Image.PreserveAspectFit
+                autoTransform: true
+                smooth: true
+            }
 
             Image {
                 id: stillPhoto
+                objectName: "imageViewerStill"
                 anchors.fill: parent
                 visible: !photo.animReady
-                source: !root.isVideo ? MediaSource.toSource(root.currentUrl) : ""
+                source: !root.isVideo && !root.reloading ? MediaSource.toSource(root.currentUrl) : ""
                 asynchronous: true
-                cache: false
+                retainWhileLoading: root.sharpening
                 fillMode: Image.PreserveAspectFit
                 autoTransform: true
                 smooth: true
                 mipmap: true
                 sourceSize.width: root.fullResDecode ? 0 : root.decodeSide
                 sourceSize.height: root.fullResDecode ? 0 : root.decodeSide
+                onStatusChanged: {
+                    if (stillPhoto.status !== Image.Loading) root.sharpening = false;
+                    aheadTimer.restart();
+                }
             }
 
             AnimatedImage {
                 id: animPhoto
                 anchors.fill: parent
-                source: (!root.isVideo && root.isAnimated && root.currentUrl !== "") ? root.currentUrl : ""
+                source: (!root.isVideo && !root.reloading && root.isAnimated && root.currentUrl !== "") ? root.currentUrl : ""
                 cache: false
                 smooth: true
                 fillMode: Image.PreserveAspectFit
@@ -416,18 +620,36 @@ Rectangle {
             }
 
             MouseArea {
+                id: menuArea
+                anchors.centerIn: parent
+                width: photo.paintedWidth
+                height: photo.paintedHeight
+                acceptedButtons: Qt.RightButton
+                onClicked: function(mouse: MouseEvent): void { root.openMenu(menuArea, mouse.x, mouse.y); }
+            }
+            MouseArea {
+                id: pictureArea
                 anchors.centerIn: parent
                 width: photo.paintedWidth
                 height: photo.paintedHeight
                 acceptedButtons: Qt.LeftButton
                 enabled: !root.annotating
                 cursorShape: root.zoom > 1.0 ? (dragHandler.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor
-                onDoubleClicked: root.toggleZoom()
+                onClicked: root.pictureText.select(-1, -1)
+                onDoubleClicked: function(mouse: MouseEvent): void {
+                    const p = pictureArea.mapToItem(stage, mouse.x, mouse.y);
+                    root.toggleZoomAt(p.x, p.y);
+                }
             }
             DragHandler {
                 id: dragHandler
                 enabled: !root.isVideo && root.zoom > 1.0 && !root.annotating
                 target: photo
+                xAxis.minimum: -root.panLimitX
+                xAxis.maximum: root.panLimitX
+                yAxis.minimum: -root.panLimitY
+                yAxis.maximum: root.panLimitY
+                onActiveChanged: if (dragHandler.active) root.glide = false
             }
 
             AnnotationCanvasItem {
@@ -436,7 +658,7 @@ Rectangle {
                 anchors.centerIn: photo
                 width: photo.paintedWidth
                 height: photo.paintedHeight
-                visible: (root.annotating || root.strokeCount > 0) && !root.isVideo && photo.status === Image.Ready
+                visible: (root.annotating || root.strokeCount > 0) && !root.isVideo && photo.ready
                 z: 2
                 strokes: root.strokes
                 activeStroke: root.currentStroke
@@ -512,23 +734,6 @@ Rectangle {
         }
 
         Loader {
-            id: textLoader
-            anchors.fill: parent
-            z: 3
-            active: root.readingText && photo.status !== Image.Error
-            sourceComponent: ImageTextLayer {
-                reader: root.pictureText
-                picture: photo
-                paintedWidth: photo.paintedWidth
-                paintedHeight: photo.paintedHeight
-                ready: photo.status === Image.Ready
-                zoomed: root.zoom > 1.0
-                url: root.currentUrl
-                onTableRequested: root.tableOpen = true
-            }
-        }
-
-        Loader {
             id: videoOut
             visible: root.isVideo
             anchors.fill: parent
@@ -549,9 +754,17 @@ Rectangle {
                 id: videoHitMouse
                 objectName: "imageViewerVideoMouse"
                 anchors.fill: parent
-                acceptedButtons: Qt.LeftButton
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.toggleVideoPlayback()
+                onClicked: function(mouse: MouseEvent): void {
+                    if (mouse.button === Qt.RightButton) root.openMenu(videoHitMouse, mouse.x, mouse.y);
+                    else root.toggleVideoPlayback();
+                }
+                onDoubleClicked: function(mouse: MouseEvent): void {
+                    if (mouse.button !== Qt.LeftButton) return;
+                    root.toggleVideoPlayback();
+                    root.toggleFullScreen();
+                }
             }
 
             Rectangle {
@@ -568,7 +781,8 @@ Rectangle {
         WheelHandler {
             enabled: !root.isVideo
             target: null
-            onWheel: function(event: WheelEvent): void { root.wheelZoom(event.angleDelta.y); }
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: function(event: WheelEvent): void { root.wheelZoom(event.angleDelta.y, event.x, event.y); }
         }
 
         PinchHandler {
@@ -581,14 +795,15 @@ Rectangle {
                 if (zoomPinch.active) zoomPinch.startZoom = root.zoom;
             }
             onScaleChanged: {
-                if (zoomPinch.active) root.setZoom(zoomPinch.startZoom * zoomPinch.scale);
+                if (zoomPinch.active)
+                    root.zoomAt(zoomPinch.startZoom * zoomPinch.scale, zoomPinch.centroid.position.x, zoomPinch.centroid.position.y, false);
             }
         }
 
         TapHandler {
             acceptedDevices: PointerDevice.TouchScreen
             enabled: !root.isVideo && !root.annotating
-            onDoubleTapped: root.toggleZoom()
+            onDoubleTapped: function(eventPoint: eventPoint): void { root.doubleTapAt(eventPoint.position.x, eventPoint.position.y); }
         }
 
         DragHandler {
@@ -610,7 +825,8 @@ Rectangle {
 
         ZBusyIndicator {
             anchors.centerIn: parent
-            visible: (!root.isVideo && photo.status === Image.Loading) || (root.isVideo && root.videoLoading)
+            objectName: "imageViewerSpinner"
+            visible: root.mediaLoading && (root.isVideo || root.slowLoad)
             running: visible && (Window.window ? (Window.window.visible && Window.window.visibility !== Window.Minimized) : true)
         }
         ColumnLayout {
@@ -664,6 +880,25 @@ Rectangle {
                     onClicked: root.go(navBtn.step)
                 }
             }
+        }
+    }
+
+    Loader {
+        id: textLoader
+        anchors.fill: stage
+        active: !root.isVideo && root.pictureText.supported && !root.annotating && photo.status !== Image.Error
+        sourceComponent: ImageTextLayer {
+            reader: root.pictureText
+            picture: photo
+            paintedWidth: photo.paintedWidth
+            paintedHeight: photo.paintedHeight
+            ready: photo.ready
+            zoomed: root.zoom > 1.0
+            panning: dragHandler.active
+            mode: root.readingText
+            silent: !root.isAnimated && !ImageViewerState.composing
+            url: root.currentUrl
+            onTableRequested: root.tableOpen = true
         }
     }
 
@@ -855,6 +1090,13 @@ Rectangle {
                 Layout.rightMargin: Theme.dp(12)
             }
 
+            component ToolSeparator: Item {
+                objectName: "imageViewerToolSeparator"
+                width: Theme.dp(9)
+                height: Theme.dp(36)
+                Rectangle { anchors.centerIn: parent; width: 1; height: Theme.dp(18); color: "#33FFFFFF" }
+            }
+
             component ToolButtonIcon: Rectangle {
                 id: tb
                 property string icon: ""
@@ -915,9 +1157,10 @@ Rectangle {
                     spacing: Theme.dp(4)
 
                     ToolButtonIcon { visible: !root.isVideo; icon: "zoom_out"; tip: I18n.t("Thu nhỏ (−)", "Zoom out (−)"); onClicked: root.zoomBy(0.8) }
-                    ToolButtonIcon { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: root.fitView() }
+                    ToolButtonIcon { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: root.fitView(true) }
                     ToolButtonIcon { visible: !root.isVideo; icon: "zoom_in"; tip: I18n.t("Phóng to (+)", "Zoom in (+)"); onClicked: root.zoomBy(1.25) }
-                    ToolButtonIcon { visible: !root.isVideo; icon: "rotate"; tip: I18n.t("Xoay (R)", "Rotate (R)"); onClicked: root.angle += 90 }
+                    ToolButtonIcon { visible: !root.isVideo; icon: "rotate"; tip: I18n.t("Xoay (R)", "Rotate (R)"); onClicked: root.rotateBy(90) }
+                    ToolSeparator { visible: !root.isVideo }
                     ToolButtonIcon {
                         visible: !root.isVideo
                         icon: "edit"
@@ -929,7 +1172,7 @@ Rectangle {
                         objectName: "imageViewerReadTextButton"
                         visible: !root.isVideo && root.pictureText.supported
                         active: root.readingText
-                        label: I18n.t("Chép chữ", "Copy text")
+                        icon: "scan_text"
                         tip: I18n.t("Chọn và chép chữ, bảng trong ảnh (" + root.readTextShortcut + ")", "Select and copy text and tables in the picture (" + root.readTextShortcut + ")")
                         onClicked: root.toggleReadingText()
                     }
@@ -939,6 +1182,7 @@ Rectangle {
                         tip: root.strokeCount > 0 ? I18n.t("Sao chép ảnh kèm ghi chú (" + root.copyShortcut + ")", "Copy picture with notes (" + root.copyShortcut + ")") : I18n.t("Sao chép ảnh (" + root.copyShortcut + ")", "Copy picture (" + root.copyShortcut + ")")
                         onClicked: root.copyCurrentImage()
                     }
+                    ToolSeparator { visible: !root.isVideo }
                     ToolButtonIcon {
                         visible: !root.isVideo
                         icon: "print"

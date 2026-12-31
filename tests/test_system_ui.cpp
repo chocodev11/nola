@@ -5,18 +5,109 @@
 #include "platform/text_utils.h"
 #include "platform/input_activity.h"
 #include "platform/busy_arc_item.h"
+#include "core/ocr/ocr_reader.h"
+#include "core/ocr/picture_text.h"
 
-static QQuickItem* findVisualChild(QQuickItem* item, const QString& name) {
-    if (item->objectName() == name) return item;
-    for (QQuickItem* child : item->childItems())
-        if (QQuickItem* found = findVisualChild(child, name)) return found;
-    return nullptr;
+namespace {
+
+QImage viewerPlainPicture(const QColor& color) {
+    QImage picture(1000, 560, QImage::Format_RGB32);
+    picture.fill(color);
+    QPainter painter(&picture);
+    for (int x = 0; x < picture.width(); x += 100) painter.fillRect(x, (x / 100 % 2) * 280, 100, 280, color.darker(140));
+    return picture;
 }
 
-static QQuickItem* welcomeSlideButton(QQuickWindow* window, int slot) {
-    auto* discover = window->findChild<QQuickItem*>(QStringLiteral("welcomeDiscover"));
-    if (!discover) return nullptr;
-    return findVisualChild(discover, QStringLiteral("welcomeSlideButton%1").arg(slot));
+QImage viewerDeliveryNote() {
+    const int id = QFontDatabase::addApplicationFont(QStringLiteral(ZALOS_SOURCE_DIR "/assets/fonts/BeVietnamPro-Regular.ttf"));
+    QImage picture(1000, 560, QImage::Format_RGB32);
+    picture.fill(QColor(0xFB, 0xFA, 0xF6));
+    QPainter painter(&picture);
+    painter.setRenderHint(QPainter::TextAntialiasing);
+    painter.setPen(QColor(0x20, 0x20, 0x24));
+    QFont font(QFontDatabase::applicationFontFamilies(id).value(0));
+    font.setPixelSize(34);
+    painter.setFont(font);
+    painter.drawText(40, 70, QStringLiteral("Phiếu giao hàng số 0042"));
+    font.setPixelSize(26);
+    painter.setFont(font);
+    painter.drawText(40, 130, QStringLiteral("Người nhận: Nguyễn Thị Hồng, phường Bến Nghé"));
+    painter.drawText(40, 176, QStringLiteral("Giao trước 17 giờ ngày 30 tháng 12"));
+    const QList<QStringList> rows{
+        {QStringLiteral("Tên hàng"), QStringLiteral("Mã số"), QStringLiteral("Thành tiền")},
+        {QStringLiteral("Gạo tẻ thơm"), QStringLiteral("0355512575"), QStringLiteral("65.500")},
+        {QStringLiteral("Nước mắm cốt"), QStringLiteral("0912000111"), QStringLiteral("128.000")},
+    };
+    const QList<int> columns{40, 360, 620, 880};
+    for (int row = 0; row < rows.size(); ++row) {
+        for (int column = 0; column < 3; ++column) {
+            const QRect cell(columns[column], 220 + row * 60, columns[column + 1] - columns[column], 60);
+            painter.setPen(QPen(QColor(0x88, 0x88, 0x88), 2));
+            painter.drawRect(cell);
+            painter.setPen(QColor(0x20, 0x20, 0x24));
+            painter.drawText(cell.adjusted(12, 0, -12, 0),
+                             Qt::AlignVCenter | (column == 2 ? Qt::AlignRight : Qt::AlignLeft), rows[row][column]);
+        }
+    }
+    painter.drawText(40, 470, QStringLiteral("Cảm ơn quý khách."));
+    return picture;
+}
+
+QVariantMap viewerEntry(const QString& url, bool video) {
+    return {
+        {QStringLiteral("msgId"), url},
+        {QStringLiteral("url"), url},
+        {QStringLiteral("thumb"), QString()},
+        {QStringLiteral("senderName"), QStringLiteral("Nguyễn Thị Hồng")},
+        {QStringLiteral("isMine"), false},
+        {QStringLiteral("ts"), 1700003000000.0},
+        {QStringLiteral("isVideo"), video},
+        {QStringLiteral("animated"), false},
+    };
+}
+
+QList<QQuickItem*> viewerItems(QQuickWindow* window, const QString& name) {
+    QList<QQuickItem*> found;
+    std::function<void(QQuickItem*)> walk = [&](QQuickItem* item) {
+        if (item->objectName() == name && item->isVisible()) found.append(item);
+        for (QQuickItem* child : item->childItems()) walk(child);
+    };
+    walk(window->contentItem());
+    return found;
+}
+
+QQuickItem* viewerItem(QQuickWindow* window, const QString& name) {
+    return viewerItems(window, name).value(0);
+}
+
+bool viewerMenuOpen(QQuickWindow* window) {
+    const auto menus = window->findChildren<QObject*>(QStringLiteral("imageViewerMenu"));
+    for (QObject* menu : menus) {
+        if (menu->property("visible").toBool()) return true;
+    }
+    return false;
+}
+
+QPoint viewerPoint(QQuickItem* item, qreal x, qreal y) {
+    return item->mapToScene(QPointF(x, y)).toPoint();
+}
+
+QPoint viewerCentre(QQuickItem* item) {
+    return viewerPoint(item, item->width() / 2, item->height() / 2);
+}
+
+void turnViewerWheel(QQuickWindow* window, const QPoint& at, int delta) {
+    QWheelEvent event(at, window->mapToGlobal(at), QPoint(), QPoint(0, delta), Qt::NoButton, Qt::NoModifier,
+                      Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(window, &event);
+}
+
+void dragViewer(QQuickWindow* window, const QPoint& from, const QPoint& to) {
+    QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, from);
+    for (int step = 1; step <= 8; ++step) QTest::mouseMove(window, from + (to - from) * step / 8);
+    QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, to);
+}
+
 }
 
 class TestSystemUi : public QObject {
@@ -1884,19 +1975,25 @@ private slots:
             }
             return open;
         };
+        const auto rightClickStaysInViewer = [&](const QPoint& point) {
+            QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, point);
+            if (openMenus() != (viewerMenuOpen(window) ? 1 : 0)) return false;
+            const auto menus = window->findChildren<QObject*>(QStringLiteral("imageViewerMenu"));
+            for (QObject* menu : menus) QMetaObject::invokeMethod(menu, "close");
+            return openMenus() == 0;
+        };
         const auto rightClicksOpenNothing = [&]() {
             for (int x = 20; x < window->width(); x += 90) {
                 for (int y = 20; y < window->height(); y += 60) {
-                    QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, QPoint(x, y));
-                    if (openMenus() > 0) {
+                    if (!rightClickStaysInViewer(QPoint(x, y))) {
                         qWarning() << "menu opened behind the viewer at" << x << y;
                         return false;
                     }
                 }
             }
-            QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, center);
+            const bool stayed = rightClickStaysInViewer(center);
             QTest::qWait(50);
-            return openMenus() == 0 && !findItems(QStringLiteral("imageViewerRoot")).isEmpty();
+            return stayed && openMenus() == 0 && !findItems(QStringLiteral("imageViewerRoot")).isEmpty();
         };
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
 
@@ -1917,17 +2014,19 @@ private slots:
         QQuickItem* toolsStrip = strips.first();
         QTRY_VERIFY_WITH_TIMEOUT(toolsStrip->width() >= 250 && toolsStrip->height() >= 36, 1000);
         for (QQuickItem* child : toolsStrip->childItems()) {
-            if (child->isVisible()) {
+            if (child->isVisible() && child->objectName() != QLatin1String("imageViewerToolSeparator")) {
                 QVERIFY2(child->width() >= 32 && child->height() >= 36, "Top toolbar button collapsed");
                 QVERIFY2(child->height() <= toolsFlick->height() + 0.5, "Top toolbar button clipped");
             }
         }
 
         viewer->setProperty("zoom", 1.0);
-        auto wheel = [viewer](double delta) { QVERIFY(QMetaObject::invokeMethod(viewer, "wheelZoom", Q_ARG(double, delta))); };
+        auto wheel = [viewer](double delta) {
+            QVERIFY(QMetaObject::invokeMethod(viewer, "wheelZoom", Q_ARG(double, delta), Q_ARG(double, 0.0), Q_ARG(double, 0.0)));
+        };
         wheel(40.0);
+        QVERIFY(qAbs(viewer->property("zoom").toDouble() - std::cbrt(1.25)) < 1e-9);
         wheel(40.0);
-        QCOMPARE(viewer->property("zoom").toDouble(), 1.0);
         wheel(40.0);
         QVERIFY(qAbs(viewer->property("zoom").toDouble() - 1.25) < 1e-9);
         wheel(0.0);
@@ -1990,6 +2089,320 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(findItems(QStringLiteral("imageViewerRoot")).isEmpty(), 1000);
         QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, videoCenter);
         QTRY_VERIFY_WITH_TIMEOUT(openMenus() > 0, 1500);
+    }
+
+    void testImageViewerZoomsAtThePointerAndPans() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QStringList urls;
+        QVariantList items;
+        for (const QColor color : {QColor(0x2E, 0x7D, 0x6B), QColor(0x8A, 0x4F, 0x9E), QColor(0xC9, 0x7B, 0x2D)}) {
+            const QString path = dir.filePath(QStringLiteral("picture%1.png").arg(urls.size()));
+            QVERIFY(viewerPlainPicture(color).save(path));
+            urls << QUrl::fromLocalFile(path).toString();
+            items << viewerEntry(urls.last(), false);
+        }
+
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* state = engine.singletonInstance<QObject*>(QStringLiteral("Zalos"), QStringLiteral("ImageViewerState"));
+        QVERIFY(state != nullptr);
+        QMetaObject::invokeMethod(state, "show", Q_ARG(QVariant, QVariant(items)), Q_ARG(int, 0));
+
+        QQuickItem* still = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((still = viewerItem(window, QStringLiteral("imageViewerStill"))) != nullptr
+                                 && still->property("status").toInt() == 1, 3000);
+        QQuickItem* viewer = viewerItem(window, QStringLiteral("imageViewerRoot"));
+        QQuickItem* photo = viewerItem(window, QStringLiteral("imageViewerPhoto"));
+        QVERIFY(viewer != nullptr && photo != nullptr);
+        QQuickItem* stage = photo->parentItem();
+        QTest::qWait(250);
+
+        QObject* ahead = viewer->findChild<QObject*>(QStringLiteral("imageViewerAhead"));
+        QVERIFY(ahead != nullptr);
+        QTRY_COMPARE_WITH_TIMEOUT(ahead->property("source").toUrl().toString(), urls[2], 2000);
+        QTRY_COMPARE_WITH_TIMEOUT(ahead->property("status").toInt(), 1, 3000);
+        QTest::keyClick(window, Qt::Key_Left);
+        QCOMPARE(viewer->property("currentUrl").toString(), urls[2]);
+        QCOMPARE(still->property("status").toInt(), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(ahead->property("source").toUrl().toString(), urls[1], 2000);
+
+        const auto zoom = [viewer] { return viewer->property("zoom").toDouble(); };
+        const QPoint pointer = viewerPoint(stage, stage->width() / 2 + 120, stage->height() / 2 + 80);
+        const auto anchored = [&](const QPointF& before, const QPoint& at) {
+            return (photo->mapFromScene(at) - before).manhattanLength() < 1.5;
+        };
+        QPointF before = photo->mapFromScene(pointer);
+        turnViewerWheel(window, pointer, 120);
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(zoom() - 1.25) < 1e-9, 1000);
+        QVERIFY(anchored(before, pointer));
+        turnViewerWheel(window, pointer, 60);
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(zoom() - std::pow(1.25, 1.5)) < 1e-9, 1000);
+        QVERIFY(anchored(before, pointer));
+
+        const QPoint middle = viewerCentre(stage);
+        before = photo->mapFromScene(middle);
+        QTest::keyClick(window, Qt::Key_Plus);
+        QTest::qWait(250);
+        QVERIFY(anchored(before, middle));
+        QTest::mouseMove(window, middle + QPoint(30, 20));
+        QTRY_COMPARE_WITH_TIMEOUT(window->cursor().shape(), Qt::OpenHandCursor, 1000);
+
+        const auto limit = [&](qreal painted, qreal view) { return std::max(0.0, (painted * zoom() - view) / 2); };
+        const auto paintedWidth = [photo] { return photo->property("paintedWidth").toDouble(); };
+        const auto paintedHeight = [photo] { return photo->property("paintedHeight").toDouble(); };
+        dragViewer(window, middle, middle + QPoint(1500, 1200));
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(photo->x() - limit(paintedWidth(), stage->width())) < 1, 1000);
+        QVERIFY(qAbs(photo->y() - limit(paintedHeight(), stage->height())) < 1);
+        dragViewer(window, middle, middle - QPoint(3000, 2400));
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(photo->x() + limit(paintedWidth(), stage->width())) < 1, 1000);
+        QVERIFY(qAbs(photo->y() + limit(paintedHeight(), stage->height())) < 1);
+        dragViewer(window, middle - QPoint(100, 100), middle);
+        TestSupport::waitForUiSettled(window, 500);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_viewer_zoomed.png"));
+
+        QTest::keyClick(window, Qt::Key_0);
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(photo->x()) < 0.5 && qAbs(photo->y()) < 0.5 && qAbs(photo->scale() - 1) < 0.001, 1000);
+        QTest::keyClick(window, Qt::Key_Minus);
+        QTest::qWait(200);
+        dragViewer(window, middle, middle + QPoint(200, 150));
+        QCOMPARE(photo->x(), 0.0);
+        QCOMPARE(photo->y(), 0.0);
+
+        QTest::keyClick(window, Qt::Key_0);
+        QTest::keyClick(window, Qt::Key_R);
+        for (int press = 0; press < 3; ++press) QTest::keyClick(window, Qt::Key_Plus);
+        QTest::qWait(300);
+        dragViewer(window, middle, middle + QPoint(1500, 2400));
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(photo->x() - limit(paintedHeight(), stage->width())) < 1, 1000);
+        QVERIFY(qAbs(photo->y() - limit(paintedWidth(), stage->height())) < 1);
+        QTest::keyClick(window, Qt::Key_0);
+        QTest::qWait(400);
+
+        before = photo->mapFromScene(pointer);
+        QTest::mouseDClick(window, Qt::LeftButton, Qt::NoModifier, pointer);
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(photo->scale() - 2.5) < 0.001, 1000);
+        QVERIFY(anchored(before, pointer));
+        QTest::qWait(400);
+        QTest::mouseDClick(window, Qt::LeftButton, Qt::NoModifier, pointer);
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(photo->scale() - 1) < 0.001 && qAbs(photo->x()) < 0.5, 1000);
+
+        for (const int mode : {ThemeManager::ZaloLight, ThemeManager::ZaloDark}) {
+            themeMgr.setThemeMode(mode);
+            QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, pointer);
+            QTRY_VERIFY_WITH_TIMEOUT(viewerItem(window, QStringLiteral("viewerMenuSave")) != nullptr, 1000);
+            TestSupport::waitForUiSettled(window, 500);
+            window->grabWindow().save(mode == ThemeManager::ZaloDark ? QStringLiteral(ZALOS_BUILD_DIR "/ui_viewer_menu_dark.png")
+                                                                     : QStringLiteral(ZALOS_BUILD_DIR "/ui_viewer_menu_light.png"));
+            QVERIFY(viewerItem(window, QStringLiteral("viewerMenuCopyPicture")) != nullptr);
+            QVERIFY(viewerItem(window, QStringLiteral("viewerMenuRotate")) != nullptr);
+            QVERIFY(viewerItem(window, QStringLiteral("viewerMenuAnnotate")) != nullptr);
+            QVERIFY(viewerItem(window, QStringLiteral("viewerMenuCopySelection")) == nullptr);
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY_WITH_TIMEOUT(!viewerMenuOpen(window), 1000);
+            QVERIFY(viewerItem(window, QStringLiteral("imageViewerRoot")) != nullptr);
+        }
+
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, pointer);
+        QQuickItem* rotate = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((rotate = viewerItem(window, QStringLiteral("viewerMenuRotate"))) != nullptr, 1000);
+        TestSupport::waitForUiSettled(window, 500);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, viewerCentre(rotate));
+        QTRY_COMPARE_WITH_TIMEOUT(viewer->property("angle").toDouble(), 90.0, 1000);
+        QVERIFY(!viewerMenuOpen(window));
+
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY_WITH_TIMEOUT(viewerItem(window, QStringLiteral("imageViewerRoot")) == nullptr, 1500);
+    }
+
+    void testImageViewerPicksTextStraightFromThePicture() {
+        using Zalos::Core::Ocr::PictureText;
+        if (!Zalos::Core::Ocr::Reader::isSupported()) QSKIP("onnxruntime is not installed");
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString notePath = dir.filePath(QStringLiteral("phiếu.png"));
+        const QString plainPath = dir.filePath(QStringLiteral("plain.png"));
+        QVERIFY(viewerDeliveryNote().save(notePath));
+        QVERIFY(viewerPlainPicture(QColor(0x2E, 0x7D, 0x6B)).save(plainPath));
+        const QString note = QUrl::fromLocalFile(notePath).toString();
+        const QVariantList items{viewerEntry(note, false), viewerEntry(QUrl::fromLocalFile(plainPath).toString(), false)};
+
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* state = engine.singletonInstance<QObject*>(QStringLiteral("Zalos"), QStringLiteral("ImageViewerState"));
+        QVERIFY(state != nullptr);
+        QMetaObject::invokeMethod(state, "show", Q_ARG(QVariant, QVariant(items)), Q_ARG(int, 0));
+        auto* reader = qobject_cast<PictureText*>(state->property("pictureText").value<QObject*>());
+        QVERIFY(reader != nullptr);
+
+        QTRY_VERIFY_WITH_TIMEOUT(reader->done() && reader->source() == note, 60000);
+        QCOMPARE(reader->error(), QString());
+        QVERIFY(!state->property("readingText").toBool());
+        QVERIFY(viewerItem(window, QStringLiteral("imageTextBar")) == nullptr);
+        QVERIFY(viewerItem(window, QStringLiteral("imageTextPill")) == nullptr);
+        QVERIFY(viewerItems(window, QStringLiteral("imageTextHighlight")).isEmpty());
+        QQuickItem* viewer = viewerItem(window, QStringLiteral("imageViewerRoot"));
+        QQuickItem* photo = viewerItem(window, QStringLiteral("imageViewerPhoto"));
+        QQuickItem* surface = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((surface = viewerItem(window, QStringLiteral("imageTextSurface"))) != nullptr, 1000);
+        QQuickItem* stage = photo->parentItem();
+        QTest::qWait(250);
+
+        const auto wordIndex = [reader](const QString& start) {
+            for (int word = 0; word < reader->wordCount(); ++word) {
+                if (reader->textFor(word, word).startsWith(start)) return word;
+            }
+            return -1;
+        };
+        const auto wordPoint = [&](int word) {
+            const auto box = reader->rectsFor(word, word).first();
+            const qreal ratio = surface->width() / reader->pictureSize().width();
+            return viewerPoint(surface, box.x * ratio, box.y * ratio);
+        };
+        const auto picturePoint = [&](qreal x, qreal y) {
+            const qreal ratio = surface->width() / reader->pictureSize().width();
+            return viewerPoint(surface, x * ratio, y * ratio);
+        };
+        const int phieu = wordIndex(QStringLiteral("Phiếu"));
+        const int number = wordIndex(QStringLiteral("0042"));
+        const int nguoi = wordIndex(QStringLiteral("Người"));
+        const int hong = wordIndex(QStringLiteral("Hồng"));
+        const int nghe = wordIndex(QStringLiteral("Nghé"));
+        QVERIFY2(phieu >= 0 && number >= 0 && nguoi >= 0 && hong >= 0 && nghe >= 0,
+                 qPrintable(reader->textFor(0, reader->wordCount() - 1)));
+        const int doubleClickMs = QGuiApplication::styleHints()->mouseDoubleClickInterval() + 50;
+
+        QTest::mouseMove(window, wordPoint(hong));
+        QTRY_COMPARE_WITH_TIMEOUT(window->cursor().shape(), Qt::IBeamCursor, 1000);
+
+        dragViewer(window, wordPoint(phieu), wordPoint(number));
+        QCOMPARE(reader->selectedText(), reader->textFor(phieu, number));
+        QQuickItem* pill = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((pill = viewerItem(window, QStringLiteral("imageTextPill"))) != nullptr, 1000);
+        QTest::qWait(50);
+        const QRectF pillRect = pill->mapRectToScene(QRectF(0, 0, pill->width(), pill->height()));
+        QVERIFY(stage->mapRectToScene(QRectF(0, 0, stage->width(), stage->height())).contains(pillRect));
+        QVERIFY(!pillRect.contains(wordPoint(phieu)));
+        QQuickItem* copy = viewerItem(window, QStringLiteral("imageTextCopy"));
+        QVERIFY(copy != nullptr);
+        QGuiApplication::clipboard()->clear();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, viewerCentre(copy));
+        QCOMPARE(QGuiApplication::clipboard()->text(), reader->textFor(phieu, number));
+        QCOMPARE(copy->property("iconName").toString(), QStringLiteral("check"));
+        QTRY_COMPARE_WITH_TIMEOUT(copy->property("iconName").toString(), QString(), 3000);
+
+        QTest::mouseDClick(window, Qt::LeftButton, Qt::NoModifier, wordPoint(hong));
+        QCOMPARE(reader->selectedText(), reader->textFor(hong, hong));
+        QCOMPARE(viewer->property("zoom").toDouble(), 1.0);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, wordPoint(hong));
+        QVERIFY2(reader->selectedText().contains(QStringLiteral("Người"))
+                     && reader->selectedText().contains(QStringLiteral("Nghé"))
+                     && !reader->selectedText().contains(QStringLiteral("Phiếu")),
+                 qPrintable(reader->selectedText()));
+
+        QTest::qWait(doubleClickMs);
+        QTest::mouseDClick(window, Qt::LeftButton, Qt::NoModifier, wordPoint(nguoi));
+        QTest::qWait(doubleClickMs);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::ShiftModifier, wordPoint(nghe));
+        QCOMPARE(reader->selectedText(), reader->textFor(nguoi, nghe));
+
+        QTest::qWait(doubleClickMs);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, picturePoint(940, 520));
+        QCOMPARE(reader->selectedText(), QString());
+        QVERIFY(viewerItem(window, QStringLiteral("imageViewerRoot")) != nullptr);
+
+        QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+        QCOMPARE(reader->selectedText(), reader->textFor(0, reader->wordCount() - 1));
+        QGuiApplication::clipboard()->clear();
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(QGuiApplication::clipboard()->text(), reader->selectedText());
+        QTest::qWait(doubleClickMs);
+        dragViewer(window, wordPoint(nguoi), wordPoint(nghe));
+        for (const int mode : {ThemeManager::ZaloLight, ThemeManager::ZaloDark}) {
+            themeMgr.setThemeMode(mode);
+            QTRY_VERIFY_WITH_TIMEOUT(viewerItem(window, QStringLiteral("imageTextPill")) != nullptr, 1000);
+            TestSupport::waitForUiSettled(window, 500);
+            window->grabWindow().save(mode == ThemeManager::ZaloDark
+                                          ? QStringLiteral(ZALOS_BUILD_DIR "/ui_viewer_selection_dark.png")
+                                          : QStringLiteral(ZALOS_BUILD_DIR "/ui_viewer_selection_light.png"));
+        }
+
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, picturePoint(940, 520));
+        QTRY_VERIFY_WITH_TIMEOUT(viewerItem(window, QStringLiteral("viewerMenuCopySelection")) != nullptr, 1000);
+        QVERIFY(viewerItem(window, QStringLiteral("viewerMenuCopyText")) != nullptr);
+        TestSupport::waitForUiSettled(window, 500);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_viewer_menu_text.png"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY_WITH_TIMEOUT(!viewerMenuOpen(window), 1000);
+        QVERIFY(!reader->selectedText().isEmpty());
+
+        turnViewerWheel(window, viewerCentre(stage), 120);
+        QVERIFY(viewerItem(window, QStringLiteral("imageTextPill")) == nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(viewerItem(window, QStringLiteral("imageTextPill")) != nullptr, 1500);
+        QTest::keyClick(window, Qt::Key_0);
+        QTRY_VERIFY_WITH_TIMEOUT(qAbs(photo->scale() - 1) < 0.001, 1000);
+
+        const QPoint backdrop = viewerPoint(stage, 6, 12);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, backdrop);
+        QCOMPARE(reader->selectedText(), QString());
+        QTest::qWait(50);
+        QVERIFY(viewerItem(window, QStringLiteral("imageViewerRoot")) != nullptr);
+
+        QTest::keyClick(window, Qt::Key_T, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY_WITH_TIMEOUT(state->property("readingText").toBool(), 1000);
+        QTRY_VERIFY_WITH_TIMEOUT(viewerItem(window, QStringLiteral("imageTextBar")) != nullptr, 1000);
+        QCOMPARE(viewerItems(window, QStringLiteral("imageTextHighlight")).size(), reader->lineBoxes().size());
+        for (const int mode : {ThemeManager::ZaloLight, ThemeManager::ZaloDark}) {
+            themeMgr.setThemeMode(mode);
+            TestSupport::waitForUiSettled(window, 500);
+            window->grabWindow().save(mode == ThemeManager::ZaloDark ? QStringLiteral(ZALOS_BUILD_DIR "/ui_viewer_text_dark.png")
+                                                                     : QStringLiteral(ZALOS_BUILD_DIR "/ui_viewer_text_light.png"));
+        }
+
+        QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+        QVERIFY(!reader->selectedText().isEmpty());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(reader->selectedText(), QString());
+        QVERIFY(state->property("readingText").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(!state->property("readingText").toBool());
+        QVERIFY(viewerItem(window, QStringLiteral("imageViewerRoot")) != nullptr);
+        QCOMPARE(reader->source(), note);
+        QVERIFY(reader->wordCount() > 0);
+
+        QTest::keyClick(window, Qt::Key_Right);
+        QVERIFY(reader->source() != note);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY_WITH_TIMEOUT(viewerItem(window, QStringLiteral("imageViewerRoot")) == nullptr, 1500);
+        QTRY_COMPARE_WITH_TIMEOUT(reader->source(), QString(), 1000);
     }
 
     void testVideoViewerVolumeAndBackdropExit() {
@@ -2106,9 +2519,32 @@ private slots:
         QTest::qWait(100);
         QVERIFY(window->findChild<QQuickItem*>(QStringLiteral("imageViewerRoot")) != nullptr);
 
+        QTest::mouseDClick(window, Qt::LeftButton, Qt::NoModifier, viewerCentre(hitArea));
+        QTRY_COMPARE_WITH_TIMEOUT(window->visibility(), QWindow::FullScreen, 1000);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY_WITH_TIMEOUT(window->visibility() != QWindow::FullScreen, 1000);
+        QVERIFY(window->findChild<QQuickItem*>(QStringLiteral("imageViewerRoot")) != nullptr);
+        QTest::keyClick(window, Qt::Key_F);
+        QTRY_COMPARE_WITH_TIMEOUT(window->visibility(), QWindow::FullScreen, 1000);
+        QTest::keyClick(window, Qt::Key_F);
+        QTRY_VERIFY_WITH_TIMEOUT(window->visibility() != QWindow::FullScreen, 1000);
+        TestSupport::waitForUiSettled(window, 500);
+
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, viewerCentre(hitArea));
+        QTRY_VERIFY_WITH_TIMEOUT(viewerItem(window, QStringLiteral("viewerMenuSave")) != nullptr, 1000);
+        QVERIFY(viewerItem(window, QStringLiteral("viewerMenuCopyPicture")) == nullptr);
+        QVERIFY(viewerItem(window, QStringLiteral("viewerMenuRotate")) == nullptr);
+        QVERIFY(viewerItem(window, QStringLiteral("viewerMenuAnnotate")) == nullptr);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY_WITH_TIMEOUT(!viewerMenuOpen(window), 1000);
+        QTest::keyClick(window, Qt::Key_F);
+        QTRY_COMPARE_WITH_TIMEOUT(window->visibility(), QWindow::FullScreen, 1000);
+        TestSupport::waitForUiSettled(window, 500);
+
         const QPoint outsideVideo = hitArea->mapToScene(QPointF(hitArea->width() + 40, hitArea->height() / 2)).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, outsideVideo);
         QTRY_VERIFY_WITH_TIMEOUT(window->findChild<QQuickItem*>(QStringLiteral("imageViewerRoot")) == nullptr, 1500);
+        QTRY_VERIFY_WITH_TIMEOUT(window->visibility() != QWindow::FullScreen, 1000);
     }
 
     void testBusyArcSweepContinuity() {

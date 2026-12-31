@@ -229,6 +229,25 @@ private slots:
         QVERIFY(copied->text().contains(QStringLiteral("0355512575\t13%")));
     }
 
+    void exposesLinesToTheViewer() {
+        const Page page{{400, 200}, 0, {line({word("một", 40, 20, 40), word("hai", 100, 20, 40)}), line({word("ba", 40, 90, 30)})}, {}};
+        PictureText reader;
+        reader.setPage(page);
+        QCOMPARE(reader.lineBoxes().size(), 2);
+        QCOMPARE(reader.lineBoxes().first().width, 100.0);
+        QCOMPARE(reader.selectionStart(), -1);
+        QVERIFY(reader.selectionBounds().isNull());
+        reader.selectLine(1);
+        QCOMPARE(reader.selectedText(), QStringLiteral("một hai"));
+        QCOMPARE(reader.selectionStart(), 0);
+        QCOMPARE(reader.selectionBounds(), QRectF(20, 10, 100, 20));
+        reader.select(2, 1);
+        QCOMPARE(reader.selectionStart(), 2);
+        QCOMPARE(reader.selectionBounds(), QRectF(25, 10, 95, 90));
+        reader.selectLine(3);
+        QCOMPARE(reader.selectionStart(), 2);
+    }
+
     void reportsUnreadablePicture() {
         Reader reader;
         QString error;

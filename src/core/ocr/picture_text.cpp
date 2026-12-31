@@ -107,6 +107,14 @@ QStringList PictureText::lines() const {
     return texts;
 }
 
+QList<PictureBox> PictureText::lineBoxes() const {
+    QList<PictureBox> boxes;
+    for (const Line& line : m_page.lines) {
+        boxes.append({line.box.cx, line.box.cy, line.box.width, line.box.height, line.box.angle});
+    }
+    return boxes;
+}
+
 int PictureText::wordAt(qreal x, qreal y) const {
     for (qsizetype i = 0; i < m_words.size(); ++i) {
         if (m_words[i].word.box.contains({x, y})) return int(i);
@@ -175,6 +183,24 @@ void PictureText::select(int from, int to) {
     if (boxes == m_selection) return;
     m_selection = boxes;
     emit selectionChanged();
+}
+
+void PictureText::selectLine(int word) {
+    if (word < 0 || word >= m_words.size()) return;
+    const qsizetype line = m_words[word].line;
+    int first = word;
+    int last = word;
+    while (first > 0 && m_words[first - 1].line == line) --first;
+    while (last + 1 < m_words.size() && m_words[last + 1].line == line) ++last;
+    select(first, last);
+}
+
+QRectF PictureText::selectionBounds() const {
+    QRectF bounds;
+    for (const PictureBox& box : m_selection) {
+        bounds |= Box{box.x, box.y, box.width, box.height, box.angle}.bounds();
+    }
+    return bounds;
 }
 
 PictureTable PictureText::table(int index) const {
