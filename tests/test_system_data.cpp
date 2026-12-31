@@ -3696,6 +3696,7 @@ private slots:
 
         client.selectConversation(QStringLiteral("g-gcf"), QStringLiteral("Group Cache"), {});
         QTRY_VERIFY_WITH_TIMEOUT(cloudCalls >= 1 && !client.isLoadingHistory(), 3000);
+        QTest::qWait(200);
         QCOMPARE(client.messageModel()->threadSize("g-gcf"), 200);
 
         for (int i = 0; i < 5 && client.messageModel()->threadSize("g-gcf") < 300; ++i) {
