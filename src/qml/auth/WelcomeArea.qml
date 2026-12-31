@@ -47,8 +47,8 @@ Rectangle {
 
     function slideText(): string {
         switch (root.currentSlide) {
-        case 0: return I18n.t("Mở riêng từng cuộc trò chuyện và đặt cạnh nhau để theo dõi.",
-                              "Open chats in their own windows and keep them side by side.");
+        case 0: return I18n.t("Nhấp chuột phải vào một cuộc trò chuyện rồi chọn Mở trong cửa sổ riêng.",
+                              "Right-click a conversation and choose Open in a separate window.");
         case 1: return I18n.t("Tin nhắn, ảnh và tệp được mã hóa trên máy bạn trước khi tải lên.",
                               "Messages, photos and files are encrypted on your computer before they go up.");
         case 2: return I18n.t("Mở ảnh rồi kéo chuột qua chữ để chép. Bảng dán thẳng vào Excel.",

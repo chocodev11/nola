@@ -955,6 +955,7 @@ void ConversationModel::removeConversation(const QString& convId) {
     }
     m_pendingFilterIds.erase(convId);
     emitUnreadChanged();
+    emit removed(convId);
 }
 
 int ConversationModel::totalUnreadCount() const {
@@ -1029,6 +1030,7 @@ void ConversationModel::clearAll() {
     endResetModel();
     emit filterChanged();
     emit unreadCountChanged(0, false, false);
+    emit cleared();
 }
 
 qint64 ConversationModel::lastTsOf(const QString& convId) const {

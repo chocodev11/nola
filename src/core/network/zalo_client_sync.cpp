@@ -32,11 +32,10 @@ void ZaloClient::resyncAfterReconnect() {
     loadLabels();
     loadUnreadMarks();
     preloadRecentThreads();
-    if (!m_currentConvId.isEmpty()) {
-        m_historyLoaded.remove(m_currentConvId);
-        if ((currentConversationIsGroup() || m_currentConvId == myCloudId()) && !m_loadingHistory) {
-            fetchInitialConversationHistory(m_currentConvId);
-        }
+    const QStringList open = openThreads();
+    for (const QString& convId : open) {
+        m_historyLoaded.remove(convId);
+        if ((isGroupThread(convId) || convId == myCloudId()) && !isHistoryLoading(convId)) fetchInitialConversationHistory(convId);
     }
     backfillReceipts();
 }
@@ -44,8 +43,7 @@ void ZaloClient::resyncAfterReconnect() {
 void ZaloClient::backfillReceipts() {
     constexpr int kMaxThreads = 5;
     if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    QStringList threads;
-    if (!m_currentConvId.isEmpty()) threads.append(m_currentConvId);
+    QStringList threads = openThreads();
     for (const QString& id : std::as_const(m_residentThreads)) {
         if (threads.size() >= kMaxThreads) break;
         if (!threads.contains(id)) threads.append(id);
@@ -82,7 +80,7 @@ void ZaloClient::backfillReceipts() {
 void ZaloClient::refreshMyCloud() {
     if (!m_isLoggedIn) return;
     const QString cloudId = myCloudId();
-    if (cloudId.isEmpty() || m_currentConvId != cloudId || m_loadingHistory) return;
+    if (cloudId.isEmpty() || !isOpenThread(cloudId) || isHistoryLoading(cloudId)) return;
     m_historyLoaded.remove(cloudId);
     fetchInitialConversationHistory(cloudId);
 }
@@ -201,7 +199,7 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
             ensureConversation(gid, true);
             if (m_readOnlyThreads.remove(gid) > 0) {
                 saveReadOnlyThreads();
-                if (gid == m_currentConvId) emit composerStateChanged();
+                if (isOpenThread(gid)) emit composerStateChanged();
             }
         }
         loadGroupInfo({gid});
@@ -231,7 +229,7 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
             }
             m_groupMembersCache.remove(gid);
             emit groupMembersChanged(gid);
-            if (gid == m_currentConvId) emit composerStateChanged();
+            if (isOpenThread(gid)) emit composerStateChanged();
         }
         addSystemNotice(gid, true, act == "add_admin"
                                        ? L("%1 đã thêm %2 làm phó nhóm", "%1 made %2 a deputy").arg(actorName, who)
@@ -257,14 +255,14 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
         if (!who.isEmpty())
             addSystemNotice(gid, true, L("%1 đã chuyển quyền trưởng nhóm cho %2", "%1 made %2 the group owner")
                                            .arg(actorName, who), ts);
-        if (gid == m_currentConvId) emit composerStateChanged();
+        if (isOpenThread(gid)) emit composerStateChanged();
     } else if (act == "update_setting" || act == "force_sync" || act == "group_type" || act == "new_link"
                || act == "invite_multi" || act == "remove_multi") {
         if (act == "update_setting") {
             const QJsonObject groupSetting = data.value("groupSetting").toObject();
             if (!groupSetting.isEmpty()) {
                 m_groupAdmin->rememberSettings(gid, groupSetting);
-                if (gid == m_currentConvId) emit composerStateChanged();
+                if (isOpenThread(gid)) emit composerStateChanged();
             }
         }
         loadGroupInfo({gid});
@@ -282,7 +280,7 @@ void ZaloClient::markThreadReadOnly(const QString& id, const QString& reason, qi
                                       ? L("Trưởng nhóm đã giải tán nhóm", "The owner disbanded the group")
                                       : L("Bạn đã được xóa khỏi nhóm", "You were removed from the group"), ts);
     }
-    if (id == m_currentConvId) emit composerStateChanged();
+    if (isOpenThread(id)) emit composerStateChanged();
 }
 
 void ZaloClient::loadReadOnlyThreads() {
@@ -311,7 +309,7 @@ void ZaloClient::applyStrangerRank(const QString& id, const QJsonObject& data) {
     r.title = render.value("title").toObject().value(lang).toString();
     r.text = render.value("desc").toObject().value(lang).toString();
     m_strangerRanks.insert(id, r);
-    if (id == m_currentConvId) emit composerStateChanged();
+    if (isOpenThread(id)) emit composerStateChanged();
 }
 
 void ZaloClient::refreshStrangerRank(const QString& convId) {
@@ -440,7 +438,7 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
                 if (id.isEmpty()) continue;
                 if (act == "add") {
                     m_markedUnread.insert(id);
-                    if (id != m_currentConvId && m_conversationModel->conversation(id).unreadCount == 0) {
+                    if (!isOpenThread(id) && m_conversationModel->conversation(id).unreadCount == 0) {
                         m_conversationModel->setUnreadCount(id, 1);
                         if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
                     }

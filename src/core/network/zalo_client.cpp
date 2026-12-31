@@ -188,6 +188,7 @@ void ZaloClient::wireUiAndLogin() {
     m_bulkState = new Views::ConversationBulkState(this);
     m_conversationModel->setCategoryFilter(QString());
     m_messageModel = new Models::MessageModel(this);
+    m_chatWindows = new ChatWindows(this);
     m_contactModel = new Models::ContactModel(this);
     m_offlineStore = new Offline::ZaloOfflineStore(this);
     m_notificationCenter = new Views::NotificationCenterModel(this, this);
@@ -208,9 +209,9 @@ void ZaloClient::wireUiAndLogin() {
     m_messageModel->setUnreadReactionResolver([this](const QString& msgId) { return hasUnreadReaction(msgId); });
     connect(this, &ZaloClient::mediaTooLargeChanged, m_messageModel, &Models::MessageModel::refreshMediaTooLarge);
     connect(m_messageModel, &QAbstractItemModel::rowsInserted, this,
-            [this](const QModelIndex&, int first, int last) { queueUnknownSenders(first, last); });
+            [this](const QModelIndex&, int first, int last) { queueUnknownSenders(m_currentConvId, first, last); });
     connect(m_messageModel, &QAbstractItemModel::modelReset, this,
-            [this]() { queueUnknownSenders(0, m_messageModel->rowCount() - 1); });
+            [this]() { queueUnknownSenders(m_currentConvId, 0, m_messageModel->rowCount() - 1); });
 
     connect(m_apiClient, &ZaloApiClient::qrTokenGenerated, this, [this](const QString& qrUrl, const QString& token) {
         m_qrImageUrl = qrUrl;
@@ -475,9 +476,10 @@ void ZaloClient::wireServices() {
         hydrateConversations();
         m_offlineStore->setMetaValue(QStringLiteral("parse_version"), QStringLiteral("0"));
         migrateCachedParses();
-        if (!m_currentConvId.isEmpty()) {
-            m_cacheMerged.remove(m_currentConvId);
-            mergeCachedThreadAsync(m_currentConvId);
+        const QStringList open = openThreads();
+        for (const QString& convId : open) {
+            m_cacheMerged.remove(convId);
+            mergeCachedThreadAsync(convId);
         }
     });
     {
@@ -523,7 +525,7 @@ void ZaloClient::wireSocialServices() {
     connect(m_groupAdmin, &GroupAdmin::joinChanged, this, [this] { m_social->setGroupPreview(m_groupAdmin->preview()); });
     connect(m_groupAdmin, &GroupAdmin::settingsChanged, this, [this] {
         m_social->setGroupSettings(m_groupAdmin->settings());
-        if (!m_currentConvId.isEmpty()) emit composerStateChanged();
+        if (!openThreads().isEmpty()) emit composerStateChanged();
     });
     }
     m_composer = new Models::RichComposer(this);
@@ -678,6 +680,7 @@ void ZaloClient::wireSocialServices() {
             emit conversationFlagsChanged();
             emit notificationSourcesChanged();
         });
+        connect(m_hiddenChats, &HiddenChats::threadsChanged, m_chatWindows, &ChatWindows::closeHidden);
         connect(m_hiddenChats, &HiddenChats::dropRequested, this, &ZaloClient::dropHiddenConversationsLocally);
         connect(m_hiddenChats, &HiddenChats::notice, this, &ZaloClient::notice);
         m_hiddenSearch = new Models::MessageSearchModel([this](const QString& query) {
@@ -998,7 +1001,7 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
         for (auto it = m_typingUntil.begin(); it != m_typingUntil.end();) {
             if (it.value() < now) {
                 m_conversationModel->setTyping(it.key(), false);
-                const bool current = it.key() == m_currentConvId;
+                const bool current = isOpenThread(it.key());
                 m_typingUser.remove(it.key());
                 it = m_typingUntil.erase(it);
                 if (current) emit conversationStatusChanged();
@@ -1026,9 +1029,8 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
             session->requestOldMessages(true);
             session->requestOldReactions(false);
             session->requestOldReactions(true);
-            if (!m_currentConvId.isEmpty() && !m_historyLoaded.contains(m_currentConvId)) {
-                fetchInitialConversationHistory(m_currentConvId);
-            }
+            const QStringList open = openThreads();
+            for (const QString& convId : open) fetchInitialConversationHistory(convId);
             const quint64 epoch = ++m_syncSettleEpoch;
             QTimer::singleShot(8000, this, [this, epoch]() { if (epoch == m_syncSettleEpoch) setSyncing(false); });
         }
@@ -1392,9 +1394,8 @@ void ZaloClient::onSessionLoggedIn() {
     refreshFriendRequests();
     if (m_windowVisible) m_presenceTimer->start();
     session->connectRealtime();
-    if (!m_currentConvId.isEmpty() && !m_historyLoaded.contains(m_currentConvId)) {
-        fetchInitialConversationHistory(m_currentConvId);
-    }
+    const QStringList open = openThreads();
+    for (const QString& convId : open) fetchInitialConversationHistory(convId);
 }
 
 void ZaloClient::onSessionLoginUnavailable(const QString& reason) {
@@ -1525,6 +1526,7 @@ void ZaloClient::logout(bool clearMedia) {
         m_offlineStore->recordRecall(m_pendingRecallConvId, m_pendingRecallId, QStringLiteral("undo"), m_myUid,
                                      L("Tin nhắn đã được thu hồi", "Message recalled"), 0);
     }
+    m_chatWindows->closeAll();
     m_chatController->delay()->keepAsDrafts();
     commitPendingRecall();
     ++m_accountLoadGen;
@@ -2044,7 +2046,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
             m_groupMembersCache.remove(it.key());
             emit groupMembersChanged(it.key());
             dropLockedDraft(it.key());
-            if (it.key() == m_currentConvId) emit composerStateChanged();
+            if (isOpenThread(it.key())) emit composerStateChanged();
         }
         updateGroupComposite(it.key());
     }
@@ -2240,7 +2242,7 @@ void ZaloClient::setGroupDeputy(const QString& groupId, const QString& memberId,
             else m_groupRosters[groupId].admins.remove(memberId);
             m_groupMembersCache.remove(groupId);
             emit groupMembersChanged(groupId);
-            if (groupId == m_currentConvId) emit composerStateChanged();
+            if (isOpenThread(groupId)) emit composerStateChanged();
             emit notice(add ? L("Đã thêm phó nhóm", "Deputy added") : L("Đã gỡ quyền phó nhóm", "Deputy removed"));
         });
 }
@@ -2254,7 +2256,7 @@ void ZaloClient::transferGroupOwner(const QString& groupId, const QString& membe
             m_groupRosters[groupId].admins.remove(memberId);
             m_groupMembersCache.remove(groupId);
             emit groupMembersChanged(groupId);
-            if (groupId == m_currentConvId) emit composerStateChanged();
+            if (isOpenThread(groupId)) emit composerStateChanged();
             loadGroupInfo({groupId});
             emit notice(L("Đã chuyển quyền trưởng nhóm", "Ownership transferred"));
         });
@@ -3051,8 +3053,11 @@ void ZaloClient::editReminder(const QString& reminderId, const QString& title, q
 }
 
 void ZaloClient::createReminder(const QString& title, qint64 startTimeMs, const QString& emoji, int repeat) {
-    if (!m_isLoggedIn || m_currentConvId.isEmpty() || title.trimmed().isEmpty()) return;
-    const QString conv = m_currentConvId;
+    createReminderIn(m_currentConvId, title, startTimeMs, emoji, repeat);
+}
+
+void ZaloClient::createReminderIn(const QString& conv, const QString& title, qint64 startTimeMs, const QString& emoji, int repeat) {
+    if (!m_isLoggedIn || conv.isEmpty() || title.trimmed().isEmpty()) return;
     m_apiClient->session()->createReminder(conv, isGroupThread(conv), title.trimmed(), emoji, startTimeMs, repeat,
         [this, conv](bool ok, const QJsonValue&, const QString& error, int code) {
             if (!ok) { failNotice("Không thể tạo nhắc hẹn: ", "Couldn't create reminder: ", error, code); return; }
@@ -3062,6 +3067,10 @@ void ZaloClient::createReminder(const QString& title, qint64 startTimeMs, const 
 }
 
 void ZaloClient::remindMessage(const QString& msgId, const QString& preset) {
+    remindMessageIn(m_currentConvId, msgId, preset);
+}
+
+void ZaloClient::remindMessageIn(const QString& convId, const QString& msgId, const QString& preset) {
     const QDateTime now = QDateTime::currentDateTime();
     if (!m_isLoggedIn) return;
     if (!ReminderPresets::available(preset, now)) {
@@ -3072,7 +3081,7 @@ void ZaloClient::remindMessage(const QString& msgId, const QString& preset) {
     if (msg.value("messageType").toString() != QLatin1String("text")) return;
     const QString title = ReminderPresets::titleFrom(msg.value("text").toString());
     if (title.isEmpty()) return;
-    createReminder(title, ReminderPresets::startMs(preset, now), ReminderPresets::defaultEmoji(), 0);
+    createReminderIn(convId, title, ReminderPresets::startMs(preset, now), ReminderPresets::defaultEmoji(), 0);
 }
 
 bool ZaloClient::reminderPresetAvailable(const QString& preset) const {
@@ -3221,7 +3230,7 @@ QSet<QString> ZaloClient::ingestMiniProfiles(const QJsonValue& data) {
     return resolved;
 }
 
-void ZaloClient::queueUnknownSenders(int first, int last) {
+void ZaloClient::queueUnknownSenders(const QString& convId, int first, int last) {
     bool queued = false;
     QSet<QString> checked;
     auto maybeQueue = [&](const QString& uid) {
@@ -3233,7 +3242,7 @@ void ZaloClient::queueUnknownSenders(int first, int last) {
         m_pendingUserLookups.insert(uid);
         queued = true;
     };
-    const auto& thread = m_messageModel->threadOf(m_currentConvId);
+    const auto& thread = m_messageModel->threadOf(convId);
     for (int row = qMax(0, first); row <= last && row < thread.size(); ++row) {
         const auto& item = thread.at(row);
         maybeQueue(item.senderId);

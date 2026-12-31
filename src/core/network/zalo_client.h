@@ -42,6 +42,7 @@ Q_MOC_INCLUDE("models/message_search_model.h")
 Q_MOC_INCLUDE("models/search_history_model.h")
 Q_MOC_INCLUDE("models/poll_view.h")
 Q_MOC_INCLUDE("models/rich_composer.h")
+Q_MOC_INCLUDE("network/chat_window.h")
 Q_MOC_INCLUDE("network/bank_directory.h")
 Q_MOC_INCLUDE("network/broadcast.h")
 Q_MOC_INCLUDE("network/business_tools.h")
@@ -85,7 +86,7 @@ class FileStateView; class ChatController; class NotificationCenterModel;
 namespace Zalos::Core::Sync { class MobileHistorySync; }
 namespace Zalos::Core::Network {
 class ZaloApiClient; class GroupAdmin; class Broadcast; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
-class BusinessTools; class BankDirectory; class MessageTranslator; class UpdateController;
+class BusinessTools; class BankDirectory; class MessageTranslator; class UpdateController; class ChatWindow; class ChatWindows;
 class ZaloSession;
 struct DeepLink;
 struct ServiceHooks;
@@ -188,6 +189,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString pendingDeleteConversation READ pendingDeleteConversation NOTIFY pendingDeleteChanged FINAL)
     Q_PROPERTY(int pendingDeleteCount READ pendingDeleteCount NOTIFY pendingDeleteChanged FINAL)
     Q_PROPERTY(QString pendingRecallMessage READ pendingRecallMessage NOTIFY pendingRecallChanged FINAL)
+    Q_PROPERTY(QString pendingRecallConversation READ pendingRecallConversation NOTIFY pendingRecallChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Network::ChatWindows* chatWindows READ chatWindows CONSTANT FINAL)
     Q_PROPERTY(int composerUrgency READ composerUrgency WRITE setComposerUrgency NOTIFY composerUrgencyChanged FINAL)
     Q_PROPERTY(QVariantList gifResults READ gifResults NOTIFY gifResultsChanged FINAL)
     Q_PROPERTY(bool gifLoading READ gifLoading NOTIFY gifResultsChanged FINAL)
@@ -1009,7 +1012,7 @@ public:
     Q_INVOKABLE void saveMediaTo(const QString& url, const QString& destinationFileUrl);
     Q_INVOKABLE void savePhotoTo(const QString& url, const QString& destinationFileUrl);
     Q_INVOKABLE void saveAlbum(const QString& msgId);
-    Q_INVOKABLE void saveMediaBatch(const QVariantList& items);
+    Q_INVOKABLE void saveMediaBatch(const QVariantList& items, const QString& folder = QString());
     Q_INVOKABLE void copyImage(const QString& url);
     Q_INVOKABLE void openFileMessage(const QString& url, const QString& fileName);
     Q_INVOKABLE void downloadFileMessage(const QString& url, const QString& fileName);
@@ -1075,6 +1078,8 @@ public:
     Q_INVOKABLE void undoRecallMessage();
     Q_INVOKABLE void commitPendingRecall();
     QString pendingRecallMessage() const { return m_pendingRecallId; }
+    QString pendingRecallConversation() const { return m_pendingRecallConvId; }
+    ChatWindows* chatWindows() const { return m_chatWindows; }
     QString pendingDeleteConversation() const { return m_pendingDeleteItems.isEmpty() ? QString() : m_pendingDeleteItems.constFirst().id; }
     int pendingDeleteCount() const { return static_cast<int>(m_pendingDeleteItems.size()); }
     Q_INVOKABLE void hideConversation(const QString& id, bool hide);
@@ -1266,7 +1271,10 @@ private Q_SLOTS:
 
 private:
     friend class Views::NotificationCenterModel;
+    friend class Views::ChatController;
     friend class SendDelay;
+    friend class ChatWindow;
+    friend class ChatWindows;
 
     struct Profile {
         QString name;
@@ -1353,7 +1361,7 @@ private:
     void runMediaBatch(const std::shared_ptr<MediaBatch>& batch);
     void finishMediaBatch(const MediaBatch& batch);
     bool isOwnLocalFile(const QString& path, const QString& url) const;
-    void queueUnknownSenders(int first, int last);
+    void queueUnknownSenders(const QString& convId, int first, int last);
     void scheduleExpiry();
     void loadReadOnlyThreads();
     void saveReadOnlyThreads() const;
@@ -1458,6 +1466,36 @@ private:
                     const QJsonObject& quoted, const QJsonArray& styles = QJsonArray(),
                     const QVariantMap& quoteView = QVariantMap(), int urgency = -1, SendResult done = {});
     void sendTextChain(const QString& convId, bool isGroup, QVector<PendingText> queue, SendResult done = {});
+    bool sendComposedTo(const QString& convId, const QString& text, const QVariantList& mentions, const QVariantList& styles,
+                        QVariantMap* windowReply);
+    void sendCaptionedPhotoTo(const QString& convId, const QString& fileUrlOrPath, const QString& text, const QVariantList& mentions);
+    void sendPhotoAlbumTo(const QString& convId, const QStringList& fileUrls);
+    void sendStickerTo(const QString& convId, qint64 stickerId, qint64 cateId, int type);
+    void withGif(const QString& url, std::function<void(const QString&)> use);
+    void reactIn(const QString& convId, const QString& msgId, const QString& reactionKey);
+    void removeReactionIn(const QString& convId, const QString& msgId);
+    void recallIn(const QString& convId, const QString& msgId);
+    void deleteForMeIn(const QString& convId, const QString& msgId);
+    void deleteForEveryoneIn(const QString& convId, const QString& msgId);
+    void resendFailedTextIn(const QString& convId, const QString& localId, const QString& text);
+    void createReminderIn(const QString& convId, const QString& title, qint64 startTimeMs, const QString& emoji, int repeat);
+    void remindMessageIn(const QString& convId, const QString& msgId, const QString& preset);
+    bool canModerate(const QString& convId) const;
+    QVariantMap replyPreview(const QString& convId, const Models::MessageModel& model, const QString& msgId) const;
+    void storeDraft(const QString& convId, const QString& text, const Models::RichComposer& composer);
+    QVariantList draftMentions(const QString& convId) const;
+    void sendTypingTo(const QString& convId, qint64& lastSent);
+    void fetchLastOnlineOf(const QString& userId, std::function<void(qint64)> done);
+    QString statusTextOf(const QString& convId, bool isGroup, bool official, qint64 lastOnline) const;
+    bool isCloudThread(const QString& convId, const QString& name) const;
+    bool readClipboardFiles(std::function<bool(const QVariantList&)> deliver);
+    bool isOpenThread(const QString& convId) const;
+    bool isViewingThread(const QString& convId) const;
+    bool isWatchedThread(const QString& convId) const;
+    QStringList openThreads() const;
+    void setHistoryLoading(const QString& convId, bool loading);
+    bool isHistoryLoading(const QString& convId) const;
+    void loadOlderFor(const QString& convId);
     void sendPlainChain(const QString& convId, bool isGroup, QVector<Models::MessagePiece> parts,
                         std::function<void(bool, const QString&)> done);
     void sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
@@ -1798,6 +1836,7 @@ private:
     quint64 m_sidebarLookupGen{0};
     Models::RichComposer* m_composer{nullptr};
     Zalos::Core::Views::ChatController* m_chatController{nullptr};
+    ChatWindows* m_chatWindows{nullptr};
     bool m_showSyncPrompt{false};
     bool m_syncPromptDismissedThisSession{false};
     QString m_voiceTarget;

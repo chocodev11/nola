@@ -263,6 +263,7 @@ void ZaloClient::setSendKey(const QString& key) {
     if (m_sendKey == normalized) return;
     m_sendKey = normalized;
     m_composer->setCtrlEnterSends(m_sendKey == QLatin1String("ctrlEnter"));
+    m_chatWindows->applySendKey(m_sendKey == QLatin1String("ctrlEnter"));
     setPref(QStringLiteral("settings/sendKey"), m_sendKey, &ZaloClient::settingsChanged);
     emit composerSendHintChanged();
 }

@@ -588,6 +588,8 @@ set(ZALOS_APP_SOURCES
     src/core/platform/screenshot_annotations.cpp
     src/core/network/sticker_store.h
     src/core/network/sticker_store.cpp
+    src/core/network/chat_window.h
+    src/core/network/chat_window.cpp
     src/core/network/pin_board.h
     src/core/network/pin_board.cpp
     src/core/sync/mobile_history_sync.cpp
@@ -718,6 +720,11 @@ qt_add_qml_module(zalos_app
         src/qml/sidebar/ConversationRow.qml
         src/qml/auth/WelcomeArea.qml
         src/qml/chat/ChatArea.qml
+        src/qml/chat/ChatDeleteEveryoneDialog.qml
+        src/qml/chat/ChatPopComposer.qml
+        src/qml/chat/ChatPopMessages.qml
+        src/qml/chat/ChatPopWindow.qml
+        src/qml/chat/ChatUndoRecallBar.qml
         src/qml/chat/ChatBackgroundLayers.qml
         src/qml/chat/ChatDropArea.qml
         src/qml/chat/ChatJumpButtons.qml
@@ -1294,6 +1301,7 @@ if(BUILD_TESTING)
         tests/test_system_chat_composer.cpp
         tests/test_system_chat_controller.cpp
         tests/test_system_chat_reactions.cpp
+        tests/test_system_chat_window.cpp
         tests/test_system_social.cpp
         tests/test_system_data.cpp
         tests/test_system_call.cpp

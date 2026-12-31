@@ -13,6 +13,8 @@ ColumnLayout {
     property string senderAvatar
     property string senderName
     property string text
+    property ChatWindow chatWindow: null
+    readonly property bool groupChat: locCard.chatWindow ? locCard.chatWindow.isGroup : ZaloClient.currentConversationIsGroup
     signal mapPickerRequested(Item anchor, real lat, real lng, string label, string fallbackHref)
     spacing: 8
     readonly property bool hasCoords: locCard.extra.hasCoords
@@ -27,11 +29,13 @@ ColumnLayout {
     readonly property string markerAvatar: (locCard.senderAvatar !== "")
                                            ? locCard.senderAvatar
                                            : (locCard.mine ? ZaloClient.currentUserAvatar
-                                                          : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationAvatar))
+                                                          : (locCard.groupChat ? ""
+                                                             : (locCard.chatWindow ? locCard.chatWindow.avatar : ZaloClient.currentConversationAvatar)))
     readonly property string markerName: (locCard.senderName !== "")
                                          ? locCard.senderName
                                          : (locCard.mine ? ZaloClient.currentUserName
-                                                        : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationName))
+                                                        : (locCard.groupChat ? ""
+                                                           : (locCard.chatWindow ? locCard.chatWindow.name : ZaloClient.currentConversationName)))
     function osmTileXf(lon: real): real {
         return (lon + 180.0) / 360.0 * 32768.0;
     }

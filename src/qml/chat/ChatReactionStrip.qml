@@ -6,6 +6,7 @@ import Zalos
 RowLayout {
     id: reactionStrip
     required property string msgId
+    property ChatWindow chatWindow: null
     signal picked()
 
     Layout.fillWidth: true
@@ -63,7 +64,11 @@ RowLayout {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: { ZaloClient.reactToMessage(reactionStrip.msgId, reactView.key); reactionStrip.picked(); }
+                onClicked: {
+                    if (reactionStrip.chatWindow) reactionStrip.chatWindow.react(reactionStrip.msgId, reactView.key);
+                    else ZaloClient.reactToMessage(reactionStrip.msgId, reactView.key);
+                    reactionStrip.picked();
+                }
             }
         }
     }

@@ -117,6 +117,7 @@ QString escapedHtml(const QString& text) {
 }
 
 void MessageModel::refreshSenders() {
+    forward({}, [](MessageModel& mirror) { mirror.refreshSenders(); });
     if (m_items.isEmpty()) return;
     emit dataChanged(index(0), index(int(m_items.size()) - 1), {SenderNameRole, SenderAvatarRole, SeenAvatarsRole});
 }
@@ -127,6 +128,7 @@ void MessageModel::refreshUnreadReactions() {
 }
 
 void MessageModel::setEnglish(bool english) {
+    forward({}, [&](MessageModel& mirror) { mirror.setEnglish(english); });
     if (m_english == english) return;
     m_english = english;
     if (m_items.isEmpty()) return;
@@ -134,6 +136,7 @@ void MessageModel::setEnglish(bool english) {
 }
 
 void MessageModel::refreshMediaTooLarge(const QString& url) {
+    forward({}, [&](MessageModel& mirror) { mirror.refreshMediaTooLarge(url); });
     if (url.isEmpty()) return;
     for (int row = 0; row < m_items.size(); ++row) {
         if (m_items.at(row).mediaUrl == url) emit dataChanged(index(row), index(row), {MediaTooLargeRole});
@@ -400,6 +403,7 @@ void MessageModel::invalidateRichText(const QString& msgId) {
 }
 
 void MessageModel::clearRichTextCache() {
+    forward({}, [](MessageModel& mirror) { mirror.clearRichTextCache(); });
     m_richTextLru.clear();
 }
 
@@ -545,6 +549,7 @@ int MessageModel::activeRowOf(const QString& msgId) const {
 
 void MessageModel::mergeMessages(const QString& convId, const QVector<MessageItem>& items) {
     if (items.isEmpty()) return;
+    forward(convId, [&](MessageModel& mirror) { mirror.mergeMessages(convId, items); });
     const bool hasPoll = std::any_of(items.cbegin(), items.cend(),
                                      [](const MessageItem& m) { return m.messageType == QLatin1String("poll"); });
     const auto pollCards = qScopeGuard([this, hasPoll, &convId]() {
@@ -994,6 +999,7 @@ int MessageModel::unreadMarkerRow() const {
 }
 
 void MessageModel::confirmMessage(const QString& convId, const QString& localId, const QString& serverId) {
+    forward(convId, [&](MessageModel& mirror) { mirror.confirmMessage(convId, localId, serverId); });
     const bool active = m_currentConvId == convId;
     const bool alreadyPresent = active
         ? m_activeRowById.contains(serverId)
@@ -1021,6 +1027,7 @@ void MessageModel::confirmMessage(const QString& convId, const QString& localId,
 }
 
 void MessageModel::removeMessage(const QString& convId, const QString& msgId) {
+    forward(convId, [&](MessageModel& mirror) { mirror.removeMessage(convId, msgId); });
     if (m_currentConvId != convId) {
         auto it = m_store.find(convId);
         if (it != m_store.end()) {
@@ -1062,14 +1069,12 @@ void MessageModel::removeMessage(const QString& convId, const QString& msgId) {
     }
 }
 
-namespace {
 template <typename Fn>
-void updateItem(QHash<QString, QVector<MessageItem>>& store, QVector<MessageItem>& visible,
-                const StringMap<int>& activeRowById, const QString& currentConv,
-                const QString& convId, const QString& msgId, Fn fn, MessageModel* model, const QList<int>& roles) {
-    if (currentConv != convId) {
-        auto it = store.find(convId);
-        if (it == store.end()) return;
+void MessageModel::updateItem(const QString& convId, const QString& msgId, Fn fn, const QList<int>& roles) {
+    forward(convId, [&](MessageModel& mirror) { mirror.updateItem(convId, msgId, fn, roles); });
+    if (m_currentConvId != convId) {
+        auto it = m_store.find(convId);
+        if (it == m_store.end()) return;
         for (auto& m : *it) {
             if (m.id == msgId) {
                 fn(m);
@@ -1079,30 +1084,27 @@ void updateItem(QHash<QString, QVector<MessageItem>>& store, QVector<MessageItem
         }
         return;
     }
-    const int row = denseValue(activeRowById, msgId, -1);
-    if (row >= 0 && row < visible.size()) {
-        fn(visible[row]);
-        visible[row].invalidateDerived();
-        if (roles.contains(MessageModel::TextRole) || roles.contains(MessageModel::MessageTypeRole)
-            || roles.contains(MessageModel::MediaUrlRole) || roles.contains(MessageModel::HrefRole)
-            || roles.contains(MessageModel::IsRecalledRole) || roles.contains(MessageModel::ExtraRole))
-            model->invalidateRichText(visible.at(row).id);
-        model->resetRunStarts(row);
-        emit model->dataChanged(model->index(row), model->index(row), roles);
-        if (roles.contains(MessageModel::TextRole) || roles.contains(MessageModel::MessageTypeRole)
-            || roles.contains(MessageModel::MediaUrlRole) || roles.contains(MessageModel::IsRecalledRole))
-            model->refreshRunsAround(row);
+    const int row = denseValue(m_activeRowById, msgId, -1);
+    if (row >= 0 && row < m_items.size()) {
+        fn(m_items[row]);
+        m_items[row].invalidateDerived();
+        if (roles.contains(TextRole) || roles.contains(MessageTypeRole) || roles.contains(MediaUrlRole)
+            || roles.contains(HrefRole) || roles.contains(IsRecalledRole) || roles.contains(ExtraRole))
+            invalidateRichText(m_items.at(row).id);
+        resetRunStarts(row);
+        emit dataChanged(index(row), index(row), roles);
+        if (roles.contains(TextRole) || roles.contains(MessageTypeRole) || roles.contains(MediaUrlRole)
+            || roles.contains(IsRecalledRole))
+            refreshRunsAround(row);
     }
-}
 }
 
 void MessageModel::setReaction(const QString& convId, const QString& msgId, const QString& summary) {
-    updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId,
-               [&](MessageItem& m) { m.reaction = summary; }, this, {ReactionRole});
+    updateItem(convId, msgId, [&](MessageItem& m) { m.reaction = summary; }, {ReactionRole});
 }
 
 void MessageModel::markRecalled(const QString& convId, const QString& msgId, const QString& placeholder, const QString& kind) {
-    updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
+    updateItem(convId, msgId, [&](MessageItem& m) {
         m.isRecalled = true;
         m.text = placeholder;
         m.extra.remove(QStringLiteral("styles"));
@@ -1111,53 +1113,52 @@ void MessageModel::markRecalled(const QString& convId, const QString& msgId, con
         m.mediaUrl.clear();
         m.href.clear();
         m.reaction.clear();
-    }, this, {IsRecalledRole, TextRole, DisplayTextRole, RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole,
-              MessageTypeRole, MediaUrlRole, HrefRole, ExtraRole, ReactionRole,
-              CanReactRole, CanReplyRole, CanForwardRole, HasMenuRole,
-              RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
+    }, {IsRecalledRole, TextRole, DisplayTextRole, RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole,
+        MessageTypeRole, MediaUrlRole, HrefRole, ExtraRole, ReactionRole,
+        CanReactRole, CanReplyRole, CanForwardRole, HasMenuRole,
+        RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
 }
 
 void MessageModel::setMedia(const QString& convId, const QString& msgId, const QString& mediaUrl) {
-    updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId,
-               [&](MessageItem& m) { m.mediaUrl = mediaUrl; }, this, {MediaUrlRole});
+    updateItem(convId, msgId, [&](MessageItem& m) { m.mediaUrl = mediaUrl; }, {MediaUrlRole});
 }
 
 void MessageModel::setAttachment(const QString& convId, const QString& msgId, const QString& mediaUrl, const QString& href,
                                  qint64 fileSize) {
-    updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
+    updateItem(convId, msgId, [&](MessageItem& m) {
         if (!mediaUrl.isEmpty()) m.mediaUrl = mediaUrl;
         if (!href.isEmpty()) {
             m.href = href;
             if (m.extra.contains(QStringLiteral("animatedUrl"))) m.extra.insert(QStringLiteral("animatedUrl"), href);
         }
         if (fileSize > 0) m.fileSize = fileSize;
-    }, this, {MediaUrlRole, HrefRole, FileSizeRole, ExtraRole, MediaRunRole,
-              RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
+    }, {MediaUrlRole, HrefRole, FileSizeRole, ExtraRole, MediaRunRole,
+        RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
 }
 
 void MessageModel::setSticker(const QString& convId, const QString& msgId, const QVariantMap& info) {
-    updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
+    updateItem(convId, msgId, [&](MessageItem& m) {
         m.mediaUrl = info.value("url").toString();
         m.extra.insert("sticker", info);
-    }, this, {MediaUrlRole, ExtraRole});
+    }, {MediaUrlRole, ExtraRole});
 }
 
 void MessageModel::setMessageExtra(const QString& convId, const QString& msgId, const QString& text, const QVariantMap& extra) {
-    updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
+    updateItem(convId, msgId, [&](MessageItem& m) {
         if (!text.isEmpty()) m.text = text;
         for (auto it = extra.cbegin(); it != extra.cend(); ++it) {
             m.extra.insert(it.key(), it.value());
         }
-    }, this, {TextRole, RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole, ExtraRole,
-              RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
+    }, {TextRole, RichTextRole, HasRichMarkupRole, JumboEmojiSizeRole, ExtraRole,
+        RowKindRole, CardKindRole, LayoutFlagsRole, LinkifiedTextRole, LinkifiedDescRole});
 }
 
 void MessageModel::setStatus(const QString& convId, const QString& msgId, const QString& status) {
-    updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId,
-               [&](MessageItem& m) { m.status = status; }, this, {StatusRole});
+    updateItem(convId, msgId, [&](MessageItem& m) { m.status = status; }, {StatusRole});
 }
 
 void MessageModel::setSender(const QString& convId, const QString& msgId, const QString& senderId) {
+    forward(convId, [&](MessageModel& mirror) { mirror.setSender(convId, msgId, senderId); });
     auto apply = [&](MessageItem& m) {
         m.senderId = senderId;
         m.senderName.clear();
@@ -1192,12 +1193,12 @@ void MessageModel::markSeenUpTo(const QString& convId, const QString& msgId) {
 
 void MessageModel::recordGroupSeen(const QString& convId, const QString& msgId, const QString& userId) {
     if (userId.isEmpty()) return;
-    updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
+    updateItem(convId, msgId, [&](MessageItem& m) {
         if (!m.seenUids.contains(userId)) {
             m.seenUids.append(userId);
             m.status = QStringLiteral("seen");
         }
-    }, this, {SeenUidsRole, SeenAvatarsRole, StatusRole});
+    }, {SeenUidsRole, SeenAvatarsRole, StatusRole});
 }
 
 void MessageModel::markDeliveredUpTo(const QString& convId, const QString& msgId) {
@@ -1205,6 +1206,7 @@ void MessageModel::markDeliveredUpTo(const QString& convId, const QString& msgId
 }
 
 void MessageModel::markOwnUpTo(const QString& convId, const QString& msgId, const QString& status) {
+    forward(convId, [&](MessageModel& mirror) { mirror.markOwnUpTo(convId, msgId, status); });
     const bool active = !convId.isEmpty() && convId == m_currentConvId;
     if (!active && !m_store.contains(convId)) return;
     QVector<MessageItem>& thread = threadFor(convId);
@@ -1348,6 +1350,7 @@ void MessageModel::removeMessagesUpTo(const QString& convId, const QString& last
     bool ok = false;
     const qulonglong last = lastMsgId.toULongLong(&ok);
     if (!ok) return;
+    forward(convId, [&](MessageModel& mirror) { mirror.removeMessagesUpTo(convId, lastMsgId); });
     auto older = [last](const MessageItem& m) {
         bool numeric = false;
         const qulonglong id = m.id.toULongLong(&numeric);
@@ -1393,6 +1396,7 @@ void MessageModel::removeMessagesUpTo(const QString& convId, const QString& last
 }
 
 void MessageModel::clearThread(const QString& convId) {
+    forward(convId, [&](MessageModel& mirror) { mirror.clearThread(convId); });
     m_store.remove(convId);
     if (m_currentConvId != convId) return;
     beginResetModel();
@@ -1415,6 +1419,7 @@ void MessageModel::trimThreadWindow(const QString& convId, int maxItems) {
 }
 
 void MessageModel::clearAll() {
+    forward({}, [](MessageModel& mirror) { mirror.clearAll(); });
     beginResetModel();
     resetRunStarts(0);
     m_items.clear();
@@ -1449,12 +1454,25 @@ void MessageModel::loadConversation(const QString& conversationId) {
     endResetModel();
 }
 
+void MessageModel::addMirror(MessageModel* mirror, const QString& convId) {
+    mirror->m_senderResolver = m_senderResolver;
+    mirror->m_avatarResolver = m_avatarResolver;
+    mirror->m_english = m_english;
+    mirror->m_uiScale = m_uiScale;
+    mirror->m_sharedOrigins = m_sharedOrigins;
+    mirror->m_store.insert(convId, threadOf(convId));
+    mirror->loadConversation(convId);
+    m_mirrors.append(mirror);
+    connect(mirror, &QObject::destroyed, this, [this, mirror]() { m_mirrors.removeOne(mirror); });
+}
+
 QString MessageModel::messageIdAt(int row) const {
     return data(index(row, 0), IdRole).toString();
 }
 
 void MessageModel::setSharedOrigin(const QString& msgId, const QVariantMap& origin) {
     if (msgId.isEmpty()) return;
+    forward({}, [&](MessageModel& mirror) { mirror.setSharedOrigin(msgId, origin); });
     if (origin.isEmpty()) m_sharedOrigins.remove(msgId);
     else m_sharedOrigins.insert(msgId, origin);
     m_derivedLru.remove(msgId);
@@ -1951,6 +1969,7 @@ int MessageModel::jumboEmojiSizeFor(const QString& text, qreal uiScale) {
 }
 
 void MessageModel::setUiScale(qreal scale) {
+    forward({}, [&](MessageModel& mirror) { mirror.setUiScale(scale); });
     const qreal clamped = qBound(0.6, scale, 2.4);
     if (qAbs(clamped - m_uiScale) < 0.001) return;
     m_uiScale = clamped;
@@ -2253,6 +2272,7 @@ void MessageModel::refreshPollCards(const QString& convId) {
 
 void MessageModel::setPollData(qint64 pollId, const QVariantMap& data, const QString& convId) {
     if (pollId <= 0) return;
+    forward(convId, [&](MessageModel& mirror) { mirror.setPollData(pollId, data, convId); });
     auto matches = [pollId](const MessageItem& item) {
         return item.messageType == QLatin1String("poll") && item.pollData.value("poll_id").toLongLong() == pollId;
     };

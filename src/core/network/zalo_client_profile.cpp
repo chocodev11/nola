@@ -991,6 +991,17 @@ QVariantList ZaloClient::takePendingDraftAttachments() {
 }
 
 bool ZaloClient::pasteClipboardToDraft() {
+    return readClipboardFiles([this, convId = m_currentConvId](const QVariantList& items) {
+        if (m_currentConvId != convId) {
+            emit notice(L("Đã hủy dán ảnh vì bạn đã chuyển cuộc trò chuyện", "Paste cancelled because you switched conversations"));
+            return false;
+        }
+        emit clipboardAttachmentsReady(items);
+        return true;
+    });
+}
+
+bool ZaloClient::readClipboardFiles(std::function<bool(const QVariantList&)> deliver) {
     QClipboard* clip = QGuiApplication::clipboard();
     if (!clip) return false;
     const QMimeData* mime = clip->mimeData();
@@ -1005,8 +1016,7 @@ bool ZaloClient::pasteClipboardToDraft() {
                                          .arg(QDateTime::currentMSecsSinceEpoch())
                                          .arg(++m_localSeq);
             QPointer<ZaloClient> self(this);
-            const QString convId = m_currentConvId;
-            QThreadPool::globalInstance()->start([self, img, tempPath, convId]() {
+            QThreadPool::globalInstance()->start([self, img, tempPath, deliver]() {
                 const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
                 if (!img.save(tempPath, "PNG")) return;
                 QObject* app = QCoreApplication::instance();
@@ -1014,14 +1024,8 @@ bool ZaloClient::pasteClipboardToDraft() {
                     QFile::remove(tempPath);
                     return;
                 }
-                QMetaObject::invokeMethod(app, [self, tempPath, convId]() {
-                    if (!self || self->m_currentConvId != convId) {
-                        QFile::remove(tempPath);
-                        if (self) emit self->notice(self->L("Đã hủy dán ảnh vì bạn đã chuyển cuộc trò chuyện",
-                                                            "Paste cancelled because you switched conversations"));
-                        return;
-                    }
-                    emit self->clipboardAttachmentsReady({self->fileInfoForUrl(tempPath)});
+                QMetaObject::invokeMethod(app, [self, tempPath, deliver]() {
+                    if (!self || !deliver({self->fileInfoForUrl(tempPath)})) QFile::remove(tempPath);
                 }, Qt::QueuedConnection);
             });
             return true;
@@ -1036,7 +1040,7 @@ bool ZaloClient::pasteClipboardToDraft() {
             list.append(fileInfoForUrl(path));
         }
         if (!list.isEmpty()) {
-            emit clipboardAttachmentsReady(list);
+            deliver(list);
             return true;
         }
     }
@@ -1269,8 +1273,10 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     QVariantMap shareOrigin;
     if (share) {
         const bool ownerIsMe = item.value("isMine").toBool();
-        shareOrigin = QVariantMap{{QStringLiteral("sharedConvId"), m_currentConvId},
-                                  {QStringLiteral("sharedConvName"), m_currentConvName},
+        const QString from = threadOfMessage(msgId);
+        const QString fromName = from == m_currentConvId ? m_currentConvName : m_conversationModel->conversation(from).name;
+        shareOrigin = QVariantMap{{QStringLiteral("sharedConvId"), from},
+                                  {QStringLiteral("sharedConvName"), fromName},
                                   {QStringLiteral("sharedMsgId"), msgId},
                                   {QStringLiteral("sharedName"), ownerIsMe ? m_userName : item.value("senderName").toString()},
                                   {QStringLiteral("sharedAvatar"), ownerIsMe ? m_userAvatar : item.value("senderAvatar").toString()}};
@@ -1519,7 +1525,7 @@ void ZaloClient::trimMessageCaches() {
     QStringList removeIds;
     removeIds.reserve(m_rawMessages.size() - target);
     for (auto it = m_rawMessages.constBegin(); it != m_rawMessages.constEnd(); ++it) {
-        if (m_messageThread.value(it.key()) != m_currentConvId) {
+        if (!isOpenThread(m_messageThread.value(it.key()))) {
             removeIds.append(it.key());
             if (m_rawMessages.size() - removeIds.size() <= target) break;
         }

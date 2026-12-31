@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Recent searches:** click the search box to see the people, groups and words you looked for last. Remove one, or clear them all. They stay on this computer, one list per account, and hidden chats and their PIN are never kept.
+- **Chats in their own windows:** right-click a conversation and choose **Open in a separate window**, or use the button above the chat, to keep several chats open side by side. Each window sends, replies and reacts in its own chat only, and they hide while the app is locked.
 
 ### Changed
 

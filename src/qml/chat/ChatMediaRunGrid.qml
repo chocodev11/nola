@@ -10,6 +10,7 @@ Item {
     required property real listWidth
     required property bool bubbleRight
     required property bool inViewport
+    property ChatWindow chatWindow: null
 
     signal menuRequested(Item item, var info, real mx, real my)
     signal viewerRequested(string msgId)
@@ -112,8 +113,12 @@ Item {
                     if (mouse.button === Qt.RightButton) {
                         runItem.menuRequested(tile, tile.media.menuInfo, mouse.x, mouse.y);
                     } else if (tile.sticker) {
-                        if (tileSticker.status === Image.Ready)
+                        if (tileSticker.status !== Image.Ready) return;
+                        if (runItem.chatWindow) {
+                            ImageViewerState.showIn(runItem.chatWindow.conversationId, runItem.chatWindow.name, tile.media.viewerItems, 0);
+                        } else {
                             ImageViewerState.show(tile.media.viewerItems, 0);
+                        }
                     } else if (tileImage.status === Image.Error
                                && !ZaloClient.isMediaTooLarge(tile.mediaUrl)) {
                         tileImage.retry();

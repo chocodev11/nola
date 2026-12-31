@@ -381,7 +381,7 @@ void ZaloClient::saveAlbum(const QString& msgId) {
     saveMediaBatch(items);
 }
 
-void ZaloClient::saveMediaBatch(const QVariantList& items) {
+void ZaloClient::saveMediaBatch(const QVariantList& items, const QString& folder) {
     auto batch = std::make_shared<MediaBatch>();
     for (const QVariant& entry : items) {
         const QVariantMap map = entry.toMap();
@@ -396,7 +396,7 @@ void ZaloClient::saveMediaBatch(const QVariantList& items) {
         emit notice(L("Đang lưu ảnh, vui lòng chờ...", "Pictures are still being saved..."));
         return;
     }
-    QString label = FileNamePolicy::sanitize(Models::leftWhole(m_currentConvName, 60));
+    QString label = FileNamePolicy::sanitize(Models::leftWhole(folder.isEmpty() ? m_currentConvName : folder, 60));
     while (label.startsWith(QLatin1Char('.'))) label.remove(0, 1);
     if (label.isEmpty()) label = QStringLiteral("Zalo");
     const QString root = downloadDirectory();

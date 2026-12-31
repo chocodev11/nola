@@ -7,6 +7,7 @@ Flickable {
     id: pendingSends
     objectName: "pendingSends"
     signal undoRequested(int batchId)
+    property string conversationId: ZaloClient.currentConversationId
 
     implicitHeight: Math.min(pendingCol.implicitHeight, Theme.dp(220))
     contentWidth: width
@@ -33,7 +34,7 @@ Flickable {
                 required property int secondsLeft
                 required property bool waiting
 
-                visible: pendingRow.convId === ZaloClient.currentConversationId
+                visible: pendingRow.convId === pendingSends.conversationId
                 Layout.alignment: Qt.AlignRight
                 Layout.rightMargin: Theme.dp(16)
                 Layout.topMargin: Theme.dp(4)

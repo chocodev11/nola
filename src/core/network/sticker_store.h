@@ -68,6 +68,7 @@ public:
     Q_INVOKABLE void selectCategory(int cateId);
     Q_INVOKABLE void search(const QString& keyword);
     Q_INVOKABLE void send(const QVariantMap& sticker);
+    void keepRecent(const QVariantMap& sticker);
     Q_INVOKABLE void loadBirthdayStickers();
     Q_INVOKABLE void loadHelloStickers();
     Q_INVOKABLE bool isPersonalCategory(int cateId) const;

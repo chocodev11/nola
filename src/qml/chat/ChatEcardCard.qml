@@ -13,6 +13,7 @@ ZSurface {
     required property string text
     required property string linkifiedDesc
     required property real listWidth
+    property ChatWindow chatWindow: null
     readonly property bool suggest: ecardCard.extra.suggestStickers
     readonly property var stickers: ecardCard.extra.stickers
     readonly property int stickerCount: ecardCard.extra.stickerCount
@@ -101,7 +102,11 @@ ZSurface {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: ZaloClient.sendStickerItem(ecardSticker.modelData.numericId, ecardSticker.modelData.cateId, ecardSticker.modelData.type)
+                    onClicked: {
+                        const sticker = ecardSticker.modelData;
+                        if (ecardCard.chatWindow) ecardCard.chatWindow.sendStickerItem(sticker.numericId, sticker.cateId, sticker.type);
+                        else ZaloClient.sendStickerItem(sticker.numericId, sticker.cateId, sticker.type);
+                    }
                 }
             }
         }

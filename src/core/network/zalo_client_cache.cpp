@@ -319,9 +319,9 @@ void ZaloClient::refreshPhoneImportedThreads() {
     const QSet<QString> threads = std::exchange(m_phoneImportedResident, {});
     for (const QString& thread : threads) {
         m_cacheMerged.remove(thread);
-        if (thread != m_currentConvId) continue;
+        if (!isOpenThread(thread)) continue;
         mergeCachedThreadAsync(thread);
-        m_messageModel->loadConversation(thread);
+        if (thread == m_currentConvId) m_messageModel->loadConversation(thread);
     }
 }
 
@@ -438,11 +438,10 @@ void ZaloClient::mergeCachedThreadAsync(const QString& convId, std::function<voi
     QVector<std::function<void()>> waiters;
     if (done) waiters.append(std::move(done));
     m_cacheMergeWaiters.insert(convId, std::move(waiters));
-    const bool ownsLoading = convId == m_currentConvId && convId == m_messageModel->currentConversationId() && !m_loadingHistory;
-    if (ownsLoading) {
-        m_loadingHistory = true;
-        emit historyLoadingChanged();
-    }
+    const bool shown = convId == m_currentConvId ? convId == m_messageModel->currentConversationId()
+                                                 : m_chatWindows->isOpen(convId);
+    const bool ownsLoading = shown && !isHistoryLoading(convId);
+    if (ownsLoading) setHistoryLoading(convId, true);
     QPointer<ZaloClient> guard(this);
     QThreadPool::globalInstance()->start([guard, this, dbPath, convId, gen, seq, ownsLoading]() {
         const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
@@ -459,10 +458,7 @@ void ZaloClient::mergeCachedThreadAsync(const QString& convId, std::function<voi
                 if (latest && gen == m_logoutGen && cacheUsable() && m_cacheMerged.contains(convId)) {
                     applyCachedFirstPage(convId, std::move(page.rows), page.raws);
                 }
-                if (ownsLoading && gen == m_logoutGen && convId == m_currentConvId && m_loadingHistory) {
-                    m_loadingHistory = false;
-                    emit historyLoadingChanged();
-                }
+                if (ownsLoading && gen == m_logoutGen) setHistoryLoading(convId, false);
                 if (gen != m_logoutGen) return;
                 const QVector<std::function<void()>> waiters = m_cacheMergeWaiters.take(convId);
                 for (const auto& waiter : waiters) waiter();
@@ -484,10 +480,7 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
     const quint64 gen = m_logoutGen;
     const quint64 seq = ++m_cachePagingSeq;
     m_cachePagingInFlight.insert(convId, {gen, seq});
-    if (convId == m_currentConvId && !m_loadingHistory) {
-        m_loadingHistory = true;
-        emit historyLoadingChanged();
-    }
+    setHistoryLoading(convId, true);
     QPointer<ZaloClient> guard(this);
     QThreadPool::globalInstance()->start([guard, this, dbPath, convId, floor, gen, seq]() {
         const Zalos::Core::Platform::ThreadHeapRelease heapRelease;
@@ -503,10 +496,7 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
                     m_cachePagingInFlight.remove(convId);
                 }
                 if (gen != m_logoutGen || !cacheUsable() || !m_cacheMerged.contains(convId)) {
-                    if (convId == m_currentConvId && m_loadingHistory) {
-                        m_loadingHistory = false;
-                        emit historyLoadingChanged();
-                    }
+                    setHistoryLoading(convId, false);
                     return;
                 }
                 const int before = m_messageModel->threadSize(convId);
@@ -522,10 +512,7 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
                     m_cacheFloor.insert(convId, floor);
                 }
                 if (needMore && loadOlderFromCache(convId)) return;
-                if (convId == m_currentConvId && m_loadingHistory) {
-                    m_loadingHistory = false;
-                    emit historyLoadingChanged();
-                }
+                setHistoryLoading(convId, false);
             },
             Qt::QueuedConnection);
     });
@@ -589,7 +576,8 @@ void ZaloClient::flushReactionProbes() {
 void ZaloClient::pruneReactionCache() {
     if (!cacheUsable()) return;
     for (auto it = m_reactions.begin(); it != m_reactions.end();) {
-        if (m_currentConvId.isEmpty() || m_messageThread.value(it.key()) != m_currentConvId) {
+        const QString thread = m_messageThread.value(it.key());
+        if (thread.isEmpty() || !isOpenThread(thread)) {
             it = m_reactions.erase(it);
         } else {
             ++it;
@@ -687,7 +675,7 @@ bool ZaloClient::cacheUsable() const {
 }
 
 bool ZaloClient::isThreadResident(const QString& convId) const {
-    return convId == m_currentConvId || m_cacheMerged.contains(convId) || m_messageModel->threadSize(convId) > 0;
+    return isOpenThread(convId) || m_cacheMerged.contains(convId) || m_messageModel->threadSize(convId) > 0;
 }
 
 void ZaloClient::touchResidentThread(const QString& convId) {
@@ -702,7 +690,7 @@ void ZaloClient::evictColdThreads(int maxResident) {
     constexpr int kInactiveThreadWindow = 100;
     constexpr int kMinResidentThreads = 1;
     for (const QString& t : m_residentThreads) {
-        if (t != m_currentConvId && !m_messageModel->hasLocalEcho(t)) {
+        if (!isOpenThread(t) && !m_messageModel->hasLocalEcho(t)) {
             m_messageModel->trimThreadWindow(t, kInactiveThreadWindow);
         }
     }
@@ -717,7 +705,7 @@ void ZaloClient::evictColdThreads(int maxResident) {
     };
     for (int i = 0; i < m_residentThreads.size() && stillOver(); ++i) {
         const QString t = m_residentThreads.at(i);
-        if (t == m_currentConvId || m_messageModel->hasLocalEcho(t)) continue;
+        if (isOpenThread(t) || m_messageModel->hasLocalEcho(t)) continue;
         evicted.insert(t);
         residentMessages -= m_messageModel->threadSize(t);
     }

@@ -844,7 +844,8 @@ struct VariantRowModelForeign {
 struct RichComposerForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Models::RichComposer)
-    QML_ANONYMOUS
+    QML_NAMED_ELEMENT(RichComposer)
+    QML_UNCREATABLE("Read it from ZaloClient.composer")
 };
 
 struct ChatControllerForeign {

@@ -38,6 +38,7 @@
 #include "core/helper_main.h"
 
 #include "core/network/zalo_client.h"
+#include "core/network/chat_window.h"
 #include "core/network/update_controller.h"
 #include "core/call/call_bridge.h"
 #include "core/platform/storage_manager.h"
@@ -882,7 +883,7 @@ void setupWindowLifecycle(QQuickWindow* window, QQmlApplicationEngine& engine, Z
     bgTrimTimer->setSingleShot(true);
     bgTrimTimer->setInterval(15000);
     QObject::connect(bgTrimTimer, &QTimer::timeout, window, [window, &engine, zaloClient, isWindowInactive]() {
-        if (!isWindowInactive() || callInProgress(zaloClient)) return;
+        if (!isWindowInactive() || callInProgress(zaloClient) || zaloClient->chatWindows()->anyShown()) return;
         zaloClient->trimMemoryForBackground();
         Zalos::Core::Platform::IconImageProvider::clearCaches();
         QPixmapCache::clear();
@@ -1225,9 +1226,7 @@ int main(int argc, char* argv[]) {
     QObject::connect(&wheelZoom, &Zalos::Core::Platform::WheelZoom::zoomStep, zaloClient,
                      &Zalos::Core::Network::ZaloClient::interfaceZoomRequested);
 
-    for (QObject* obj : engine.rootObjects()) {
-        auto* window = qobject_cast<QQuickWindow*>(obj);
-        if (!window) continue;
+    const auto installWindowSupport = [&](QQuickWindow* window) {
         window->installEventFilter(&wheelBoost);
         window->installEventFilter(&middleAutoScroll);
         window->installEventFilter(&inputActivity);
@@ -1236,8 +1235,14 @@ int main(int argc, char* argv[]) {
 #ifdef Q_OS_WIN
         if (zaloClient->customWindowFrameActive()) Zalos::Core::Platform::WindowFrame::attachNativeFrame(window);
 #endif
+    };
+    for (QObject* obj : engine.rootObjects()) {
+        auto* window = qobject_cast<QQuickWindow*>(obj);
+        if (!window) continue;
+        installWindowSupport(window);
         setupWindowLifecycle(window, engine, zaloClient, renderProfile, startupClock, performRestart);
     }
+    QObject::connect(zaloClient->chatWindows(), &Zalos::Core::Network::ChatWindows::windowAttached, &app, installWindowSupport);
     installIdleHeapDecay(zaloClient);
     wireAccounts(accounts, zaloClient, trayController, textUtils, launchEnvironment);
     if (start.openOthers && !diagnosticRun) {

@@ -12,6 +12,7 @@ ZDialog {
     required property real areaWidth
     required property real areaHeight
     signal tabSelected(string emoji)
+    property ChatWindow chatWindow: null
 
     focus: true
     anchors.centerIn: parent
@@ -24,9 +25,12 @@ ZDialog {
     title: I18n.t("Cảm xúc", "Reactions")
 
     Connections {
-        target: ZaloClient.messageModel
+        target: reactionPopup.chatWindow ? reactionPopup.chatWindow.messageModel : ZaloClient.messageModel
         enabled: reactionPopup.opened
-        function onDataChanged(): void { ZaloClient.reactionDetailView(reactionPopup.messageId); }
+        function onDataChanged(): void {
+            if (reactionPopup.chatWindow) reactionPopup.chatWindow.reactionDetailView(reactionPopup.messageId);
+            else ZaloClient.reactionDetailView(reactionPopup.messageId);
+        }
     }
 
     Flow {
@@ -110,7 +114,10 @@ ZDialog {
                     visible: personRow.modelData.isMe
                     variant: "secondary"
                     text: I18n.t("Gỡ", "Remove")
-                    onClicked: ZaloClient.removeMyReaction(reactionPopup.messageId)
+                    onClicked: {
+                        if (reactionPopup.chatWindow) reactionPopup.chatWindow.removeMyReaction(reactionPopup.messageId);
+                        else ZaloClient.removeMyReaction(reactionPopup.messageId);
+                    }
                 }
                 ZText {
                     text: reactionPopup.tab !== ""

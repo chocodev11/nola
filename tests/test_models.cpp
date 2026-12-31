@@ -231,6 +231,41 @@ private slots:
         }
     }
 
+    void testMirrorFollowsOneConversation() {
+        MessageModel main;
+        const QString conv = QStringLiteral("t");
+        const QString other = QStringLiteral("o");
+        const qint64 base = runBaseMs();
+        main.loadConversation(other);
+        main.mergeMessages(other, {peerMessage(QStringLiteral("901"), base)});
+        main.mergeMessages(conv, {peerMessage(QStringLiteral("101"), base)});
+
+        auto mirror = std::make_unique<MessageModel>();
+        main.addMirror(mirror.get(), conv);
+        QCOMPARE(mirror->rowCount(), 1);
+        main.mergeMessages(conv, {ownLocal(QStringLiteral("701"), base + 1000)});
+        main.mergeMessages(other, {peerMessage(QStringLiteral("902"), base + 1000)});
+        main.confirmMessage(conv, QStringLiteral("local-701"), QStringLiteral("201"));
+        main.setStatus(conv, QStringLiteral("201"), QStringLiteral("seen"));
+        main.setReaction(conv, QStringLiteral("101"), QStringLiteral("fixture-reaction"));
+        QCOMPARE(mirror->message(conv, QStringLiteral("101")).reaction, QStringLiteral("fixture-reaction"));
+        main.markRecalled(conv, QStringLiteral("101"), QStringLiteral("gone"));
+        QCOMPARE(threadIds(*mirror, conv), threadIds(main, conv));
+        QCOMPARE(mirror->rowCount(), 2);
+        QCOMPARE(mirror->message(conv, QStringLiteral("201")).status, QStringLiteral("seen"));
+        QVERIFY(mirror->message(conv, QStringLiteral("101")).isRecalled);
+        QVERIFY(mirror->message(conv, QStringLiteral("101")).reaction.isEmpty());
+        QCOMPARE(mirror->threadSize(other), 0);
+
+        main.removeMessage(conv, QStringLiteral("101"));
+        QCOMPARE(threadIds(*mirror, conv), QStringLiteral("201"));
+        main.clearThread(conv);
+        QCOMPARE(mirror->rowCount(), 0);
+        mirror.reset();
+        main.mergeMessages(conv, {peerMessage(QStringLiteral("103"), base + 3000)});
+        QCOMPARE(main.threadSize(conv), 1);
+    }
+
     void testAccentInsensitiveSearch() {
         QCOMPARE(foldForSearch(QStringLiteral("Nguyễn Đức Thắng")), QStringLiteral("nguyen duc thang"));
 

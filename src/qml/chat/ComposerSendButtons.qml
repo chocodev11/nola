@@ -6,10 +6,11 @@ Item {
     id: buttons
 
     property bool hasDraft: false
+    property ChatWindow chatWindow: null
     signal sendRequested()
     signal scheduleRequested(Item anchor)
 
-    implicitWidth: buttons.hasDraft ? Theme.dp(44) : Theme.dp(30)
+    implicitWidth: buttons.hasDraft && !buttons.chatWindow ? Theme.dp(44) : Theme.dp(30)
     implicitHeight: Theme.dp(30)
 
     Rectangle {
@@ -33,12 +34,14 @@ Item {
 
         MouseArea {
             id: likeMouse
+            objectName: "quickLikeArea"
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            acceptedButtons: buttons.chatWindow ? Qt.LeftButton : Qt.LeftButton | Qt.RightButton
             onClicked: function(mouse: MouseEvent): void {
-                if (mouse.button === Qt.RightButton) buttons.scheduleRequested(buttons);
+                if (buttons.chatWindow) buttons.chatWindow.sendQuick(ZaloClient.defaultReactionEmoji);
+                else if (mouse.button === Qt.RightButton) buttons.scheduleRequested(buttons);
                 else ZaloClient.sendMessage(ZaloClient.defaultReactionEmoji);
             }
             ZTip {
@@ -71,7 +74,7 @@ Item {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            acceptedButtons: buttons.chatWindow ? Qt.LeftButton : Qt.LeftButton | Qt.RightButton
             onClicked: function(mouse: MouseEvent): void {
                 if (mouse.button === Qt.RightButton) buttons.scheduleRequested(buttons);
                 else buttons.sendRequested();
@@ -87,7 +90,7 @@ Item {
     Rectangle {
         id: laterButton
         objectName: "sendLaterButton"
-        visible: buttons.hasDraft
+        visible: buttons.hasDraft && !buttons.chatWindow
         anchors.right: parent.right
         width: Theme.dp(14)
         height: Theme.dp(30)

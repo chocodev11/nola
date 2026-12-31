@@ -228,6 +228,7 @@ public:
     bool hasLocalEcho(const QString& convId) const;
     bool hasLocalEchoMediaUrl(const QString& mediaUrl) const;
     void loadConversation(const QString& conversationId);
+    void addMirror(MessageModel* mirror, const QString& convId);
     void setUnreadMarker(const QString& convId, int unreadCount);
     void clearUnreadMarker();
     Q_INVOKABLE int unreadMarkerRow() const;
@@ -269,6 +270,15 @@ signals:
     void unreadMarkerChanged(int row);
 
 private:
+    template <typename Fn>
+    void forward(const QString& convId, Fn fn) {
+        for (MessageModel* mirror : std::as_const(m_mirrors)) {
+            if (convId.isEmpty() || mirror->m_currentConvId == convId) fn(*mirror);
+        }
+    }
+    template <typename Fn>
+    void updateItem(const QString& convId, const QString& msgId, Fn fn, const QList<int>& roles);
+    QVector<MessageModel*> m_mirrors;
     QVector<MessageItem>& threadFor(const QString& convId);
     void recomputeLastMineRow();
     void rebuildActiveIndex();

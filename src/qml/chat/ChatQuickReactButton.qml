@@ -5,6 +5,7 @@ import Zalos
 Rectangle {
     id: quickLikeButton
     required property string msgId
+    property ChatWindow chatWindow: null
 
     signal barOpened()
     signal barClosed()
@@ -31,7 +32,8 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-            ZaloClient.reactToMessage(quickLikeButton.msgId, ZaloClient.defaultReaction);
+            if (quickLikeButton.chatWindow) quickLikeButton.chatWindow.react(quickLikeButton.msgId, ZaloClient.defaultReaction);
+            else ZaloClient.reactToMessage(quickLikeButton.msgId, ZaloClient.defaultReaction);
             quickReactBar.close();
         }
     }
@@ -64,6 +66,7 @@ Rectangle {
                 id: quickStrip
                 anchors.fill: parent
                 msgId: quickLikeButton.msgId
+                chatWindow: quickLikeButton.chatWindow
                 onPicked: quickReactBar.close()
             }
         }

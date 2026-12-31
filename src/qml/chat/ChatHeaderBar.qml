@@ -224,6 +224,16 @@ Rectangle {
             }
 
             ZIconButton {
+                objectName: "headerOpenInWindowButton"
+                visible: !bar.headerOverflow && bar.width >= Theme.dp(520)
+                         && ZaloClient.chatWindows.canOpen(ZaloClient.currentConversationId)
+                iconName: "open_external"
+                iconSize: 20
+                tooltip: I18n.t("Mở trong cửa sổ riêng", "Open in a separate window")
+                onClicked: ZaloClient.chatWindows.open(ZaloClient.currentConversationId)
+            }
+
+            ZIconButton {
                 id: btnInfo
                 visible: !bar.headerOverflow
                 iconName: "sidebar_panel"

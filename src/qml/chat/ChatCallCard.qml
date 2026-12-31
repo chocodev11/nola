@@ -9,6 +9,8 @@ RowLayout {
     property bool isCall
     property string text
     property string time: ""
+    property ChatWindow chatWindow: null
+    readonly property bool groupChat: card.chatWindow ? card.chatWindow.isGroup : ZaloClient.currentConversationIsGroup
     readonly property string durationText: card.extra.callDuration
     readonly property string callMeta: card.time !== "" && card.durationText !== "" ? card.time + " · " + card.durationText : card.time + card.durationText
     spacing: 10
@@ -19,7 +21,7 @@ RowLayout {
         color: card.isCall && card.extra.callMissed ? Theme.badgeRed : ThemeManager.hoverColor
         ZIcon {
             anchors.centerIn: parent
-            name: card.isCall && (card.extra.callVideo || ZaloClient.currentConversationIsGroup) ? "video" : "phone"
+            name: card.isCall && (card.extra.callVideo || card.groupChat) ? "video" : "phone"
             size: 16
             color: card.isCall && card.extra.callMissed ? "#FFFFFF" : ThemeManager.textColor
         }
@@ -64,6 +66,10 @@ RowLayout {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
+                if (card.chatWindow) {
+                    card.chatWindow.openInMain();
+                    if (ZaloClient.currentConversationId !== card.chatWindow.conversationId) return;
+                }
                 if (ZaloClient.currentConversationIsGroup || card.extra.callGroup) ZaloClient.ui.openGroupCallPicker(ZaloClient.currentConversationId);
                 else if (card.extra.callVideo) ZaloClient.startVideoCall();
                 else ZaloClient.startVoiceCall();
@@ -89,7 +95,13 @@ RowLayout {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: ZaloClient.calls.joinGroupCall(card.extra.callId, ZaloClient.currentConversationId, card.extra.callHostId, ZaloClient.currentConversationName, ZaloClient.currentConversationAvatar, card.extra.callJoinVideo)
+            onClicked: {
+                if (card.chatWindow) {
+                    card.chatWindow.openInMain();
+                    if (ZaloClient.currentConversationId !== card.chatWindow.conversationId) return;
+                }
+                ZaloClient.calls.joinGroupCall(card.extra.callId, ZaloClient.currentConversationId, card.extra.callHostId, ZaloClient.currentConversationName, ZaloClient.currentConversationAvatar, card.extra.callJoinVideo);
+            }
         }
     }
 }

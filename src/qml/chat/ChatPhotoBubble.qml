@@ -6,6 +6,7 @@ import Zalos
 Item {
     id: mediaBox
     required property string msgId
+    property string hostKey: ""
     required property MessageExtraView extra
     required property string messageType
     required property string href
@@ -23,7 +24,7 @@ Item {
     readonly property bool isVideo: mediaBox.messageType === "video"
     readonly property bool hasVideoSource: mediaBox.isVideo && mediaBox.href !== ""
     readonly property bool canPlayInline: mediaBox.isVideo && mediaBox.hasVideoSource && ZaloClient.multimediaAvailable
-    readonly property bool inlinePlaying: mediaBox.canPlayInline && ImageViewerState.activeInlineVideoMsgId === mediaBox.msgId
+    readonly property bool inlinePlaying: mediaBox.canPlayInline && ImageViewerState.activeInlineVideoMsgId === mediaBox.hostKey + mediaBox.msgId
     readonly property ChatInlineVideoPlayer inlinePlayer: inlineVideoLoader.item as ChatInlineVideoPlayer
     readonly property real declW: mediaBox.extra.mediaWidth
     readonly property real declH: mediaBox.extra.mediaHeight
@@ -134,7 +135,7 @@ Item {
                        && !mediaBox.mediaTooLarge) {
                 mediaImg.retry();
             } else if (mediaBox.canPlayInline) {
-                ImageViewerState.activeInlineVideoMsgId = mediaBox.msgId;
+                ImageViewerState.activeInlineVideoMsgId = mediaBox.hostKey + mediaBox.msgId;
             } else {
                 mediaBox.viewerRequested();
             }

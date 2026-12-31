@@ -412,18 +412,7 @@ Rectangle {
         menuInfoSource.source = ZaloClient.chatController.menuInfoFor(menuSource.messageId);
         if (!menuInfoSource.hasMenu) return;
         const menu = root.messageMenuPopup();
-        menu.canReact = menuInfoSource.canReact;
-        menu.canReply = menuInfoSource.canReply;
-        menu.canForward = menuInfoSource.canForward;
-        menu.canCopy = menuInfoSource.canCopy;
-        menu.albumCount = menuInfoSource.albumCount;
-        menu.messageHasCoords = menuInfoSource.hasCoords;
-        menu.messageLat = menuInfoSource.lat;
-        menu.messageLng = menuInfoSource.lng;
-        menu.messageBankBin = Math.round(menuInfoSource.bankBin);
-        menu.messageBankName = menuInfoSource.bankName;
-        menu.messageBankAccount = menuInfoSource.bankAccount;
-        menu.messageBankHolder = menuInfoSource.bankHolder;
+        menu.fill(menuInfoSource);
         root.menuMessageId = menuSource.messageId;
         root.menuMessageText = menuSource.text;
         root.menuMessageIsMine = menuSource.isMine;
@@ -714,6 +703,7 @@ Rectangle {
     Connections {
         target: ImageViewerState
         function onDrawingReady(filePath: string): void {
+            if (ImageViewerState.host !== "") return;
             draftAttachments.addFile(filePath);
         }
     }
@@ -2091,16 +2081,7 @@ Rectangle {
 
     Component {
         id: deleteEveryoneDialogComponent
-        ZConfirmDialog {
-            objectName: "deleteEveryoneDialog"
-            danger: true
-            title: I18n.t("Xóa tin nhắn với mọi người?", "Delete for everyone?")
-            okText: I18n.t("Xóa", "Delete")
-            ZText {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: I18n.t("Tin nhắn sẽ bị xóa khỏi nhóm với tất cả thành viên.", "The message is removed from the group for every member.")
-            }
+        ChatDeleteEveryoneDialog {
             onAccepted: ZaloClient.deleteMessageForEveryone(root.deleteEveryoneMsgId)
         }
     }

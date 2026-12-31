@@ -103,7 +103,8 @@ void ZaloClient::applyUnreadHints(const QHash<QString, UnreadHint>& hints) {
     for (auto it = hints.cbegin(); it != hints.cend(); ++it) {
         const QString& thread = it.key();
         const UnreadHint& hint = it.value();
-        if (thread == m_currentConvId || m_markedUnread.contains(thread) || m_hiddenChats->contains(thread)) continue;
+        if (thread == m_currentConvId || m_chatWindows->isViewing(thread) || m_markedUnread.contains(thread)
+            || m_hiddenChats->contains(thread)) continue;
         if (!m_conversationModel->contains(thread)) continue;
         if (hint.newest > 0 && readPointOf(thread) >= hint.newest) continue;
         hintCounts.insert(thread, hint.count);
@@ -176,7 +177,7 @@ void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {
             if (isGroup) continue;
             ensureConversation(id, false);
         }
-        if (id == m_currentConvId || m_markedUnread.contains(id)) continue;
+        if (id == m_currentConvId || m_chatWindows->isViewing(id) || m_markedUnread.contains(id)) continue;
 
         const auto conv = m_conversationModel->conversation(id);
         if (conv.unreadCount == 0) {
@@ -375,6 +376,10 @@ void ZaloClient::sendVoiceMessage(const QString& convId, const QString& filePath
 }
 
 void ZaloClient::setDraft(const QString& convId, const QString& text) {
+    storeDraft(convId, text, *m_composer);
+}
+
+void ZaloClient::storeDraft(const QString& convId, const QString& text, const Models::RichComposer& composer) {
     if (convId.isEmpty()) return;
     if (text.size() > Models::MessageSplitter::kMaxComposerChars) {
         noticeTextTooLong();
@@ -382,7 +387,7 @@ void ZaloClient::setDraft(const QString& convId, const QString& text) {
     }
     const QString clean = text.trimmed().isEmpty() || !composerLockReasonFor(convId).isEmpty() ? QString() : text;
     if (!m_myUid.isEmpty()) {
-        const QVariantList tags = m_composer->mentionsFor(clean);
+        const QVariantList tags = composer.mentionsFor(clean);
         Platform::AppSettings::Scope tagSettings(QStringLiteral("draftMentions/") + m_myUid);
         if (tags.isEmpty()) tagSettings.remove(convId);
         else tagSettings.setValue(convId, QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(tags)).toJson(QJsonDocument::Compact)));
@@ -396,8 +401,12 @@ void ZaloClient::setDraft(const QString& convId, const QString& text) {
 }
 
 void ZaloClient::restoreDraftMentions(const QString& convId) {
+    m_composer->setMentions(draftMentions(convId));
+}
+
+QVariantList ZaloClient::draftMentions(const QString& convId) const {
     const Platform::AppSettings::Scope settings(QStringLiteral("draftMentions/") + m_myUid);
-    m_composer->setMentions(QJsonDocument::fromJson(settings.value(convId).toString().toUtf8()).array().toVariantList());
+    return QJsonDocument::fromJson(settings.value(convId).toString().toUtf8()).array().toVariantList();
 }
 
 void ZaloClient::dropLockedDraft(const QString& convId) {

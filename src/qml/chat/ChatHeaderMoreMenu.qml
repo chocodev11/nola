@@ -22,6 +22,16 @@ ZPopupMenu {
             }
         }
         ZMenuRow {
+            objectName: "headerOpenInWindowRow"
+            visible: ZaloClient.chatWindows.canOpen(ZaloClient.currentConversationId)
+            icon: "open_external"
+            label: I18n.t("Mở trong cửa sổ riêng", "Open in a separate window")
+            onTriggered: {
+                headerMoreMenu.close();
+                ZaloClient.chatWindows.open(ZaloClient.currentConversationId);
+            }
+        }
+        ZMenuRow {
             visible: ZaloClient.currentConversationCanCreateGroup && headerMoreMenu.canAddMembers
             icon: "user_add"
             label: I18n.t("Thêm thành viên vào nhóm", "Add member to group")

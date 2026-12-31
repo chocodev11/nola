@@ -24,6 +24,8 @@ QtObject {
     property bool videoMuted: false
     property real lastNonZeroVolume: 1.0
     property string activeInlineVideoMsgId: ""
+    property string host: ""
+    property string hostName: ""
     property string resumeVideoUrl: ""
     property real resumeVideoPosition: 0
     signal drawingReady(string filePath)
@@ -122,13 +124,21 @@ QtObject {
 
     function openDrawing(blankUrl: string): void {
         root.composing = false;
+        root.host = "";
+        root.hostName = "";
         root.entries.assignDrawing(blankUrl);
         root.showAt(0);
         root.composing = true;
     }
 
     function show(list: var, start: int): void {
+        root.showIn("", "", list, start);
+    }
+
+    function showIn(host: string, hostName: string, list: var, start: int): void {
         root.entries.assign(list);
+        root.host = host;
+        root.hostName = hostName;
         root.composing = false;
         root.showAt(start);
     }

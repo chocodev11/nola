@@ -2,6 +2,7 @@
 
 #include "models/rich_composer.h"
 #include "models/message_model.h"
+#include "network/chat_window.h"
 #include "network/zalo_client.h"
 #include "platform/app_settings.h"
 
@@ -123,7 +124,6 @@ bool SendDelay::holdText(const QString& convId, bool isGroup, const QString& tex
                            .quoteView = quoteView, .urgency = urgency});
     m_client->setDraft(convId, QString());
     if (convId == m_client->currentConversationId()) m_client->messageModel()->clearUnreadMarker();
-    if (!quoted.isEmpty()) m_client->clearReplyTarget();
     return true;
 }
 
@@ -205,6 +205,10 @@ void SendDelay::keepAsDrafts() {
 }
 
 void SendDelay::undo(int batchId, QQuickTextDocument* document, Views::DraftAttachmentModel* attachments) {
+    restore(batchId, document, attachments, nullptr);
+}
+
+void SendDelay::restore(int batchId, QQuickTextDocument* document, Views::DraftAttachmentModel* attachments, ChatWindow* window) {
     int row = 0;
     while (row < m_batches.size() && m_batches.at(row).id != batchId) ++row;
     if (row == m_batches.size() || !document || !attachments) return;
@@ -227,14 +231,19 @@ void SendDelay::undo(int batchId, QQuickTextDocument* document, Views::DraftAtta
         QTextCursor cursor(target);
         cursor.insertText(hasDraft ? text + QLatin1Char('\n') : text);
         Models::RichComposer::applyStyles(target, first.styles.toVariantList());
-        Models::RichComposer* rich = m_client->composer();
+        Models::RichComposer* rich = window ? window->composer() : m_client->composer();
         QVariantList tags = rich->mentionsFor(target->toPlainText());
         const QJsonArray held = first.file.isEmpty() ? first.mentions
             : QJsonDocument::fromJson(first.album.value(QStringLiteral("mentionInfo")).toString().toUtf8()).array();
         for (const QJsonValue& value : held) tags.append(value.toObject().toVariantMap());
         rich->setMentions(tags);
     }
-    if (!first.quoteView.isEmpty()) m_client->setReplyTarget(first.quoteView.value(QStringLiteral("id")).toString());
+    const QString replyId = first.quoteView.value(QStringLiteral("id")).toString();
+    if (window) {
+        if (!replyId.isEmpty()) window->setReply(replyId);
+        return;
+    }
+    if (!replyId.isEmpty()) m_client->setReplyTarget(replyId);
     if (first.urgency > 0) m_client->setComposerUrgency(first.urgency);
 }
 

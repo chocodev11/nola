@@ -10,5 +10,6 @@ QtObject {
     signal shortcutsRequested()
     signal dismissMenusRequested()
     readonly property Window windowItem: window as Window
-    readonly property bool showing: windowItem ? (windowItem.visible && windowItem.visibility !== Window.Minimized) : true
+    readonly property bool showing: ZaloClient.chatWindows.shown
+                                    || (windowItem ? (windowItem.visible && windowItem.visibility !== Window.Minimized) : true)
 }

@@ -28,6 +28,14 @@ Item {
     property bool selectionMode: false
     property bool selected: false
     property var pendingMenuInfo: null
+    property ChatWindow chatWindow: null
+    readonly property bool groupChat: msgRow.chatWindow ? msgRow.chatWindow.isGroup : ZaloClient.currentConversationIsGroup
+    readonly property int unreadReactions: msgRow.chatWindow ? 0 : ZaloClient.currentUnreadReactionCount
+    function startReply(): void {
+        if (msgRow.chatWindow) msgRow.chatWindow.setReply(msgRow.msgId);
+        else ZaloClient.setReplyTarget(msgRow.msgId);
+        msgRow.focusComposerRequested();
+    }
 
     function fullTimestamp(ts: real, fallback: string): string {
         return TextUtils.fullTimestamp(ts, fallback);
@@ -46,7 +54,7 @@ Item {
     readonly property bool hasAnimatedMedia: extraView.hasAnimatedUrl
     readonly property bool inViewport: {
         if (!msgRow.isSticker && !msgRow.runHead && !msgRow.hasAnimatedMedia && msgRow.messageType !== "video"
-                && !(msgRow.isMine && ZaloClient.currentUnreadReactionCount > 0)) return true;
+                && !(msgRow.isMine && msgRow.unreadReactions > 0)) return true;
         if (msgRow.viewportHeight > 0) {
             return msgRow.y + msgRow.height >= msgRow.viewportY - 120
                 && msgRow.y <= msgRow.viewportY + msgRow.viewportHeight + 120;
@@ -54,7 +62,7 @@ Item {
         const lv = msgRow.ListView.view;
         return !lv || (msgRow.y + msgRow.height >= lv.contentY && msgRow.y <= lv.contentY + lv.height);
     }
-    readonly property bool unseenReactionShown: msgRow.isMine && ZaloClient.currentUnreadReactionCount > 0
+    readonly property bool unseenReactionShown: msgRow.isMine && msgRow.unreadReactions > 0
                                                && msgRow.hasUnreadReaction
                                                && msgRow.visible && msgRow.inViewport && msgRow.Window.active
     onUnseenReactionShownChanged: if (msgRow.unseenReactionShown) ZaloClient.markReactionsSeenLater(msgRow.msgId)
@@ -166,9 +174,9 @@ Item {
     readonly property bool filledBubble: !msgRow.bubbleless && !msgRow.isPhoto && !msgRow.isJumboEmoji && !msgRow.contactBubbleless
     readonly property bool timeShown: msgRow.lastInGroup && msgRow.time !== ""
     readonly property bool timeInside: msgRow.timeShown && (msgRow.filledBubble ? !msgRow.isCall : msgRow.isPhoto && !msgRow.bubbleless)
-    readonly property bool senderShown: !msgRow.mine && ZaloClient.currentConversationIsGroup && msgRow.firstInGroup
+    readonly property bool senderShown: !msgRow.mine && msgRow.groupChat && msgRow.firstInGroup
                                         && (msgRow.senderName !== "" || (msgRow.senderId !== "" && msgRow.senderId !== "system"))
-    readonly property bool seenShown: msgRow.lastInGroup && msgRow.mine && ZaloClient.currentConversationIsGroup && msgRow.seenUids.length > 0
+    readonly property bool seenShown: msgRow.lastInGroup && msgRow.mine && msgRow.groupChat && msgRow.seenUids.length > 0
     readonly property bool isSearchHit: msgRow.searchFocusId !== "" && msgId === msgRow.searchFocusId
     readonly property bool translatableBody: !msgRow.isRecalled && TextUtils.trimmed(msgRow.text) !== ""
                                              && (msgRow.messageType === "text" || msgRow.messageType === "image"
@@ -210,10 +218,7 @@ Item {
             msgRow.swipeReturning = !swipeReplyHandler.active;
             if (swipeReplyHandler.active) return;
             const triggered = msgRow.swipeOffset >= msgRow.swipeReplyDistance;
-            if (triggered) {
-                ZaloClient.setReplyTarget(msgRow.msgId);
-                msgRow.focusComposerRequested();
-            }
+            if (triggered) msgRow.startReply();
         }
     }
 
@@ -394,6 +399,7 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 onClicked: {
+                                    if (msgRow.chatWindow) msgRow.chatWindow.openInMain();
                                     ZaloClient.ui.showConversationInfo = true;
                                     if (extraView.reminderEventId !== "") ZaloClient.openReminderDetail(extraView.reminderEventId);
                                 }
@@ -418,7 +424,8 @@ Item {
                             readonly property int waveCount: extraView.waveCount
                             readonly property int waveNameCount: extraView.waveNameCount
                             visible: waveButton.waveCount > 0 && waveButton.waveCount === waveButton.waveNameCount
-                                     && !waveButton.waved && ZaloClient.composerLockReason === ""
+                                     && !waveButton.waved
+                                     && (msgRow.chatWindow ? msgRow.chatWindow.lockReason : ZaloClient.composerLockReason) === ""
                             Layout.alignment: Qt.AlignHCenter
                             Layout.topMargin: 4
                             Layout.bottomMargin: 4
@@ -430,7 +437,8 @@ Item {
                             border.width: 1
 
                             function sendWave(): void {
-                                ZaloClient.sendMessageWithMentions(extraView.waveText(), extraView.waveMentions());
+                                if (msgRow.chatWindow) msgRow.chatWindow.sendQuick(extraView.waveText(), extraView.waveMentions());
+                                else ZaloClient.sendMessageWithMentions(extraView.waveText(), extraView.waveMentions());
                                 waveButton.waved = true;
                             }
 
@@ -459,6 +467,7 @@ Item {
                     Layout.topMargin: 4
                     Layout.bottomMargin: 4
                     sourceComponent: ChatEcardCard {
+                        chatWindow: msgRow.chatWindow
                         extra: extraView
                         msgId: msgRow.msgId
                         senderAvatar: msgRow.senderAvatar
@@ -476,6 +485,7 @@ Item {
                     Layout.topMargin: 6
                     Layout.bottomMargin: 6
                     sourceComponent: ChatPollBlock {
+                        chatWindow: msgRow.chatWindow
                         isMine: msgRow.isMine
                         senderName: msgRow.senderName
                         pollData: msgRow.pollData
@@ -534,10 +544,12 @@ Item {
                                 avatarUrl: msgRow.mine ? ZaloClient.currentUserAvatar
                                            : ((msgRow.senderAvatar !== "")
                                               ? msgRow.senderAvatar
-                                              : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationAvatar))
+                                              : (msgRow.groupChat ? ""
+                                                 : (msgRow.chatWindow ? msgRow.chatWindow.avatar : ZaloClient.currentConversationAvatar)))
                                 name: msgRow.mine ? ZaloClient.currentUserName
                                       : ((msgRow.senderName !== "") ? msgRow.senderName
-                                         : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationName))
+                                         : (msgRow.groupChat ? ""
+                                            : (msgRow.chatWindow ? msgRow.chatWindow.name : ZaloClient.currentConversationName)))
                                 showStatusDot: false
                             }
                             MouseArea {
@@ -591,7 +603,10 @@ Item {
                                                 MouseArea {
                                                     anchors.fill: shareAvatarBox
                                                     cursorShape: Qt.PointingHandCursor
-                                                    onClicked: ZaloClient.openMessageFromSearch(extraView.sharedConvId, extraView.sharedMsgId)
+                                                    onClicked: {
+                                                        if (msgRow.chatWindow) msgRow.chatWindow.openInMain(extraView.sharedMsgId, extraView.sharedConvId);
+                                                        else ZaloClient.openMessageFromSearch(extraView.sharedConvId, extraView.sharedMsgId);
+                                                    }
                                                 }
                                             }
                                             ZText {
@@ -651,6 +666,7 @@ Item {
                                 Component {
                                     id: photoComponent
                                     ChatPhotoBubble {
+                                        hostKey: msgRow.chatWindow ? msgRow.chatWindow.conversationId + "/" : ""
                                         msgId: msgRow.msgId
                                         extra: extraView
                                         messageType: msgRow.messageType
@@ -713,7 +729,12 @@ Item {
                                                 } else if (stickerImage.status === Image.Ready) {
                                                     stickerMouse.viewerItems = [{ msgId: msgRow.msgId, url: msgRow.mediaUrl, thumb: msgRow.mediaUrl,
                                                                                   senderName: msgRow.senderName, isMine: msgRow.isMine, ts: msgRow.ts }];
-                                                    ImageViewerState.show(stickerMouse.viewerItems, 0);
+                                                    if (msgRow.chatWindow) {
+                                                        ImageViewerState.showIn(msgRow.chatWindow.conversationId, msgRow.chatWindow.name,
+                                                                                stickerMouse.viewerItems, 0);
+                                                    } else {
+                                                        ImageViewerState.show(stickerMouse.viewerItems, 0);
+                                                    }
                                                 }
                                             }
                                         }
@@ -722,6 +743,7 @@ Item {
                                 Component {
                                     id: runComponent
                                     ChatMediaRunGrid {
+                                        chatWindow: msgRow.chatWindow
                                         run: runView
                                         maxBubble: msgRow.maxBubble
                                         listWidth: msgRow.listWidth
@@ -869,6 +891,7 @@ Item {
                                         Component {
                                             id: contactCardComponent
                                             ChatContactCard {
+                                                chatWindow: msgRow.chatWindow
                                                 extra: extraView
                                                 mediaUrl: msgRow.mediaUrl
                                                 text: msgRow.text
@@ -899,6 +922,7 @@ Item {
                                         Component {
                                             id: locationCardComponent
                                             ChatLocationCard {
+                                                chatWindow: msgRow.chatWindow
                                                 extra: extraView
                                                 href: msgRow.href
                                                 isLocation: msgRow.cardKind === ChatMessageRow.CardLocation
@@ -926,6 +950,7 @@ Item {
                                         Component {
                                             id: callCardComponent
                                             ChatCallCard {
+                                                chatWindow: msgRow.chatWindow
                                                 extra: extraView
                                                 isCall: msgRow.isCall
                                                 text: msgRow.text
@@ -1096,6 +1121,7 @@ Item {
                                         active: reactionLoader.quickShown
                                         visible: active
                                         sourceComponent: ChatQuickReactButton {
+                                            chatWindow: msgRow.chatWindow
                                             msgId: msgRow.msgId
                                             onBarOpened: msgRow.quickReactBarOpen = true
                                             onBarClosed: msgRow.quickReactBarOpen = false
@@ -1111,6 +1137,7 @@ Item {
                             Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
                             Layout.topMargin: 4
                             sourceComponent: ChatMessageStatusRow {
+                                chatWindow: msgRow.chatWindow
                                 showTime: msgRow.timeShown && !msgRow.timeInside
                                 showStatus: msgRow.showStatus
                                 mine: msgRow.mine
@@ -1178,8 +1205,7 @@ Item {
                                         onClicked: function(mouse: MouseEvent): void {
                                             msgRow.touchActionRequested("");
                                             if (actionBtn.act === "reply") {
-                                                ZaloClient.setReplyTarget(msgRow.msgId);
-                                                msgRow.focusComposerRequested();
+                                                msgRow.startReply();
                                             } else if (actionBtn.act === "forward") {
                                                 ZaloClient.openForwardModal(msgRow.msgId, msgRow.text);
                                             } else {

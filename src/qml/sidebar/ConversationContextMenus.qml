@@ -332,6 +332,13 @@ Item {
                     onTriggered: { ZaloClient.pinConversation(menus.menuConvId); convMenu.close(); }
                 }
                 ZMenuRow {
+                    objectName: "openInWindowRow"
+                    visible: menus.menuRevision > 0 && ZaloClient.chatWindows.canOpen(menus.menuConvId)
+                    icon: "open_external"
+                    label: I18n.t("Mở trong cửa sổ riêng", "Open in a separate window")
+                    onTriggered: { convMenu.close(); ZaloClient.chatWindows.open(menus.menuConvId); }
+                }
+                ZMenuRow {
                     icon: "check"
                     objectName: "markReadRow"
                     visible: menus.menuConvUnread === true && menus.menuConvMarked !== true

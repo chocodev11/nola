@@ -636,6 +636,10 @@ void StickerStore::send(const QVariantMap& sticker) {
     const qint64 id = sticker.value("id").toLongLong();
     if (id <= 0) return;
     if (m_hooks.send) m_hooks.send(id, sticker.value("cateId").toLongLong(), sticker.value("type").toInt());
+    keepRecent(sticker);
+}
+
+void StickerStore::keepRecent(const QVariantMap& sticker) {
     const QString uid = m_hooks.account ? m_hooks.account() : QString();
     if (uid.isEmpty()) return;
     QVariantList list = recent();

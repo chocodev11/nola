@@ -43,7 +43,11 @@ T.ApplicationWindow {
                                       || PdfOpener.open
                                       || ScreenRecorder.chooserOpen
                                       || ScreenRecorder.reviewOpen
-    onAnyModalOpenChanged: if (mainWindow.anyModalOpen) UiWindow.dismissMenusRequested()
+    onAnyModalOpenChanged: {
+        if (!mainWindow.anyModalOpen) return;
+        UiWindow.dismissMenusRequested();
+        if (ZaloClient.chatWindows.active) mainWindow.showAndActivate();
+    }
     Connections {
         target: ImageViewerState
         function onOpenChanged(): void {
@@ -295,6 +299,8 @@ T.ApplicationWindow {
         } else if (ZaloClient.closeToTray && ZaloClient.trayAvailable) {
             close.accepted = false;
             mainWindow.hideToTray();
+        } else {
+            ZaloClient.chatWindows.closeAll();
         }
     }
 
@@ -739,49 +745,16 @@ T.ApplicationWindow {
         }
     }
 
-    ZSurface {
+    ChatUndoRecallBar {
         id: undoRecallBar
-        objectName: "undoRecallBar"
         visible: ZaloClient.pendingRecallMessage !== ""
-        property int secondsLeft: 3
-        Timer {
-            interval: 1000
-            repeat: true
-            running: undoRecallBar.visible && undoRecallBar.secondsLeft > 1
-            onTriggered: undoRecallBar.secondsLeft = undoRecallBar.secondsLeft - 1
-        }
-        Connections {
-            target: ZaloClient
-            function onPendingRecallChanged(): void { undoRecallBar.secondsLeft = 3; }
-        }
+        areaWidth: mainWindow.contentItem.width
         z: 2501
         anchors.horizontalCenter: mainWindow.contentItem.horizontalCenter
         anchors.bottom: mainWindow.contentItem.bottom
         anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset
                               + (undoDeleteBar.visible ? undoDeleteBar.height + Theme.dp(8) : 0)
                               + (noticeBox.visible ? noticeBox.height + Theme.dp(8) : 0)
-        width: Math.min(mainWindow.contentItem.width - Theme.dp(32), undoRecallRow.implicitWidth + Theme.dp(24))
-        height: Theme.dp(44)
-        radius: Theme.corner(8)
-
-        RowLayout {
-            id: undoRecallRow
-            anchors.fill: parent
-            anchors.leftMargin: Theme.dp(16)
-            anchors.rightMargin: Theme.dp(8)
-            spacing: Theme.dp(12)
-            ZText {
-                Layout.fillWidth: true
-                text: I18n.t("Tin nhắn sẽ được thu hồi sau %1 giây", "Message will be recalled in %1 s").arg(undoRecallBar.secondsLeft)
-                elide: Text.ElideRight
-            }
-            ZButton {
-                objectName: "undoRecallButton"
-                variant: "tonal"
-                text: I18n.t("Hoàn tác", "Undo")
-                onClicked: ZaloClient.undoRecallMessage()
-            }
-        }
     }
 
     ZSurface {
@@ -894,7 +867,7 @@ T.ApplicationWindow {
 
     LazyOverlay {
         z: 1500
-        active: ImageViewerState.open
+        active: ImageViewerState.open && ImageViewerState.host === ""
         source: active ? Qt.resolvedUrl("chat/ImageViewer.qml") : ""
         onActiveChanged: if (!active) ZaloClient.requestMemoryTrim()
     }
@@ -924,6 +897,11 @@ T.ApplicationWindow {
         active: ScreenRecorder.reviewOpen && !ZaloClient.appLock.locked
         source: active ? Qt.resolvedUrl("modals/ScreenRecordReview.qml") : ""
         onActiveChanged: if (!active) ZaloClient.requestMemoryTrim()
+    }
+
+    Instantiator {
+        model: ZaloClient.chatWindows
+        delegate: ChatPopWindow {}
     }
 
     Instantiator {

@@ -12,6 +12,7 @@ ColumnLayout {
     required property bool showCard
     required property string question
     required property real availableWidth
+    property ChatWindow chatWindow: null
 
     PollRefView {
         id: pollRef
@@ -53,7 +54,9 @@ ColumnLayout {
     spacing: 8
 
     function openDialog(voters: bool): void {
-        if (root.pollId > 0) ZaloClient.openPollDialog(root.pollId, ZaloClient.currentConversationId, voters);
+        if (root.pollId > 0) {
+            ZaloClient.openPollDialog(root.pollId, root.chatWindow ? root.chatWindow.conversationId : ZaloClient.currentConversationId, voters);
+        }
     }
     function refresh(): void {
         if (root.showCard && root.pollId > 0 && !root.loaded) ZaloClient.refreshPoll(root.pollId, false);

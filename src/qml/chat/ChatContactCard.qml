@@ -8,6 +8,7 @@ Rectangle {
     property MessageExtraView extra
     property string mediaUrl
     property string text
+    property ChatWindow chatWindow: null
     readonly property string uid: contactCard.extra.contactUid
     readonly property string phone: contactCard.extra.contactPhone
     readonly property bool isSelf: contactCard.uid !== "" && contactCard.uid === ZaloClient.myUid
@@ -179,7 +180,10 @@ Rectangle {
             iconName: "chat"
             enabled: contactCard.uid !== "" && !contactCard.isSelf
             text: I18n.t("Nhắn tin", "Message")
-            onClicked: ZaloClient.openConversationWithContact(contactCard.uid, contactCard.text, contactCard.mediaUrl)
+            onClicked: {
+                if (contactCard.chatWindow) contactCard.chatWindow.raiseMain();
+                ZaloClient.openConversationWithContact(contactCard.uid, contactCard.text, contactCard.mediaUrl);
+            }
         }
 
         ZButton {

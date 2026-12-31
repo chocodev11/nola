@@ -16,6 +16,8 @@ RowLayout {
     required property string messageType
     required property string text
     required property string msgId
+    property ChatWindow chatWindow: null
+    readonly property bool groupChat: root.chatWindow ? root.chatWindow.isGroup : ZaloClient.currentConversationIsGroup
 
     signal seenDetailsRequested(var uids)
 
@@ -33,14 +35,14 @@ RowLayout {
         ts: root.ts
     }
     Loader {
-        active: root.mine && ZaloClient.currentConversationIsGroup
+        active: root.mine && root.groupChat
         visible: active
         Layout.alignment: Qt.AlignVCenter
         Layout.preferredHeight: Theme.dp(16)
         sourceComponent: Component {
             Item {
                 id: groupSeenBox
-                readonly property bool seenActive: root.mine && ZaloClient.currentConversationIsGroup && root.seenUids.length > 0
+                readonly property bool seenActive: root.mine && root.groupChat && root.seenUids.length > 0
                 readonly property int uidCount: groupSeenBox.seenActive ? root.seenUids.length : 0
                 visible: groupSeenBox.seenActive
                 implicitWidth: groupSeenRow.implicitWidth
@@ -128,12 +130,15 @@ RowLayout {
     }
     Text {
         textFormat: Text.StyledText
-        visible: root.showStatus && (!ZaloClient.currentConversationIsGroup || root.seenUids.length === 0)
+        visible: root.showStatus && (!root.groupChat || root.seenUids.length === 0)
         text: root.status === "failed" && root.mine && root.messageType === "text" && root.text !== ""
               ? root.statusLabel(root.status) + "  <a href=\"resend\">" + I18n.t("Gửi lại", "Resend") + "</a>"
               : root.statusLabel(root.status)
         linkColor: ThemeManager.uiLinkColor
-        onLinkActivated: ZaloClient.resendFailedText(root.msgId, root.text)
+        onLinkActivated: {
+            if (root.chatWindow) root.chatWindow.resend(root.msgId, root.text);
+            else ZaloClient.resendFailedText(root.msgId, root.text);
+        }
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontCaption
         color: root.status === "failed" ? Theme.badgeRed

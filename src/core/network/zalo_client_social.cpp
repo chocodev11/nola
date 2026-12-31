@@ -82,18 +82,27 @@ bool ZaloClient::canSendFiles(const QStringList& fileUrls) {
 }
 
 void ZaloClient::sendPhotoAlbum(const QStringList& fileUrls) {
+    sendPhotoAlbumTo(m_currentConvId, fileUrls);
+}
+
+void ZaloClient::sendPhotoAlbumTo(const QString& convId, const QStringList& fileUrls) {
+    if (convId.isEmpty()) return;
+    const bool isGroup = isGroupThread(convId);
+    const auto sendOne = [this, &convId, isGroup](const QString& path, const QJsonObject& album) {
+        sendFileToWithAlbum(convId, isGroup, path, QString(), album);
+    };
     QStringList photos;
     for (const QString& u : fileUrls) {
         const QString ext = QFileInfo(QUrl(u).isLocalFile() ? QUrl(u).toLocalFile() : u).suffix().toLower();
         if (ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp") photos << u;
     }
     if (photos.size() < 2) {
-        for (const QString& u : fileUrls) sendFile(u);
+        for (const QString& u : fileUrls) sendOne(u, {});
         return;
     }
     const QString layoutId = QString::number(QDateTime::currentMSecsSinceEpoch());
     for (int i = 0; i < photos.size(); ++i) {
-        sendFileWithAlbum(photos.at(i), QString(), QJsonObject{
+        sendOne(photos.at(i), QJsonObject{
             {"groupLayoutId", layoutId},
             {"isGroupLayout", 1},
             {"idInGroup", i},
@@ -102,7 +111,7 @@ void ZaloClient::sendPhotoAlbum(const QStringList& fileUrls) {
         });
     }
     for (const QString& u : fileUrls) {
-        if (!photos.contains(u)) sendFile(u);
+        if (!photos.contains(u)) sendOne(u, {});
     }
 }
 
@@ -136,7 +145,10 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     const bool isImage = FileNamePolicy::isImageExt(ext);
     const bool isVideo = FileNamePolicy::isVideoExt(ext);
 
-    if (!caption.trimmed().isEmpty() && !isImage) sendMessage(caption);
+    if (!caption.trimmed().isEmpty() && !isImage) {
+        if (convId == m_currentConvId) sendMessage(caption);
+        else sendTextTo(convId, isGroup, caption.trimmed(), {}, {}, {}, {}, 0);
+    }
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     Models::MessageItem local = newLocalOutgoingItem(convId, now);
@@ -303,9 +315,12 @@ void ZaloClient::dismissPhoneCardSuggestion() {
 }
 
 void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
-    if (m_currentConvId.isEmpty() || !m_isLoggedIn) return;
-    const QString convId = m_currentConvId;
-    const bool isGroup = currentConversationIsGroup();
+    sendStickerTo(m_currentConvId, stickerId, cateId, type);
+}
+
+void ZaloClient::sendStickerTo(const QString& convId, qint64 stickerId, qint64 cateId, int type) {
+    if (convId.isEmpty() || !m_isLoggedIn) return;
+    const bool isGroup = isGroupThread(convId);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     Models::MessageItem local = newLocalOutgoingItem(convId, now);
     const QString cliMsgId = local.cliMsgId;
@@ -761,6 +776,10 @@ QVariantList ZaloClient::reactionList() const {
 }
 
 void ZaloClient::reactToMessage(const QString& msgId, const QString& reactionKey) {
+    reactIn(threadOfMessage(msgId), msgId, reactionKey);
+}
+
+void ZaloClient::reactIn(const QString& convId, const QString& msgId, const QString& reactionKey) {
     if (!isServerMessageId(msgId)) return;
     const QJsonObject raw = rawMessage(msgId);
     if (raw.isEmpty() || !m_isLoggedIn) return;
@@ -770,7 +789,6 @@ void ZaloClient::reactToMessage(const QString& msgId, const QString& reactionKey
         if (reactionKey == QLatin1String(r.key)) def = &r;
     }
     if (!def) return;
-    const QString convId = threadOfMessage(msgId);
     const QString icon = QString::fromLatin1(def->icon);
     m_apiClient->session()->addReaction(convId, isGroupThread(convId), raw, icon, def->rType,
         [this, convId, msgId, icon](bool ok, const QJsonValue&, const QString&, int) {
@@ -835,12 +853,15 @@ QVariantMap ZaloClient::reactionDetails(const QString& msgId) const {
 }
 
 void ZaloClient::removeMyReaction(const QString& msgId) {
+    removeReactionIn(threadOfMessage(msgId), msgId);
+}
+
+void ZaloClient::removeReactionIn(const QString& convId, const QString& msgId) {
     const QJsonObject raw = rawMessage(msgId);
     if (raw.isEmpty() || !m_isLoggedIn) return;
     bool mine = false;
     for (const auto& e : eventsOf(msgId)) mine = mine || e.uid == m_myUid;
     if (!mine) return;
-    const QString convId = threadOfMessage(msgId);
     m_apiClient->session()->addReaction(convId, isGroupThread(convId), raw, QString(), -1,
         [this, convId, msgId](bool ok, const QJsonValue&, const QString&, int) {
             if (!ok) {
@@ -960,10 +981,7 @@ void ZaloClient::showReactionNotification(const QString& convId, const QString& 
     if (!m_notifyReactions || convId.isEmpty() || isThreadMuted(convId) || m_hiddenChats->contains(convId)) return;
     Platform::NotificationRules* rules = Platform::NotificationRules::instance();
     if (!rules->allows(Platform::NotificationRules::Kind::Reaction, convId)) return;
-    const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
-    const bool focused = app && app->focusWindow();
-    const bool activeHere = focused && convId == m_currentConvId;
-    if (activeHere) return;
+    if (isWatchedThread(convId)) return;
     const bool callRinging = m_calls
         && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
     if (m_notifySound && !callRinging) m_sound->play("notification", m_selectedNotiSound);
@@ -1131,13 +1149,17 @@ bool ZaloClient::canRecall(const QString& msgId) const {
 }
 
 void ZaloClient::recallMessage(const QString& msgId) {
+    recallIn(threadOfMessage(msgId), msgId);
+}
+
+void ZaloClient::recallIn(const QString& convId, const QString& msgId) {
     if (!isServerMessageId(msgId)) return;
     const QJsonObject raw = rawMessage(msgId);
     if (raw.isEmpty() || !m_isLoggedIn) return;
     if (msgId == m_pendingRecallId) return;
     commitPendingRecall();
     m_pendingRecallId = msgId;
-    m_pendingRecallConvId = threadOfMessage(msgId);
+    m_pendingRecallConvId = convId;
     m_pendingRecallTimer->start();
     emit pendingRecallChanged();
 }
@@ -1182,14 +1204,21 @@ void ZaloClient::sendRecall(const QString& convId, const QString& msgId) {
 }
 
 bool ZaloClient::canModerateCurrent() const {
-    if (!currentConversationIsGroup()) return false;
-    const QString role = myGroupRole(m_currentConvId);
+    return canModerate(m_currentConvId);
+}
+
+bool ZaloClient::canModerate(const QString& convId) const {
+    if (!isGroupThread(convId)) return false;
+    const QString role = myGroupRole(convId);
     return role == QLatin1String("owner") || role == QLatin1String("admin");
 }
 
 void ZaloClient::deleteMessageForEveryone(const QString& msgId) {
+    deleteForEveryoneIn(threadOfMessage(msgId), msgId);
+}
+
+void ZaloClient::deleteForEveryoneIn(const QString& convId, const QString& msgId) {
     const QJsonObject raw = rawMessage(msgId);
-    const QString convId = threadOfMessage(msgId);
     if (raw.isEmpty() || !m_isLoggedIn || !isGroupThread(convId)) {
         emit notice(L("Chưa xóa được tin nhắn này cho mọi người.", "This message couldn't be deleted for everyone."));
         return;
@@ -1383,27 +1412,30 @@ void ZaloClient::loadGifCategories() {
 }
 
 void ZaloClient::sendGifFromUrl(const QString& url) {
-    if (!UrlPolicy::isWebUrl(QUrl(url)) || m_currentConvId.isEmpty()) return;
+    if (m_currentConvId.isEmpty()) return;
+    const QString convId = m_currentConvId;
+    withGif(url, [this, convId](const QString& path) {
+        if (m_currentConvId == convId) sendFile(QUrl::fromLocalFile(path).toString());
+    });
+}
+
+void ZaloClient::withGif(const QString& url, std::function<void(const QString&)> use) {
+    if (!UrlPolicy::isWebUrl(QUrl(url))) return;
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/gifs");
     QDir().mkpath(dir);
     const QString path = dir + QLatin1Char('/')
                          + QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Sha1).toHex())
                          + QStringLiteral(".gif");
-    const QString convId = m_currentConvId;
-    auto send = [this, path, convId]() {
-        if (m_currentConvId != convId) return;
-        sendFile(QUrl::fromLocalFile(path).toString());
-    };
     if (QFileInfo(path).size() > 0) {
-        send();
+        use(path);
         return;
     }
-    downloadToFile(url, path, DownloadOrigin::Internal, [this, send](const QString& error) {
+    downloadToFile(url, path, DownloadOrigin::Internal, [this, path, use = std::move(use)](const QString& error) {
         if (!error.isEmpty()) {
             failNotice("Không tải được ảnh GIF: ", "Couldn't load the GIF: ", error);
             return;
         }
-        send();
+        use(path);
     });
 }
 
@@ -1415,8 +1447,11 @@ void ZaloClient::setComposerUrgency(int urgency) {
 }
 
 void ZaloClient::deleteMessageForMe(const QString& msgId) {
+    deleteForMeIn(threadOfMessage(msgId), msgId);
+}
+
+void ZaloClient::deleteForMeIn(const QString& convId, const QString& msgId) {
     const QJsonObject raw = rawMessage(msgId);
-    const QString convId = threadOfMessage(msgId);
     auto removeLocal = [this, convId, msgId]() {
         m_messageModel->removeMessage(convId, msgId);
         if (m_cloudItems) m_cloudItems->dropItems({msgId});
@@ -1677,11 +1712,15 @@ void ZaloClient::copyText(const QString& text) {
 }
 
 void ZaloClient::notifyTyping() {
-    if (!m_isLoggedIn || m_blockTyping || m_currentConvId.isEmpty() || m_currentConvId == myCloudId()) return;
+    if (!m_currentConvId.isEmpty()) sendTypingTo(m_currentConvId, m_lastTypingSent);
+}
+
+void ZaloClient::sendTypingTo(const QString& convId, qint64& lastSent) {
+    if (!m_isLoggedIn || m_blockTyping || convId == myCloudId()) return;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (now - m_lastTypingSent < 4000) return;
-    m_lastTypingSent = now;
-    m_apiClient->session()->sendTyping(m_currentConvId, currentConversationIsGroup(),
+    if (now - lastSent < 4000) return;
+    lastSent = now;
+    m_apiClient->session()->sendTyping(convId, isGroupThread(convId),
                                        [](bool, const QJsonValue&, const QString&, int) {});
 }
 
@@ -1697,7 +1736,7 @@ void ZaloClient::handleTyping(const QString& threadId, const QString& userId, bo
     }
     m_conversationModel->setTyping(threadId, true, typingName);
     if (!m_typingTimer->isActive()) m_typingTimer->start();
-    if (threadId == m_currentConvId) emit conversationStatusChanged();
+    if (isOpenThread(threadId)) emit conversationStatusChanged();
 }
 
 void ZaloClient::handleDeliveredReceipt(const QString& threadId, const QString& msgId, bool isGroup) {
@@ -1778,7 +1817,7 @@ void ZaloClient::sendSeenRows(const QString& convId, bool isGroup, const QVector
     }
     if (unseen.isEmpty()) return;
     const PendingSeen pending{convId, isGroup, unseen, batchIds};
-    if (convId == m_currentConvId) m_seenQueue.prepend(pending);
+    if (isOpenThread(convId)) m_seenQueue.prepend(pending);
     else m_seenQueue.append(pending);
     pumpSeenQueue();
 }
@@ -1820,9 +1859,9 @@ void ZaloClient::postSeen(const PendingSeen& pending) {
 }
 
 void ZaloClient::refreshPresence() {
-    if (!m_isLoggedIn || !m_windowVisible) return;
+    if (!m_isLoggedIn || (!m_windowVisible && !m_chatWindows->anyShown())) return;
     m_apiClient->session()->fetchFriendOnlines([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok || !m_windowVisible) return;
+        if (!ok) return;
         QSet<QString> online;
         for (const QJsonValue& v : data.toObject().value("onlines").toArray()) {
             online.insert(idOf(v.toObject().value("userId")));
@@ -1835,19 +1874,23 @@ void ZaloClient::refreshPresence() {
         }
 
         if (!m_currentConvId.isEmpty() && !currentConversationIsGroup() && !m_onlineIds.contains(m_currentConvId)) {
-            m_apiClient->session()->fetchLastOnline(m_currentConvId, [this, convId = m_currentConvId](bool ok2, const QJsonValue& data2, const QString&, int) {
-                if (!ok2 || convId != m_currentConvId) return;
-                const QJsonObject obj = data2.toObject();
-                if (!obj.value("settings").toObject().value("show_online_status").toBool(true)) return;
-                qint64 ts = obj.value("lastOnline").toVariant().toLongLong();
-                ts = epochMs(ts);
-                const qint64 nextLast = ts > 0 && ts < kMinPlausibleEpochMs ? -1 : ts;
-                if (m_currentLastOnline != nextLast) {
-                    m_currentLastOnline = nextLast;
-                    emit conversationStatusChanged();
-                }
+            fetchLastOnlineOf(m_currentConvId, [this, convId = m_currentConvId](qint64 lastOnline) {
+                if (convId != m_currentConvId || m_currentLastOnline == lastOnline) return;
+                m_currentLastOnline = lastOnline;
+                emit conversationStatusChanged();
             });
         }
+        m_chatWindows->refreshPresence();
+    });
+}
+
+void ZaloClient::fetchLastOnlineOf(const QString& userId, std::function<void(qint64)> done) {
+    m_apiClient->session()->fetchLastOnline(userId, [done = std::move(done)](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!ok) return;
+        const QJsonObject obj = data.toObject();
+        if (!obj.value("settings").toObject().value("show_online_status").toBool(true)) return;
+        const qint64 ts = epochMs(obj.value("lastOnline").toVariant().toLongLong());
+        done(ts > 0 && ts < kMinPlausibleEpochMs ? -1 : ts);
     });
 }
 
@@ -1862,6 +1905,10 @@ void ZaloClient::handlePresencePush(const QString& userId, qint64 lastOnline, in
             m_contactModel->setOnline(userId, isOnline);
             emit conversationStatusChanged();
         }
+    }
+    if (lastOnline > 0) {
+        const qint64 seen = epochMs(lastOnline);
+        if (ChatWindow* window = m_chatWindows->find(userId)) window->setLastOnline(seen < kMinPlausibleEpochMs ? -1 : seen);
     }
     if (userId == m_currentConvId && !currentConversationIsGroup() && lastOnline > 0) {
         const qint64 ts = epochMs(lastOnline);
@@ -2220,9 +2267,13 @@ bool ZaloClient::isOfficialOrSystemAccount(const QString& id, const QString& nam
 }
 
 bool ZaloClient::currentConversationIsCloud() const {
-    if (m_currentConvId.isEmpty()) return false;
-    if (m_currentConvId == myCloudId() || m_currentConvId == m_myUid) return true;
-    const QString name = m_currentConvName.trimmed();
+    return isCloudThread(m_currentConvId, m_currentConvName);
+}
+
+bool ZaloClient::isCloudThread(const QString& convId, const QString& convName) const {
+    if (convId.isEmpty()) return false;
+    if (convId == myCloudId() || convId == m_myUid) return true;
+    const QString name = convName.trimmed();
     if (name.compare(QLatin1String("My Documents"), Qt::CaseInsensitive) == 0 ||
         name.compare(QLatin1String("Cloud của tôi"), Qt::CaseInsensitive) == 0 ||
         name.compare(QLatin1String("Truyền File"), Qt::CaseInsensitive) == 0) {
@@ -2276,23 +2327,27 @@ bool ZaloClient::currentConversationIsTyping() const {
 
 QString ZaloClient::currentConversationStatus() const {
     if (m_currentConvId.isEmpty() || currentConversationIsCloud()) return {};
-    if (m_typingUntil.contains(m_currentConvId)) {
-        if (currentConversationIsGroup() && m_typingUser.contains(m_currentConvId)) {
-            const QString name = displayNameOf(m_typingUser.value(m_currentConvId));
+    return statusTextOf(m_currentConvId, currentConversationIsGroup(), currentConversationIsOfficial(), m_currentLastOnline);
+}
+
+QString ZaloClient::statusTextOf(const QString& convId, bool isGroup, bool official, qint64 lastOnline) const {
+    if (m_typingUntil.contains(convId)) {
+        if (isGroup && m_typingUser.contains(convId)) {
+            const QString name = displayNameOf(m_typingUser.value(convId));
             if (!name.isEmpty()) return L("%1 đang soạn tin...", "%1 is typing...").arg(name);
         }
         return L("Đang soạn tin...", "Typing...");
     }
-    if (currentConversationIsGroup()) {
-        const int members = currentConversationMemberCount();
+    if (isGroup) {
+        const int members = m_groups.value(convId).memberCount;
         return members > 0 ? QString::number(members) + L(" thành viên", " members") : QString();
     }
-    if (currentConversationIsOfficial()) return L("Tài khoản chính thức", "Official account");
-    if (m_inactiveIds.contains(m_currentConvId)) return L("Tài khoản đã ngừng hoạt động", "Account no longer active");
-    if (m_onlineIds.contains(m_currentConvId)) return L("Đang hoạt động", "Active now");
-    if (m_currentLastOnline < 0) return {};
-    if (m_currentLastOnline > 0) {
-        qint64 lastMs = m_currentLastOnline;
+    if (official) return L("Tài khoản chính thức", "Official account");
+    if (m_inactiveIds.contains(convId)) return L("Tài khoản đã ngừng hoạt động", "Account no longer active");
+    if (m_onlineIds.contains(convId)) return L("Đang hoạt động", "Active now");
+    if (lastOnline < 0) return {};
+    if (lastOnline > 0) {
+        qint64 lastMs = lastOnline;
         lastMs = epochMs(lastMs);
         if (lastMs < kMinPlausibleEpochMs) return {};
         const qint64 diffMs = QDateTime::currentMSecsSinceEpoch() - lastMs;

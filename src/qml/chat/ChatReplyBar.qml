@@ -8,6 +8,8 @@ ZSurface {
     id: replyBar
     signal jumpRequested()
     signal cancelRequested()
+    property string senderName: ZaloClient.replyTarget.senderName || ""
+    property string previewText: ZaloClient.replyTarget.text || ""
     implicitHeight: Theme.dp(48)
     RowLayout {
         anchors.fill: replyBar
@@ -30,14 +32,14 @@ ZSurface {
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSmall
                     font.weight: Font.DemiBold
-                    text: I18n.t("Trả lời ", "Replying to ") + (ZaloClient.replyTarget.senderName || "")
+                    text: I18n.t("Trả lời ", "Replying to ") + replyBar.senderName
                 }
                 ZText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSmall
                     color: ThemeManager.secondaryTextColor
-                    text: ZaloClient.replyTarget.text || ""
+                    text: replyBar.previewText
                 }
             }
             MouseArea {

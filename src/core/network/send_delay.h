@@ -16,6 +16,7 @@
 namespace Zalos::Core::Network {
 
 class ZaloClient;
+class ChatWindow;
 
 class SendDelay : public QAbstractListModel {
     Q_OBJECT
@@ -42,6 +43,8 @@ public:
     void keepAsDrafts();
 
     Q_INVOKABLE void undo(int batchId, QQuickTextDocument* document, Zalos::Core::Views::DraftAttachmentModel* attachments);
+    void restore(int batchId, QQuickTextDocument* document, Zalos::Core::Views::DraftAttachmentModel* attachments,
+                 ChatWindow* window);
 
     bool eventFilter(QObject* watched, QEvent* event) override;
 

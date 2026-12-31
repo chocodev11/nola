@@ -5,6 +5,8 @@ import Zalos
 QtObject {
     id: suggest
     property ChatComposerView source: null
+    property RichComposer composer: ZaloClient.composer
+    property ChatWindow chatWindow: null
     property bool isGroup: false
     property string mode: ""
     property int start: -1
@@ -89,16 +91,17 @@ QtObject {
     function accept(at: int, composed: string, cursor: int): void {
         if (at < 0 || at >= suggest.count) return;
         pickView.source = suggest.items[at];
-        ZaloClient.composer.resetPreedit();
+        suggest.composer.resetPreedit();
         if (suggest.mode === "mention") {
-            const typedEnd = cursor - Math.max(0, composed.length - ZaloClient.composer.plainLength());
-            ZaloClient.composer.insertMention(pickView.uid, pickView.insertName, suggest.start, typedEnd);
+            const typedEnd = cursor - Math.max(0, composed.length - suggest.composer.plainLength());
+            suggest.composer.insertMention(pickView.uid, pickView.insertName, suggest.start, typedEnd);
         } else if (suggest.mode === "quick") {
             const quickText = pickView.text;
             suggest.textReplaced(quickText, quickText.length);
         } else if (suggest.mode === "gif") {
             suggest.textReplaced(TextUtils.substring(composed, cursor, composed.length), -1);
-            ZaloClient.sendGifFromUrl(pickView.url);
+            if (suggest.chatWindow) suggest.chatWindow.sendGif(pickView.url);
+            else ZaloClient.sendGifFromUrl(pickView.url);
         }
         suggest.close();
     }

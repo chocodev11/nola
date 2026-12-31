@@ -9,6 +9,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+namespace Zalos::Core::Models { class MessageModel; class RichComposer; }
 namespace Zalos::Core::Network { class ZaloClient; }
 
 namespace Zalos::Core::Views {
@@ -27,6 +28,9 @@ public:
     Q_INVOKABLE bool submitComposer(const QString& text, const QVariantList& mentions, const QStringList& attachmentUrls);
     Q_INVOKABLE QVariantMap menuInfoFor(const QString& msgId) const;
     Q_INVOKABLE QVariantMap switchConversation(const QString& previousConvId, const QString& previousDraft);
+    bool submit(const QString& convId, Models::RichComposer& composer, const QString& text, const QVariantList& mentions,
+                const QStringList& attachmentUrls, QVariantMap* windowReply);
+    QVariantMap menuInfo(const Models::MessageModel& model, const QString& msgId) const;
 
 private:
     Network::ZaloClient* m_client{nullptr};

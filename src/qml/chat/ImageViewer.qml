@@ -27,6 +27,8 @@ Rectangle {
     property int lastStep: -1
     property string aheadUrl: ""
     property int restoreVisibility: -1
+    property Window screenHost: null
+    readonly property bool compactTools: root.width < Theme.dp(640)
     property ZPopupMenu menuItem: null
     readonly property bool quarterTurned: Math.abs(root.angle % 180) === 90
     readonly property real panLimitX: Math.max(0, ((root.quarterTurned ? photo.paintedHeight : photo.paintedWidth) * root.zoom - stage.width) / 2)
@@ -130,7 +132,7 @@ Rectangle {
         root.showIndex(index);
     }
     function downloadSelected(): void {
-        ZaloClient.saveMediaBatch(ImageViewerState.entries.saveItems(ImageViewerState.selectedIndexes));
+        ZaloClient.saveMediaBatch(ImageViewerState.entries.saveItems(ImageViewerState.selectedIndexes), ImageViewerState.hostName);
     }
     property MediaPlayer videoPlayer: null
     property bool videoFetching: false
@@ -244,17 +246,16 @@ Rectangle {
             root.leaveFullScreen();
             return;
         }
-        const host = UiWindow.windowItem;
-        if (host === null) return;
-        root.restoreVisibility = host.visibility;
-        host.showFullScreen();
+        root.screenHost = root.Window.window as Window;
+        if (root.screenHost === null) return;
+        root.restoreVisibility = root.screenHost.visibility;
+        root.screenHost.showFullScreen();
     }
     function leaveFullScreen(): void {
         if (root.restoreVisibility < 0) return;
-        const host = UiWindow.windowItem;
-        if (host !== null) {
-            if (root.restoreVisibility === Window.Maximized) host.showMaximized();
-            else host.showNormal();
+        if (root.screenHost !== null) {
+            if (root.restoreVisibility === Window.Maximized) root.screenHost.showMaximized();
+            else root.screenHost.showNormal();
         }
         root.restoreVisibility = -1;
     }
@@ -1156,11 +1157,11 @@ Rectangle {
                     height: Theme.dp(36)
                     spacing: Theme.dp(4)
 
-                    ToolButtonIcon { visible: !root.isVideo; icon: "zoom_out"; tip: I18n.t("Thu nhỏ (−)", "Zoom out (−)"); onClicked: root.zoomBy(0.8) }
-                    ToolButtonIcon { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: root.fitView(true) }
-                    ToolButtonIcon { visible: !root.isVideo; icon: "zoom_in"; tip: I18n.t("Phóng to (+)", "Zoom in (+)"); onClicked: root.zoomBy(1.25) }
-                    ToolButtonIcon { visible: !root.isVideo; icon: "rotate"; tip: I18n.t("Xoay (R)", "Rotate (R)"); onClicked: root.rotateBy(90) }
-                    ToolSeparator { visible: !root.isVideo }
+                    ToolButtonIcon { visible: !root.isVideo && !root.compactTools; icon: "zoom_out"; tip: I18n.t("Thu nhỏ (−)", "Zoom out (−)"); onClicked: root.zoomBy(0.8) }
+                    ToolButtonIcon { visible: !root.isVideo && !root.compactTools; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: root.fitView(true) }
+                    ToolButtonIcon { visible: !root.isVideo && !root.compactTools; icon: "zoom_in"; tip: I18n.t("Phóng to (+)", "Zoom in (+)"); onClicked: root.zoomBy(1.25) }
+                    ToolButtonIcon { visible: !root.isVideo && !root.compactTools; icon: "rotate"; tip: I18n.t("Xoay (R)", "Rotate (R)"); onClicked: root.rotateBy(90) }
+                    ToolSeparator { visible: !root.isVideo && !root.compactTools }
                     ToolButtonIcon {
                         visible: !root.isVideo
                         icon: "edit"
@@ -1182,9 +1183,9 @@ Rectangle {
                         tip: root.strokeCount > 0 ? I18n.t("Sao chép ảnh kèm ghi chú (" + root.copyShortcut + ")", "Copy picture with notes (" + root.copyShortcut + ")") : I18n.t("Sao chép ảnh (" + root.copyShortcut + ")", "Copy picture (" + root.copyShortcut + ")")
                         onClicked: root.copyCurrentImage()
                     }
-                    ToolSeparator { visible: !root.isVideo }
+                    ToolSeparator { visible: !root.isVideo && !root.compactTools }
                     ToolButtonIcon {
-                        visible: !root.isVideo
+                        visible: !root.isVideo && !root.compactTools
                         icon: "print"
                         tip: I18n.t("In ảnh (Ctrl+P)", "Print picture (Ctrl+P)")
                         onClicked: root.printCurrentImage()

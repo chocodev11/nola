@@ -9,6 +9,7 @@ int runChatNetworkTests(int argc, char** argv);
 int runChatComposerTests(int argc, char** argv);
 int runChatControllerTests(int argc, char** argv);
 int runChatReactionsTests(int argc, char** argv);
+int runChatWindowTests(int argc, char** argv);
 
 int runChatTests(int argc, char** argv) {
     int rc = 0;
@@ -23,5 +24,6 @@ int runChatTests(int argc, char** argv) {
     rc |= runChatComposerTests(argc, argv);
     rc |= runChatControllerTests(argc, argv);
     rc |= runChatReactionsTests(argc, argv);
+    rc |= runChatWindowTests(argc, argv);
     return rc;
 }

@@ -162,6 +162,8 @@ public:
 signals:
     void unreadCountChanged(int totalUnread, bool hasMentions, bool allUnreadMuted);
     void filterChanged();
+    void removed(const QString& convId);
+    void cleared();
 
 private:
     void applyFilter();

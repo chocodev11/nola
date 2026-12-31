@@ -6,7 +6,11 @@ import Zalos
 ZSurface {
     id: typingIndicatorPill
     objectName: "typingPill"
-    readonly property bool isPartnerTyping: ZaloClient.currentConversationIsTyping
+    property ChatWindow chatWindow: null
+    readonly property bool isPartnerTyping: typingIndicatorPill.chatWindow ? typingIndicatorPill.chatWindow.typing
+                                                                          : ZaloClient.currentConversationIsTyping
+    readonly property string statusText: typingIndicatorPill.chatWindow ? typingIndicatorPill.chatWindow.status
+                                                                       : ZaloClient.currentConversationStatus
     implicitWidth: typingRow.implicitWidth + 20
     width: implicitWidth
     height: Theme.dp(22)
@@ -50,7 +54,7 @@ ZSurface {
         }
 
         ZText {
-            text: ZaloClient.currentConversationStatus !== "" ? ZaloClient.currentConversationStatus : I18n.t("Đang soạn tin...", "Typing...")
+            text: typingIndicatorPill.statusText !== "" ? typingIndicatorPill.statusText : I18n.t("Đang soạn tin...", "Typing...")
             font.pixelSize: Theme.fontCaption
             font.italic: true
             color: Theme.zaloBlue

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "zalo_client.h"
+#include "network/chat_window.h"
 #include "network/message_decoder.h"
 #include "network/json_view.h"
 #include <QCoreApplication>
